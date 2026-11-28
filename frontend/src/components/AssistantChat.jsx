@@ -1,3 +1,4 @@
+import { createDocument } from '../lib/createDocument'
 import {downloadBlob} from '../lib/documentFormats'
 import {studyRequest} from '../lib/study'
 import {editorSnapshot,applyEditorActions} from '../lib/editorBridge'
@@ -32,6 +33,8 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
 
   const [simplifying, setSimplifying] = useState(false)
   const handledStarter = useRef(null)
+  const savingNotes = useRef(false)
+  const [notesBusy, setNotesBusy] = useState(false)
   const [messages,setMessages]=useState([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(null),[checking,setChecking]=useState(false)
   const [aiAccess,setAIAccess]=useState(null),[accessLoading,setAccessLoading]=useState(true)
   const [allowEdits,setAllowEdits]=useState(true)
@@ -94,7 +97,7 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
     finally{if(!request.signal.aborted&&mounted.current)setChecking(false)}
   }
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;selectionVersion.current++;historyVersion.current++;controller.current?.abort();statusController.current?.abort();testController.current?.abort()}},[])
-  useEffect(()=>{if(!open)return;check();if(!routeRef.current&&active.current&&!lock.current)openChat(active.current._id);const previous=document.activeElement;field.current?.focus();return()=>previous?.isConnected&&previous.focus({preventScroll:true})},[open,token])
+  useEffect(()=>{if(!open)return;check();if(!starter&&!routeRef.current&&active.current&&!lock.current)openChat(active.current._id);const previous=document.activeElement;field.current?.focus();return()=>previous?.isConnected&&previous.focus({preventScroll:true})},[open,token])
   useEffect(()=>{if(open&&mode==='page'&&routeConversationId&&routeConversationId!==active.current?._id)openChat(routeConversationId)},[open,mode,routeConversationId,busy])
   useEffect(()=>{if(open&&mode==='page'&&!routeConversationId)onConversationChange?.(active.current?._id||null)},[open,mode])
   useEffect(()=>{
@@ -160,7 +163,7 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
   }
   const newChat=(simplifyIds = null)=>{
     if(disabled||lock.current)return
-    setArchived(false);setQuery('');setContextOpen(false);setSimplifying(Boolean(simplifyIds))
+    setArchived(false);setQuery('');setContextOpen(false);setSimplifying(Boolean(simplifyIds));setAllowEdits(true)
     restored.current=true;selectionVersion.current++;setAtBottom(true);drafts.current.set(active.current?._id||'new',draft.current);applyChat(null);editInput(drafts.current.get('new')||'');setError('');setFailure(null);setNotice('');setRenaming(false);setConfirmDelete(false);if (simplifyIds) {
       setDocumentIds([...new Set(simplifyIds)].slice(0, 5))
       setWorkspace(false); setScreen(false); setFile(false); setAllowEdits(false)
@@ -180,6 +183,26 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
       const filename = simplifying ? 'simplified-material.md' : 'assistant-response.md'
       await downloadBlob(new Blob([message.content], { type: 'text/markdown;charset=utf-8' }), filename)
     } catch (failure) { setError(failure.message || 'Could not download the response.') }
+  }
+
+  async function saveSimplifiedNotes(message) {
+    if (savingNotes.current) return
+    savingNotes.current = true
+    setNotesBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const source = documents.find(item => item._id === documentIds[0])
+      const base = (source?.name || 'Study material').replace(/\.[a-z0-9]{1,6}$/i, '').slice(0, 96).trim()
+      const names = new Set(documents.filter(item => !item.deletedAt && !item.pdfFolder).map(item => item.name.toLowerCase()))
+      const title = 'Simplified · ' + base
+      let name = title
+      for (let i = 2; names.has(name.toLowerCase()); i++) name = title + ' (' + i + ')'
+      const file = await createDocument({ token, name, content: message.content, mime: 'text/plain', extension: 'md', tags: ['notes', 'ai-generated'] })
+      onDocumentsChange?.(previous => [file, ...previous.filter(item => item._id !== file._id)])
+      setNotice('Saved “' + file.name + '” as a separate file in Documents.')
+    } catch (failure) { setError(failure.message) }
+    finally { savingNotes.current = false; setNotesBusy(false) }
   }
 
   const updateChat=async(changes,{fromUpload=false}={})=>{
@@ -245,7 +268,7 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
           {!messages.length&&!loading&&<div className="assistant-empty assistant-welcome"><MessageSquare size={26}/><p className="assistant-eyebrow">YOUR WORKSPACE, IN CONVERSATION</p><h3>What would you like to work on?</h3><p>Ask about Assignment Tracker, plan around your tasks and calendar, or work with your workspace documents. {aiAccess?.appOnly!==false?'Unrelated prompts are declined.':'General-topic questions are also welcome.'}</p><div className="assistant-starters">{[{title:'Plan my week',text:'Help me plan this week around my upcoming deadlines and calendar appointments.'},{title:'Understand a file',text:'Summarize the attached files and explain their key ideas, with references.'},{title:'Explore app features',text:'What can I do in Assignment Tracker, and how can I organize my workspace?'},{title:'Review my tasks',text:'Review my workspace tasks and suggest what to prioritize based on deadlines.'}].map(item=><button type="button" key={item.title} disabled={disabled||chat?.archived} onClick={()=>{editInput(item.text);field.current?.focus()}}><strong>{item.title}</strong><span>{item.text}</span></button>)}</div><small>Answers may need review. Source links open the relevant workspace item.</small></div>}
           {messages.map((message,index)=><article className={`assistant-message is-${message.role} ${message.failed?'is-failed':''}`} key={message._id||index}><div className="assistant-message-meta"><strong>{message.role==='user'?'You':'Assistant'}</strong>{message.createdAt&&<time dateTime={message.createdAt}>{new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:activeTimeZone()}).format(new Date(message.createdAt))}</time>}<button type="button" disabled={disabled||!message._id} aria-label={message.role==="user"?"Edit question in a new branch":"Continue in a new branch"} title={message.role==="user"?"Edit question in a new branch":"Continue in a new branch"} onClick={()=>branchChat(message)}>{message.role==="user"?<Pencil size={12}/>:<GitBranch size={12}/>}</button>{message.role==='user'&&message._id&&chat?._id&&<button type="button" disabled={starBusy||busy} aria-label="Star question for study" title="Save or remove question in Study stars" aria-pressed={studyItems.some(item=>item.conversationId===chat._id&&item.messageId===String(message._id))} onClick={()=>toggleStudy(message)}><Star size={13} fill={studyItems.some(item=>item.conversationId===chat._id&&item.messageId===String(message._id))?'currentColor':'none'}/></button>}<button type="button" aria-label="Copy message" onClick={()=>copy(message.content)}><Copy size={12}/></button>{message.role === 'assistant' && <button type="button" title="Download as Markdown" aria-label="Download response as Markdown" onClick={() => downloadAnswer(message)}><Download size={12}/></button>}</div>{message.role==='user'?<div className="assistant-user-text">{message.content}</div>:<AssistantMarkdown content={message.content} sources={message.sources} onOpenSource={source=>{if(onOpenSource(source)!==false)onClose();else setError('Close the current document editor before opening this item, or refresh the workspace if it was removed.')}}/>}{message.attachments?.length>0&&<div className="assistant-saved-attachments">{message.attachments.map(item=><button type="button" key={item.id} onClick={()=>{if(onOpenSource({type:'document',id:item.id,title:item.name})!==false)onClose();else setError('Close the current editor before opening this file.')}}>{item.name||'Attached file'}</button>)}</div>}{message.failed&&<small>This question did not receive an answer. Retry below or edit your question.</small>}{message.partial&&<small>The answer reached its length limit. Ask a follow-up for more detail.</small>}{message.context&&<details><summary>Context used</summary><small>{message.context.workspaceIncluded?`${message.context.includedTasks??0} tasks · ${message.context.includedCalendarEntries??0} calendar entries · ${message.context.includedDocuments??0} document records`:'Workspace context off'}{message.context.screenIncluded?' · Screen text included':''}</small>{(message.context.documents||[message.context.document].filter(Boolean)).map(item=><small key={item.id}>{item.name}: {item.notice}</small>)}<small>Recent conversation messages are included; older messages remain in history. Workspace context is refreshed for each question.</small></details>}</article>)}
           {(busy||remoteBusy)&&<p className="assistant-thinking" role="status">{busy?'Thinking…':'A reply is running in another tab…'}{busy&&<button type="button" onClick={()=>controller.current?.abort()}><Square size={12}/>Stop</button>}</p>}
-          {!disabled&&chat&&!chat.archived&&last&&<div className="assistant-answer-actions">{last.role==='assistant'?<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{regenerate:true})}><RefreshCw size={13}/>Regenerate answer</button>:<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{question:last.content})}><RefreshCw size={13}/>Retry question</button>}{last.role==='assistant'&&last.partial&&<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{question:'Continue your previous answer from where it stopped, without repeating earlier content.'})}>Continue answer</button>}</div>}{!atBottom&&messages.length>0&&<button type="button" className="assistant-jump" onClick={()=>{setAtBottom(true);messagesArea.current?.scrollTo({top:messagesArea.current.scrollHeight,behavior:'smooth'})}}><ArrowDown size={13}/>Jump to latest</button>}<div ref={bottom}/>
+          {!disabled&&chat&&!chat.archived&&last&&<div className="assistant-answer-actions">{last.role==='assistant'?<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{regenerate:true})}><RefreshCw size={13}/>Regenerate answer</button>:<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{question:last.content})}><RefreshCw size={13}/>Retry question</button>}{last.role==='assistant'&&last.partial&&<button type="button" disabled={chatWait>0||!status?.configured} onClick={()=>send(null,{question:'Continue your previous answer from where it stopped, without repeating earlier content.'})}>Continue answer</button>}{simplifying && last.role === 'assistant' && onDocumentsChange && <button type="button" disabled={notesBusy} onClick={() => saveSimplifiedNotes(last)}>{notesBusy ? 'Saving notes…' : 'Save as notes'}</button>}</div>}{!atBottom&&messages.length>0&&<button type="button" className="assistant-jump" onClick={()=>{setAtBottom(true);messagesArea.current?.scrollTo({top:messagesArea.current.scrollHeight,behavior:'smooth'})}}><ArrowDown size={13}/>Jump to latest</button>}<div ref={bottom}/>
         </div>
         {!accessLoading&&aiAccess&&!aiAccess.enabled&&<div className="assistant-notice">AI features are disabled in Account → AI access.</div>}
         {notice&&<div className="assistant-notice" role="status">{notice}</div>}
