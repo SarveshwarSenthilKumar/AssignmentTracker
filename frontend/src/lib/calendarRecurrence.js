@@ -53,5 +53,5 @@ export function recurringEntries(draft){
   if(entries.length>500)throw new Error('This schedule exceeds 500 meetings. Choose an earlier end date.')
   if(entries.length<2)throw new Error('This schedule needs at least two meetings. Extend its end date or select more weekdays.')
   if(rule.end==='count'&&entries.length!==count)throw new Error('This interval is too large for the selected number of meetings.')
-  return {entries,rule:{unit:rule.unit,interval,weekdays,end:rule.end,count:entries.length,until,timeZone:activeTimeZone()}}
+  return {entries:entries.map((entry,index)=>index===0?entry:{...entry,meetingNotes:''}),rule:{unit:rule.unit,interval,weekdays,end:rule.end,count:entries.length,until,timeZone:activeTimeZone()}}
 }

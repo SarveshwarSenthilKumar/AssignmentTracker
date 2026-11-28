@@ -282,6 +282,7 @@ const CalendarEntry = mongoose.model('CalendarEntry', new mongoose.Schema({
   externalId:{type:String,maxlength:200,index:true},
   categoryId:{type:String,default:null,maxlength:36},
   notes: { type: String, default: '', maxlength: 4000 },
+  meetingNotes: { type: String, default: '', maxlength: 12000 },
   location: { type: String, default: '', maxlength: 300 },
   allDay: { type: Boolean, default: true },
   startDate: { type: String, required: true }, endDate: { type: String, required: true },

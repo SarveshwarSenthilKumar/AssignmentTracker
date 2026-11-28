@@ -50,7 +50,7 @@ export function CalendarEventShareLink({ entry, token, disabled }) {
   if (!open) return <div className="calendar-detail-actions"><button type="button" disabled={disabled} onClick={() => setOpen(true)}><Link2 size={15} aria-hidden="true"/>Share event</button></div>
   return <section className="calendar-event-share" aria-label="Share calendar event">
     <h5>Share event</h5>
-    <p>Anyone with the link and an Assignment Tracker account can copy this event, including its notes and the attachments present when you create the link. The link shares this occurrence. Linked tasks stay private.</p>
+    <p>Anyone with the link and an Assignment Tracker account can copy this event, including its description and the attachments present when you create the link. The link shares this occurrence. Linked tasks stay private.</p>
     {entry.documentIds?.length > 0 && <p>Recipients get their own copies of the attachments. The combined copy limit is 50 MB.</p>}
     {active && !url && <p>A link is active. Creating a new link replaces it.</p>}
     <div className="calendar-detail-actions">
@@ -102,7 +102,7 @@ export function SharedCalendarEvent({ shareToken, token, onOpenEvent }) {
         {endDay !== startDay && ' – ' + dayLabel(endDay, { month: 'long', day: 'numeric', year: 'numeric' })}
         <br />{calendarTime(event)}</p>
       {event.location && <p>{event.location}</p>}
-      {event.notes && <p className="shared-calendar-notes">{event.notes}</p>}
+      {event.notes && <section aria-label="Event description"><h3>Description</h3><p className="shared-calendar-notes">{event.notes}</p></section>}
       {event.attachments.length > 0 && <section aria-label="Event attachments">
         <h3>Attachments included</h3>
         <ul>{event.attachments.map((file, index) => <li key={index}>{file.name}</li>)}</ul>

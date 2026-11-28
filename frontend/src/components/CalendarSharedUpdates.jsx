@@ -4,7 +4,7 @@ import { calendarDay, calendarTime, dayLabel } from '../lib/calendar'
 import { readApiJson } from '../lib/apiResponse'
 import './CalendarEventSharing.css'
 
-const labels = { title: 'Title', schedule: 'Date, time and event type', location: 'Location', notes: 'Notes', reminder: 'Reminder' }
+const labels = { title: 'Title', schedule: 'Date, time and event type', location: 'Location', notes: 'Description', reminder: 'Reminder' }
 const kinds = { appointment: 'Appointment', marker: 'Date marker', sports: 'Sports event', class: 'Class meeting' }
 
 function format(key, value) {

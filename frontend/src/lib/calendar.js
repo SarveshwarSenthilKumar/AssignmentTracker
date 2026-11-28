@@ -72,12 +72,13 @@ export function calendarTime(item) {
 }
 export function entryDraft(day, kind='appointment', entry=null) {
   if(entry) return {...entry, startDate:entry.allDay?entry.startDate:calendarDay(entry.startAt),endDate:entry.allDay?entry.endDate:entry.endAt?calendarDay(new Date(Date.parse(entry.endAt)-1)):calendarDay(entry.startAt),startLocal:localDateTime(entry.startAt)||`${entry.startDate}T09:00`,endLocal:localDateTime(entry.endAt)||''}
-  return {title:'',kind,allDay:kind==='marker',startDate:day,endDate:day,startLocal:`${day}T09:00`,endLocal:kind==='appointment'?'':`${day}T10:00`,notes:'',location:'',done:false}
+  return {title:'',kind,allDay:kind==='marker',startDate:day,endDate:day,startLocal:`${day}T09:00`,endLocal:kind==='appointment'?'':`${day}T10:00`,notes:'',meetingNotes:'',location:'',done:false}
 }
 export function entryPayload(draft) {
   const title=draft.title?.trim()||(draft.kind==='sports'?[draft.sports?.team,draft.sports?.opponent].filter(Boolean).join(' vs '):'')
   if(!title || title.length>200)throw new Error('Enter a title of up to 200 characters (or fill in the teams for a sports event).')
   const payload={title,kind:draft.kind,allDay:draft.kind==='marker'||draft.allDay,notes:draft.notes,location:draft.location,done:draft.done,taskIds:draft.taskIds||[],documentIds:draft.documentIds||[],sports:draft.kind==='sports'?draft.sports||{}:null,categoryId:draft.categoryId||null}
+  if (!draft._seriesDetails) payload.meetingNotes = draft.meetingNotes ?? ''
   payload.reminderMinutes = draft.reminderMinutes ?? null
   if(payload.allDay) {
     if(!validDay(draft.startDate)||!validDay(draft.endDate)||draft.endDate<draft.startDate)throw new Error('Choose an end date on or after the start date.')
