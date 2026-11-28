@@ -406,6 +406,11 @@ function App({onFaviconPage}) {
     }
     window.addEventListener('keydown',listener,true);return()=>window.removeEventListener('keydown',listener,true)
   },[isAuthenticated,page,selectedPDF,hiddenFeatures])
+  const [assistantStarter, setAssistantStarter] = useState(null)
+  const simplifyFile = available('assistant') ? file => {
+    setAssistantStarter({ documentIds: [file._id] })
+    setAssistantOpen(true)
+  } : undefined
   const openAssistantSource=source=>{
     if(selectedPDF && !(source.type==='document'&&source.id===selectedPDF))return false
     if(source.type==='document'){if(!available('documents'))return false;setSelectedPDF(source.id);return true}
@@ -1230,7 +1235,7 @@ function App({onFaviconPage}) {
             {todo.canvasType!=='calendar_event'&&<TaskSchedule task={todo} token={token} onSaved={updated=>setTodos(previous=>previous.map(task=>task._id===updated._id?updated:task))}/>}
             {!todo.progressTarget && <TaskProgress key={`progress:${todo._id}`} task={todo} token={token} onSaved={saveProgressTask}/>}
             <TaskDependencies taskId={todo._id} tasks={todos} token={token} onTasksChange={setTodos} onOpenTask={setSelectedTask} />
-            <TaskAttachments taskId={todo._id} links={todo.links} onLinksChange={links=>updateTaskLinks(todo._id, links)} documents={pdfs} folders={pdfFolders} token={token} onDocumentsChange={setPdfs} onOpen={openDocument} onLibrary={() => { setSelectedPDFFolder('all'); navigate('documents') }} onInsert={isEditing ? reference => {
+            <TaskAttachments onSimplifyFile={simplifyFile} taskId={todo._id} links={todo.links} onLinksChange={links=>updateTaskLinks(todo._id, links)} documents={pdfs} folders={pdfFolders} token={token} onDocumentsChange={setPdfs} onOpen={openDocument} onLibrary={() => { setSelectedPDFFolder('all'); navigate('documents') }} onInsert={isEditing ? reference => {
               const field = document.getElementById(`task-description-${todo._id}`)
               const current = editData[todo._id]?.description || ''
               const start = field?.selectionStart ?? current.length, end = field?.selectionEnd ?? start
@@ -1836,7 +1841,7 @@ function App({onFaviconPage}) {
             fetchPDFs()
           }}/>
         })()}
-        {page==='calendar' && <CalendarPage sharingEnabled={available('calendar-sharing')} tasksEnabled={available('tasks')} canvasEnabled={available('canvas')} documentsEnabled={available('documents')} onTaskCreated={task=>setTodos(previous=>[...previous.filter(item=>item._id!==task._id),task])} focusCategoryId={searchCategoryId} onCategoryFocused={()=>setSearchCategoryId(null)} focusEntryId={assistantCalendarId} onEntryFocused={()=>setAssistantCalendarId(null)} documents={pdfs} documentFolders={pdfFolders} onDocumentsChange={setPdfs} onOpenDocument={openDocument} tasks={todos.filter(task=>task.canvasType==='calendar_event' ? available('canvas') : available('tasks'))} token={token} keyboardEnabled={!selectedPDF&&!assistantOpen} onOpenTask={task=>{pendingLibraryTask.current=task;setSelectedFolder('all');navigate('tasks')}} onRefreshTasks={fetchTodos} onSyncCanvas={syncCanvas} onCanvasSettings={()=>navigate('canvas')} canvasStatus={canvasStatus} syncing={syncing} />}
+        {page==='calendar' && <CalendarPage onSimplifyFile={simplifyFile} sharingEnabled={available('calendar-sharing')} tasksEnabled={available('tasks')} canvasEnabled={available('canvas')} documentsEnabled={available('documents')} onTaskCreated={task=>setTodos(previous=>[...previous.filter(item=>item._id!==task._id),task])} focusCategoryId={searchCategoryId} onCategoryFocused={()=>setSearchCategoryId(null)} focusEntryId={assistantCalendarId} onEntryFocused={()=>setAssistantCalendarId(null)} documents={pdfs} documentFolders={pdfFolders} onDocumentsChange={setPdfs} onOpenDocument={openDocument} tasks={todos.filter(task=>task.canvasType==='calendar_event' ? available('canvas') : available('tasks'))} token={token} keyboardEnabled={!selectedPDF&&!assistantOpen} onOpenTask={task=>{pendingLibraryTask.current=task;setSelectedFolder('all');navigate('tasks')}} onRefreshTasks={fetchTodos} onSyncCanvas={syncCanvas} onCanvasSettings={()=>navigate('canvas')} canvasStatus={canvasStatus} syncing={syncing} />}
         {canvasNotice && <div role="status" className="calendar-feedback">{canvasNotice}<button onClick={()=>setCanvasNotice('')} aria-label="Dismiss Canvas sync notice"><X size={15}/></button></div>}
         {page==='cover-letters' && <CoverLettersPage token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}
         {page==='jobs' && <JobsPage token={token} focusJobId={searchJobId} onJobFocused={()=>setSearchJobId(null)}/>}
@@ -2410,7 +2415,7 @@ function App({onFaviconPage}) {
               <TaskCleanupSettings/>
               <AccountReset token={token} disabled={syncing || testing || !!selectedPDF} onReset={() => {
                 try { localStorage.removeItem('platform-bookmarks:' + user?.id) } catch {}
-                window.dispatchEvent(new CustomEvent('workspace-reset',{detail:user?.id}));setAssistantOpen(false);setAssistantGeneration(previous=>previous+1);setAssistantCalendarId(null)
+                window.dispatchEvent(new CustomEvent('workspace-reset',{detail:user?.id}));setAssistantOpen(false);setAssistantStarter(null);setAssistantGeneration(previous=>previous+1);setAssistantCalendarId(null)
                 try { pdfs.forEach(file => sessionStorage.removeItem(`document-draft:${file._id}`)) } catch { /* Storage may be unavailable. */ }
                 setScheduledDay('');setTaskSearch('');setTaskSearchAll(true);setSortBy('dueDate');setSortOrder('asc');updatePreferences({taskSortBy:'dueDate',taskSortOrder:'asc'});setTodos([]); setFolders([]); setPdfs([]); setPdfFolders([])
                 setSelectedFolder(null); setSelectedPDFFolder('all'); setSelectedTask(null); setSelectedPDF(null)
@@ -2601,7 +2606,7 @@ function App({onFaviconPage}) {
                 <label className="block text-slate-400 text-sm mb-2">Description</label>
                 <TaskDescription text={selectedTask.description || 'No description'} documents={pdfs} onOpen={openDocument} />
                 <TaskDependencies key={`dependencies:${selectedTask._id}`} taskId={selectedTask._id} tasks={todos} token={token} onTasksChange={setTodos} onOpenTask={setSelectedTask} />
-                <TaskAttachments key={selectedTask._id} taskId={selectedTask._id} links={selectedTask.links} onLinksChange={links=>updateTaskLinks(selectedTask._id, links)} documents={pdfs} folders={pdfFolders} token={token} onDocumentsChange={setPdfs} onOpen={openDocument} onLibrary={() => { setSelectedPDFFolder('all'); navigate('documents') }} />
+                <TaskAttachments onSimplifyFile={simplifyFile} key={selectedTask._id} taskId={selectedTask._id} links={selectedTask.links} onLinksChange={links=>updateTaskLinks(selectedTask._id, links)} documents={pdfs} folders={pdfFolders} token={token} onDocumentsChange={setPdfs} onOpen={openDocument} onLibrary={() => { setSelectedPDFFolder('all'); navigate('documents') }} />
               </div>
 
               {selectedTask.canvasType === 'assignment' && <section className="mb-6" aria-label="Canvas assignment details">
@@ -2784,7 +2789,7 @@ function App({onFaviconPage}) {
         )}
 
         {available('assistant')&&!selectedPDF&&!assistantOpen&&page!=='assistant'&&<button data-assistant-ui type="button" className="assistant-launcher" onClick={()=>setAssistantOpen(true)} aria-expanded={false} aria-label="Open workspace assistant"><span>Ask assistant</span><kbd>Alt + J</kbd></button>}
-        {available('assistant') && <AssistantChat portalTarget={editorAssistantHost} key={`${user?.id}:${assistantGeneration}`} open={assistantOpen||(page==='assistant'&&!selectedPDF)} mode={page==='assistant'&&!selectedPDF?'page':'panel'} routeConversationId={assistantRouteId} onConversationChange={id=>{if(page!=='assistant')return;const hash=id?'#/assistant/'+id:'#/assistant';window.history.replaceState(null,'',hash);setAssistantRouteId(id)}} onOpenPage={()=>{setAssistantOpen(false);navigate('assistant')}} documents={pdfs} onDocumentsChange={setPdfs} onClose={()=>setAssistantOpen(false)} token={token} section={page} documentId={selectedPDF} documentName={pdfs.find(file=>file._id===selectedPDF)?.name} onOpenSource={openAssistantSource}/>}
+        {available('assistant') && <AssistantChat starter={assistantStarter} onStarterHandled={starter => setAssistantStarter(previous => previous === starter ? null : previous)} portalTarget={editorAssistantHost} key={`${user?.id}:${assistantGeneration}`} open={assistantOpen||(page==='assistant'&&!selectedPDF)} mode={page==='assistant'&&!selectedPDF?'page':'panel'} routeConversationId={assistantRouteId} onConversationChange={id=>{if(page!=='assistant')return;const hash=id?'#/assistant/'+id:'#/assistant';window.history.replaceState(null,'',hash);setAssistantRouteId(id)}} onOpenPage={()=>{setAssistantOpen(false);navigate('assistant')}} documents={pdfs} onDocumentsChange={setPdfs} onClose={()=>setAssistantOpen(false)} token={token} section={page} documentId={selectedPDF} documentName={pdfs.find(file=>file._id===selectedPDF)?.name} onOpenSource={openAssistantSource}/>}
 
         <footer className="platform-legal-footer"><a href={`#/suggest-feature/${encodeURIComponent(page)}`}>Suggest a feature</a><span aria-hidden="true"> · </span><a href={`#/report-bug/${encodeURIComponent(page)}`}>Report a bug</a><span aria-hidden="true"> · </span><a href="#/terms">Terms and Conditions</a><span aria-hidden="true"> · </span><a href="#/privacy">Privacy Policy</a></footer>
         <StudyPhone key={'phone:'+user?.id+':'+assistantGeneration} userId={user?.id} token={token} tasks={todos} enabled={user?.studyPhoneEnabled!==false}/>
