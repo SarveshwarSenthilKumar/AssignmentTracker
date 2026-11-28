@@ -1,3 +1,4 @@
+import StudyAIPractice from './StudyAIPractice'
 import { StudySourceLinks, StudySourcePicker, studyPdfs } from './StudySources'
 import { workspaceNotes } from '../lib/studySources'
 import StudyReviewQueue, { isReviewDue, reviewTime } from './StudyReviewQueue'
@@ -11,6 +12,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   const pdfSources = useMemo(() => studyPdfs(documents), [documents])
   const noteSources = useMemo(() => workspaceNotes(workspaceLibrary), [workspaceLibrary])
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [practiceOpen, setPracticeOpen] = useState(false)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -61,7 +63,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
       if (!id) { focusedItem.current = null; return }
       if (focusedItem.current === id || !items.some(item => item._id === id)) return
       focusedItem.current = id
-      setReviewOpen(false); setQuery(''); setFilter('all'); setSubject('')
+      setReviewOpen(false); setPracticeOpen(false); setQuery(''); setFilter('all'); setSubject('')
       requestAnimationFrame(() => {
         const card = document.getElementById('study-' + id)
         card?.scrollIntoView({ block: 'center' })
@@ -77,6 +79,9 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   const needsReview = item => item.kind === 'question' ? isReviewDue(item, now) : !item.studied
   const shown=collection.filter(item=>(!subject||item.topic===subject)&&(filter==='all'||filter==='review'&&needsReview(item)||filter==='studied'&&item.studied||filter===item.kind)&&[item.title,item.topic,...answersFor(item),item.notes].join(' ').toLowerCase().includes(query.toLowerCase()))
   const due = items.filter(item => isReviewDue(item, now)).length
+  if (practiceOpen) return <div className="study-page">
+    <StudyAIPractice token={token} items={items} documents={pdfSources} notes={noteSources} onClose={() => setPracticeOpen(false)}/>
+  </div>
   if (reviewOpen) return <div className="study-page">
     {error && <p role="alert">{error}</p>}
     <StudyReviewQueue documents={pdfSources} notes={noteSources} token={token} now={now} items={items} onClose={() => setReviewOpen(false)}
@@ -84,7 +89,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   </div>
   return <section className="study-page"><div className="study-banner"><div><Star size={22}/><h2>{questionsOnly?'Question bank':'Question bank & study collection'}</h2><p>{collection.filter(needsReview).length} to review · {collection.filter(item=>item.studied).length} studied</p></div><div className="study-review-entry"><button type="button" disabled={loading||busy||generating||!!draft} onClick={() => {
     setNow(Date.now()); setReviewOpen(true)
-  }}>Review queue · {due} due</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
+  }}>Review queue · {due} due</button><button type="button" disabled={loading||busy||generating||!!draft} onClick={() => setPracticeOpen(true)}>AI practice</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
     <div className="study-controls"><input type="search" aria-label="Search study collection" placeholder="Search questions, topics and notes…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filter study collection" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All saved</option><option value="review">To review</option><option value="studied">Studied</option><option value="question">Questions</option>{!questionsOnly&&<option value="topic">Topics</option>}</select><select aria-label="Filter by subject" value={subject} onChange={event=>setSubject(event.target.value)}><option value="">All subjects</option>{subjects.map(value=><option key={value} value={value}>{value}</option>)}</select></div><p className="study-bank-count">{shown.length} saved {shown.length===1?'item':'items'} · Questions and answers are private to your account. Markdown and math are supported in answers.</p>
     {error&&<p role="alert">{error}</p>}
     {draft&&<form className="study-form" onSubmit={e=>{e.preventDefault();if(generating)return;mutate(draft._id?`/${draft._id}`:'',{method:draft._id?'PATCH':'POST',body:JSON.stringify(Object.fromEntries(Object.keys(blank).map(key=>[key,draft[key] ?? blank[key]])))})}}><h3>{draft._id?'Edit study item':'Add question and answers'}</h3>{!questionsOnly&&<label>Type<select value={draft.kind} onChange={e=>setDraft({...draft,kind:e.target.value})}><option value="question">Question</option><option value="topic">Topic</option></select></label>}<label>Question or topic<textarea required maxLength={500} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><label>Subject / topic<input maxLength={120} value={draft.topic} onChange={e=>setDraft({...draft,topic:e.target.value})}/></label><fieldset className="study-answer-fields" disabled={busy||generating}><legend>Answers / study material</legend>{draft.answers.map((answer,index)=><div className="study-answer-field" key={index}><label>Answer {index+1}<textarea maxLength={24000} value={answer} onChange={event=>setDraft(previous=>({...previous,answers:previous.answers.map((value,i)=>i===index?event.target.value:value)}))}/></label><button type="button" aria-label={`Remove answer ${index+1}`} onClick={()=>setDraft(previous=>({...previous,answers:previous.answers.filter((_,i)=>i!==index)}))}><X size={14}/>Remove answer</button></div>)}<button type="button" disabled={draft.answers.length>=20} onClick={()=>setDraft(previous=>({...previous,answers:[...previous.answers,'']}))}><Plus size={14}/>Add another answer</button><p>Up to 20 answers. Each answer supports Markdown and math.</p></fieldset><fieldset className="study-answer-fields" disabled={busy||generating}><legend>Answer from saved Q&amp;A</legend><p>Select earlier questions to share with AI. The generated answer is added to this draft for review; save when ready.</p><div className="study-reference-list">{items.filter(item=>item.kind==='question'&&item._id!==draft._id&&answersFor(item).length).map(item=><label key={item._id} className="study-reference-choice"><input type="checkbox" checked={referenceIds.includes(item._id)} disabled={!referenceIds.includes(item._id)&&referenceIds.length>=10} onChange={event=>setReferenceIds(previous=>event.target.checked?[...previous,item._id]:previous.filter(id=>id!==item._id))}/><span>{item.title}</span></label>)}</div>{!items.some(item=>item.kind==='question'&&item._id!==draft._id&&answersFor(item).length)&&<p>Save an answer to another question first.</p>}<button type="button" disabled={generating||!draft.title.trim()||!referenceIds.length||draft.answers.filter(value=>value.trim()).length>=20} onClick={generateAnswer}>{generating?'Generating answer�':'Answer from selected Q&A'}</button></fieldset><StudySourcePicker key={draft._id || 'new'} sources={draft.sources} documents={pdfSources} notes={noteSources}

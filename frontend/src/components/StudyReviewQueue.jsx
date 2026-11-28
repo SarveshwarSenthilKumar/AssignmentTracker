@@ -1,3 +1,4 @@
+import { AIStudyGrade } from './StudyAIPractice'
 import { StudySourceLinks } from './StudySources'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, RotateCcw } from 'lucide-react'
@@ -83,9 +84,14 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
     {current ? <article>
       <p className="study-review-meta">{current.topic || 'Unfiled'} · {current.review?.dueAt ? 'Due for review' : 'First review'}</p>
       <h3 ref={heading} tabIndex={-1}>{current.title}</h3>
+      {!!answers.length && <details className="study-ai-review"><summary>Answer and get an AI grade</summary>
+        <AIStudyGrade key={current._id} questionId={current._id} token={token} disabled={busy}
+          onGraded={grade => { if (grade.score !== null) setRevealedId(current._id) }}/>
+      </details>}
       {!revealed ? <div className="study-review-actions">
         <p>Try to answer from memory before revealing the saved answer.</p>
-        <button type="button" onClick={() => setRevealedId(current._id)}>Reveal answer</button>
+        <button type="button" onClick={() => setRevealedId(current._id)}>Reveal answer</button> 
+
         <button type="button" disabled={due.length < 2} onClick={() => {
           setDeferred(previous => [...previous.filter(id => id !== current._id), current._id])
           setRevealedId(null)
