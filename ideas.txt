@@ -1,35 +1,17 @@
 
-try to connect to canvas to see if you can get details of assignments and provide a time estimate
-add the ability to attach a file to something and add a prompt to an ai and for it to create a more digestible version
-add the ability to create specific questions based off of weaknesses and to grade it using ai
-
-add grouped meetings for every week or regular time interval
-check every day by keeping track of last checked
-
 link social media and get interests
 
 add the ability to connect to other unis and not js txst
 
 add a page in settings to change all like wallpaper, the font size, general aesthetic, ai content toggle and update it to change the platform universally
-add a github style completion graph for tasks
 do complete iterative bug testing for each file
-add autonomous updates and figure out hosting for site
 add an algorithm and summary and other  features
-create new folders instead of to do in progress and completed
-add option to add special links section
-add option to give each folder a descripption
-add ability to give each folder description media
-add share with link feature
 fix bugs
 create a full page of how to use app
 create a landing page
 create a brochure of every feature and thing in this app
 add proper authentication for people in the future
 
-add password protected files
-add password protected folders
-add password protected notes and notebook
-add complex nlp when identifying suggested events
 make sure that everything is logged in the handbook
 
 resume and cover letter job tailor:
@@ -60,3 +42,4 @@ highlight specific events
 create a summary of all the events for the day and present most interested
 keep track of deleted and removed events for algorithm
 add all events despite preferences button
+add complex nlp when identifying suggested events
