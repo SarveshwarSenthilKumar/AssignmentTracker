@@ -1,4 +1,4 @@
-const {createHash,createCipheriv,createDecipheriv,randomBytes}=require('node:crypto');
+const {seal,unseal}=require('./shareLinkSecret');
 const mongoose=require('mongoose');
 const { hashToken: hash, linkFields, findLink, linkFilter, linkExpired } = require('./documentLinkAccess');
 
@@ -16,9 +16,8 @@ module.exports=function registerSharedWithMe(app,auth,{PDF,User,PDFFolder,collab
   const recentFor = (user, document) => Promise.all([Receipt, AudienceReceipt].map(Model =>
     Model.find({ user, ...(document && { document }) }).sort({ visitedAt: -1 }).limit(200).lean()
   ));
-  const key=createHash('sha256').update(process.env.JWT_SECRET||randomBytes(32)).digest();
-  const encrypt=token=>{const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);const data=Buffer.concat([cipher.update(token,'utf8'),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),data]).toString('base64');};
-  const decrypt=value=>{const data=Buffer.from(value,'base64'),cipher=createDecipheriv('aes-256-gcm',key,data.subarray(0,12));cipher.setAuthTag(data.subarray(12,28));return Buffer.concat([cipher.update(data.subarray(28)),cipher.final()]).toString('utf8');};
+  const encrypt = token => seal(token, 'share-receipt');
+  const decrypt = value => unseal(value, 'share-receipt');
   const resolveReceipt = (file, receipt) => {
     const link = findLink(file, receipt.linkHash);
     if (!link || linkExpired(link)) return null;

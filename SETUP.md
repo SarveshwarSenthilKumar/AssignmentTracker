@@ -419,3 +419,11 @@ when work capacity is full. An unreachable budget store fails closed.
   uploads. Pick alert thresholds from that deployment's measured memory
   and latency headroom. The defaults are admission budgets, not load-test
   results.
+
+For recoverable public shares, set SHARE_SECRET_KEYS to a JSON map of key IDs
+to independently generated 32-byte base64 keys. Set SHARE_SECRET_ACTIVE_KEY_ID
+to the current ID (default v1). Retain old IDs for reads until their shares and
+receipts have been replaced. Existing unversioned values can be read with
+LEGACY_SHARE_SECRET (defaults to the previous JWT_SECRET). New AI keys require
+AI_KEY_ENCRYPTION_KEY. Keep LEGACY_AI_JWT_SECRET available for old AI records
+or have their owners replace the old keys before retiring it.

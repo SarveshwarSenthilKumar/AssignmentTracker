@@ -48,7 +48,10 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
         if (await isLocked(file)) return res.status(404).json({ message: 'This editable document link is unavailable.' });
         if (!await resourceLimits.verifyStorage(req, res, file.user)) return;
       }
-      if (link.legacy && !link.secret) await PDF.updateOne({_id:file._id,shareLinkHash:hashToken(req.params.token),shareLinkSecret:{$exists:false}},{$set:{shareLinkSecret:seal(req.params.token)}});
+      if (link.legacy && !link.secret) {
+        try { await PDF.updateOne({_id:file._id,shareLinkHash:hashToken(req.params.token),shareLinkSecret:{$exists:false}},{$set:{shareLinkSecret:seal(req.params.token)}}); }
+        catch { /* A missing recovery key must not invalidate a valid link. */ }
+      }
       if(req.method==='GET'&&req.path==='/editor'&&!(await isLocked(file)))await received.remember(identity,file,req.params.token).catch(()=>{});
       next();
     } catch {res.status(503).json({message:'Could not verify document access.'});}
