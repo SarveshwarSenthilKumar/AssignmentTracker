@@ -315,3 +315,49 @@ Existing bug and feature reviewer configuration grants access only to the matchi
 The summary refreshes after a saved review or roadmap publication and can also be refreshed independently. Reviewers with both suggestion and roadmap permissions can prepare a separate public-safe roadmap entry; the private submission is not automatically published. Publishing continues to require MongoDB transactions.
 
 Both feedback forms accept an optional contact email, validated on the server and shown in the private report/suggestion history and reviewer inbox. Leaving it blank is supported, including for existing records. This field does not update the user account or trigger email delivery, and is not copied into public roadmap entries.
+
+## Canvas credential encryption
+
+Set `CANVAS_TOKEN_ENCRYPTION_KEYS` in the backend secret store to a JSON object
+mapping key IDs to independently generated 32-byte base64 keys. Generate a
+key locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+For an initial deployment, use the shape `{"v1":"<generated base64 key>"}` and
+set `CANVAS_TOKEN_ACTIVE_KEY_ID=v1`. Provide the same keyring to every backend
+instance and the migration runner. Keep it separate from JWT and AI keys and
+from database backups. Do not commit real key material.
+
+### Migrate existing connections
+
+1. Confirm the target database and rehearse on a restricted copy with
+   synthetic credentials. Disable or redact database command tracing where
+   migration query values could otherwise enter operational logs.
+2. Stop legacy application instances before migration so they cannot write
+   plaintext credentials. Deploy the updated backend.
+3. Run `node backend/scripts/migrate-canvas-credentials.js` using the intended
+   database and key configuration. It reports aggregate counts and verifies
+   encrypt/decrypt round trips without writing database records.
+4. Run `node backend/scripts/migrate-canvas-credentials.js --apply`. It
+   atomically replaces each unchanged legacy record with authenticated
+   ciphertext and removes its plaintext field. Rerun the dry run to confirm
+   there are no pending migrations, rotations, conflicts or invalid records.
+   Rerun after write conflicts. Replace invalid credentials through the Canvas
+   connection form and revoke the old token at Canvas.
+5. Verify a controlled account can sync and disconnect. A disconnect removes
+   the credential from Assignment Tracker. Remove the corresponding access
+   token in Canvas to revoke it at the provider.
+
+### Rotate and roll back keys
+
+To rotate, add the new key to every instance while keeping the old key
+readable. Then set the new active key ID everywhere and rerun the dry run
+and migration. To roll back a key change, keep both keys, restore the
+prior active ID, and rerun the migration to re-encrypt under the prior key.
+Keep the application on a release that reads encrypted credentials.
+Rehearse the reversal in staging before production and keep old keys under
+backup access controls until required encrypted backups age out.
+
+Older snapshots, exports, database history and logs can still contain the
+previous plaintext token. Restrict access to those artifacts, follow the
+retention policy to purge or expire them, and revoke or replace affected tokens
+in Canvas. For a restore from a legacy snapshot, migrate before exposing the
+database to the application and reconnect with replacement tokens as needed.

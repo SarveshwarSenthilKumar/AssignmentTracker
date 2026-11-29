@@ -24,3 +24,7 @@ services:
         generateValue: true
       - key: AI_KEY_ENCRYPTION_KEY
         generateValue: true
+      - key: CANVAS_TOKEN_ENCRYPTION_KEYS
+        sync: false
+      - key: CANVAS_TOKEN_ACTIVE_KEY_ID
+        value: v1

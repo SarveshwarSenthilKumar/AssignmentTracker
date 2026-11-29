@@ -1589,7 +1589,9 @@ function App({onFaviconPage}) {
         }
         throw new Error(errorMessage)
       }
-      await fetchCanvasStatus()
+      const saved = await readApiJson(response)
+      setCanvasStatus(saved)
+      setCanvasUrl(saved.canvasUrl || '')
       setCanvasToken('')
       setError(null)
       setCanvasNotice('Canvas connection saved. Sync Canvas to fetch your assignments.')
@@ -1601,6 +1603,30 @@ function App({onFaviconPage}) {
         setErrorDetails(err.stack || err.toString())
         setShowErrorDetails(false)
       }
+    } finally { setSyncing(false) }
+  }
+
+  const disconnectCanvas = async () => {
+    if (syncing || testing) return
+    setSyncing(true)
+    setCanvasNotice('')
+    setError(null)
+    try {
+      const response = await fetch('/api/user/canvas', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const data = await readApiJson(response)
+      if (response.status === 401) { logout(); return }
+      if (!response.ok) throw new Error(data.message || 'Could not disconnect Canvas.')
+      setCanvasStatus(data)
+      setCanvasUrl('')
+      setCanvasToken('')
+      setCanvasNotice('Canvas disconnected. To revoke the token itself, remove it in Canvas account settings.')
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -2467,6 +2493,7 @@ function App({onFaviconPage}) {
                 </div>
               </form>
               {canvasStatus?.hasCredentials && <p className="mt-3 text-sm text-slate-300">Saved connection: {canvasStatus.canvasUrl}{canvasStatus.lastCanvasSync && ' · Last sync ' + new Date(canvasStatus.lastCanvasSync).toLocaleString()}</p>}
+              {canvasStatus?.hasCredentials && <button type="button" className="mt-3 rounded-lg border border-white/10 px-4 py-2 disabled:opacity-50" disabled={syncing || testing} onClick={disconnectCanvas}>Disconnect Canvas</button>}
             </section>
             <CanvasWorkload tasks={todos} onOpenTask={setSelectedTask}/>
             <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md">

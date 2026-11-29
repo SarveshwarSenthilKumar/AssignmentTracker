@@ -144,10 +144,8 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
-  canvasToken: {
-    type: String,
-    default: null,
-  },
+  canvasToken: { type: String, select: false }, // Legacy migration only.
+  canvasTokenEncrypted: { type: String, select: false },
   lastCanvasSync: {
     type: Date,
     default: null,
@@ -1344,44 +1342,57 @@ function canvasOrigin(value) {
   return url.origin;
 }
 
-// Update Canvas credentials
+const { createCanvasCredentials } = require('./canvasCredentials');
+
+function canvasStatus(user, hasCredentials) {
+  return { hasCredentials, canvasUrl: user.canvasUrl ?? null, lastCanvasSync: user.lastCanvasSync ?? null };
+}
+
 app.put('/api/user/canvas', authenticateToken, async (req, res) => {
+  const { canvasUrl, canvasToken } = req.body || {};
+  if (typeof canvasUrl !== 'string' || typeof canvasToken !== 'string' || !/^[!-~]{1,2048}$/.test(canvasToken.trim())) {
+    return res.status(400).json({ message: 'Enter a Canvas URL and access token.' });
+  }
+  let origin;
+  try { origin = canvasOrigin(canvasUrl.trim()); }
+  catch (error) { return res.status(400).json({ message: error.message }); }
   try {
-    const { canvasUrl, canvasToken } = req.body;
-    if (typeof canvasUrl !== 'string' || typeof canvasToken !== 'string' || !/^[!-~]{1,2048}$/.test(canvasToken.trim())) {
-      return res.status(400).json({ message: 'Enter a Canvas URL and access token.' });
-    }
-    let origin;
-    try { origin = canvasOrigin(canvasUrl.trim()); }
-    catch (error) { return res.status(400).json({ message: error.message }); }
-    const user = await User.findOneAndUpdate(
-      { _id: req.user.userId },
-      { canvasUrl: origin, canvasToken: canvasToken.trim() },
-      { new: true }
-    );
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    res.json({ canvasUrl: user.canvasUrl, lastCanvasSync: user.lastCanvasSync });
-  } catch (error) {
-    res.status(500).json({ message: 'Error updating Canvas credentials', error: error.message });
+    const canvasTokenEncrypted = createCanvasCredentials().encrypt(canvasToken.trim(), req.user.userId, origin);
+    const user = await User.findByIdAndUpdate(req.user.userId, {
+      $set: { canvasUrl: origin, canvasTokenEncrypted, lastCanvasSync: null },
+      $unset: { canvasToken: 1 },
+    }, { new: true }).select('canvasUrl lastCanvasSync').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(canvasStatus(user, true));
+  } catch {
+    res.status(503).json({ message: 'Could not securely save the Canvas connection. Check that Canvas credential encryption is configured.' });
   }
 });
 
-// Get Canvas credentials status
 app.get('/api/user/canvas', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId);
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-    res.json({
-      hasCredentials: !!user.canvasToken,
-      canvasUrl: user.canvasUrl,
-      lastCanvasSync: user.lastCanvasSync
+    const user = await User.findById(req.user.userId).select('canvasUrl lastCanvasSync').lean();
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    const hasCredentials = !!user.canvasUrl && !!await User.exists({
+      _id: user._id, canvasUrl: user.canvasUrl,
+      $or: [{ canvasTokenEncrypted: { $type: 'string' } }, { canvasToken: { $type: 'string' } }],
     });
-  } catch (error) {
-    res.status(500).json({ message: 'Error fetching Canvas status', error: error.message });
+    res.json(canvasStatus(user, hasCredentials));
+  } catch {
+    res.status(503).json({ message: 'Could not load the Canvas connection.' });
+  }
+});
+
+app.delete('/api/user/canvas', authenticateToken, async (req, res) => {
+  try {
+    const result = await User.updateOne({ _id: req.user.userId }, {
+      $set: { canvasUrl: null, lastCanvasSync: null },
+      $unset: { canvasToken: 1, canvasTokenEncrypted: 1 },
+    });
+    if (!result.matchedCount) return res.status(404).json({ message: 'User not found' });
+    res.json(canvasStatus({}, false));
+  } catch {
+    res.status(503).json({ message: 'Could not disconnect Canvas.' });
   }
 });
 
@@ -1412,12 +1423,12 @@ app.post('/api/canvas/test', authenticateToken, async (req, res) => {
       res.status(400).json({
         success: false,
         message: 'Canvas connection failed',
-        error: e.message
+        error: canvasRequestMessage(e)
       });
     }
   } catch (error) {
 
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Could not test the Canvas connection.' });
   }
 });
 
@@ -1500,16 +1511,28 @@ const fetchCanvasPage = (canvasUrl, canvasToken, endpoint) => {
   });
 };
 
-const fetchFromCanvas = (canvasUrl, canvasToken, endpoint) => collectCanvasPages(canvasUrl, canvasToken, endpoint, fetchCanvasPage);
+function canvasRequestMessage(error) {
+  if (/^Canvas API returned status [1-5]\d{2}$/.test(error?.message)) return error.message;
+  return 'Check the Canvas URL, token permissions, and connection.';
+}
 
 // Sync Canvas data
 app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId);
-    if (!user || !user.canvasUrl || !user.canvasToken) {
-      return res.status(400).json({ message: 'Canvas credentials not configured' });
+    const user = await User.findById(req.user.userId).select('canvasUrl +canvasTokenEncrypted').lean();
+    if (!user?.canvasUrl) return res.status(400).json({ message: 'Canvas credentials not configured' });
+    if (!user.canvasTokenEncrypted) {
+      return res.status(409).json({ message: 'Save a Canvas access token again to upgrade this connection.' });
     }
-
+    let canvasToken;
+    try { canvasToken = createCanvasCredentials().decrypt(user.canvasTokenEncrypted, user._id, user.canvasUrl).token; }
+    catch { return res.status(503).json({ message: 'The saved Canvas credential is unavailable. Check the encryption configuration or save a replacement token.' }); }
+    const connection = { _id: user._id, canvasUrl: user.canvasUrl, canvasTokenEncrypted: user.canvasTokenEncrypted };
+    const fetchCurrentPage = async (origin, token, endpoint) => {
+      if (!await User.exists(connection)) throw new Error('The Canvas connection changed.');
+      return fetchCanvasPage(origin, token, endpoint);
+    };
+    const fetchFromCanvas = endpoint => collectCanvasPages(user.canvasUrl, canvasToken, endpoint, fetchCurrentPage);
 
     let syncedCount = 0;
     let errors = [];
@@ -1518,7 +1541,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
     // Fetch courses first
     try {
 
-      const courses = await fetchFromCanvas(user.canvasUrl, user.canvasToken, '/api/v1/courses?per_page=100');
+      const courses = await fetchFromCanvas('/api/v1/courses?per_page=100');
       courseContexts = courses.map(course => `course_${course.id}`);
 
 
@@ -1527,8 +1550,6 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
 
           // Fetch assignments for this course
           const courseAssignments = await fetchFromCanvas(
-            user.canvasUrl,
-            user.canvasToken,
             `/api/v1/courses/${course.id}/assignments?per_page=100&include%5B%5D=submission`
           );
 
@@ -1565,27 +1586,25 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
           }
         } catch (e) {
 
-          errors.push(`Course ${course.name}: ${e.message}`);
+          errors.push('Could not finish importing assignments for one course.');
         }
       }
     } catch (e) {
 
-      errors.push(`Courses: ${e.message}`);
+      errors.push(`Courses: ${canvasRequestMessage(e)}`);
     }
 
     // Fetch calendar events
     try {
 
       const calendarEvents = await fetchFromCanvas(
-        user.canvasUrl,
-        user.canvasToken,
         '/api/v1/calendar_events?type=event&all_events=true&per_page=100'
       );
       for (let index = 0; index < courseContexts.length; index += 10) {
         const query = new URLSearchParams({ type: 'event', all_events: 'true', per_page: '100' });
         courseContexts.slice(index, index + 10).forEach(context => query.append('context_codes[]', context));
-        try { calendarEvents.push(...await fetchFromCanvas(user.canvasUrl, user.canvasToken, `/api/v1/calendar_events?${query}`)); }
-        catch (error) { errors.push(`Course calendar events: ${error.message}`); }
+        try { calendarEvents.push(...await fetchFromCanvas(`/api/v1/calendar_events?${query}`)); }
+        catch (error) { errors.push(`Course calendar events: ${canvasRequestMessage(error)}`); }
       }
       const seenEvents = new Set();
       for (const event of calendarEvents) {
@@ -1614,11 +1633,12 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
       }
     } catch (e) {
 
-      errors.push(`Calendar events: ${e.message}`);
+      errors.push(`Calendar events: ${canvasRequestMessage(e)}`);
     }
 
     // Update last sync time
-    await User.findByIdAndUpdate(req.user.userId, { lastCanvasSync: new Date() });
+    const result = await User.updateOne(connection, { $set: { lastCanvasSync: new Date() } });
+    if (!result.matchedCount) return res.status(409).json({ message: 'The Canvas connection changed during sync.' });
 
 
 
@@ -1629,7 +1649,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
     });
   } catch (error) {
 
-    res.status(500).json({ message: 'Error syncing Canvas data', error: error.message });
+    res.status(500).json({ message: 'Error syncing Canvas data.' });
   }
 });
 
