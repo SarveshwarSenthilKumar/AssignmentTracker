@@ -1,25 +1,18 @@
-const http=require('node:http');
 const https=require('node:https');
-const dns=require('node:dns').promises;
-const ipaddr=require('ipaddr.js');
+const {resolvePublic}=require('./publicNetwork');
 const cheerio=require('cheerio');
 const zlib=require('node:zlib');
 function readerError(category,message,details={}){const error=new Error(message);error.category=category;error.details=details;return error}
 
-function publicIP(address){
-  try{let ip=ipaddr.parse(address);if(ip.kind()==='ipv6'&&ip.isIPv4MappedAddress())ip=ip.toIPv4Address();return ip.range()==='unicast'}catch{return false}
-}
 async function readPage(input,signal,redirects=0,policyOnly=false){
   if(redirects>4)throw new Error('This page redirects too many times.');
   const url=new URL(input);
-  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>2000||url.port&&!['80','443'].includes(url.port))throw new Error('Use a public http or https webpage address.');
+  if(url.protocol!=='https:'||url.username||url.password||url.href.length>2000||url.port&&url.port!=='443')throw new Error('Use a public HTTPS webpage address.');
   const hostname=url.hostname.replace(/^\[|\]$/g,'');
-  const addresses=await dns.lookup(hostname,{all:true,verbatim:true});
-  if(signal.aborted)throw new Error('The reference request timed out.');
-  if(!addresses.length||addresses.some(item=>!publicIP(item.address)))throw new Error('Only public internet webpages can be read.');
+  const addresses=await resolvePublic(hostname,{signal});
   const pinned=addresses[0];
   const page=await new Promise((resolve,reject)=>{
-    const request=(url.protocol==='https:'?https:http).get(url,{signal,agent:false,headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36','Accept':'text/html, application/xhtml+xml, application/json;q=0.9, text/plain;q=0.8','Accept-Language':'en-US,en;q=0.9','Accept-Encoding':'gzip, deflate, br'},lookup:(_host,options,callback)=>options?.all?callback(null,[pinned]):callback(null,pinned.address,pinned.family)},response=>{
+    const request=https.get(url,{signal,agent:false,headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36','Accept':'text/html, application/xhtml+xml, application/json;q=0.9, text/plain;q=0.8','Accept-Language':'en-US,en;q=0.9','Accept-Encoding':'gzip, deflate, br'},lookup:(_host,options,callback)=>options?.all?callback(null,[pinned]):callback(null,pinned.address,pinned.family)},response=>{
       response.on('error',reject);
       if([301,302,303,307,308].includes(response.statusCode)){const redirect=response.headers.location;response.destroy();return resolve({redirect})}
       if(policyOnly){

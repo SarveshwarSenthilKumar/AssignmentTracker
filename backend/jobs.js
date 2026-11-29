@@ -1,6 +1,5 @@
 const https=require('node:https');
-const dns=require('node:dns').promises;
-const net=require('node:net');
+const {resolvePublic}=require('./publicNetwork');
 const zlib=require('node:zlib');
 const {importJob,fromText}=require('./jobExtraction');
 const {handshakeLink,handshakeText}=require('./handshakeJobs');
@@ -9,18 +8,11 @@ function safeURL(value){
   if(url.protocol!=='https:'||url.username||url.password||url.port&&url.port!=='443'||url.hostname==='localhost'||url.hostname.endsWith('.local')||url.hostname.endsWith('.internal'))throw new Error('Use a public HTTPS job posting URL.');
   url.hash='';return url;
 }
-function publicV4(ip){
-  if(net.isIP(ip)!==4)return false;
-  const [a,b,c]=ip.split('.').map(Number);
-  return !(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&(b===168||b===0||b===2)||a===100&&b>=64&&b<=127||a===198&&(b===18||b===19||b===51&&c===100)||a===203&&b===0&&c===113);
-}
 async function pageHTML(input,json=false,{signal,timeoutMs=20000,maxBytes=6*1024*1024}={}){
   let url=safeURL(input);const deadline=Date.now()+timeoutMs;
   for(let hop=0;hop<5;hop++){
     if(signal?.aborted)throw new Error('The public-page request was canceled.');
-    let dnsTimer;
-    const addresses=await Promise.race([dns.lookup(url.hostname,{all:true,family:4}),new Promise((_,reject)=>{dnsTimer=setTimeout(()=>reject(new Error('The public website address lookup timed out.')),Math.max(1,deadline-Date.now()))})]).finally(()=>clearTimeout(dnsTimer));
-    if(!addresses.length||addresses.some(item=>!publicV4(item.address)))throw new Error('Only public job websites can be imported.');
+    const addresses=await resolvePublic(url.hostname,{ipv4Only:true,timeout:Math.min(5000,deadline-Date.now()),signal});
     const address=addresses[0].address;
     const result=await new Promise((resolve,reject)=>{
       const req=https.get(url,{agent:false,signal,headers:{'User-Agent':'AssignmentTracker/1.0 (job posting import)','Accept':json?'application/json':'text/html,application/xhtml+xml','Accept-Encoding':'gzip, deflate, br'},lookup:(_host,options,callback)=>options?.all?callback(null,[{address,family:4}]):callback(null,address,4)},res=>{
@@ -72,4 +64,3 @@ module.exports=function registerJobs(app,auth,mongoose){
 module.exports.pageHTML=pageHTML;
 module.exports.safeURL=safeURL;
 
-module.exports.publicV4 = publicV4;

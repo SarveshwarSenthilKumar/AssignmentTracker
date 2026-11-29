@@ -12,9 +12,8 @@ const { createAccountSessions, protectSessionWrites } = require('./accountSessio
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const https = require('https');
-const dns = require('node:dns');
 const { isIP } = require('node:net');
-const { publicV4 } = require('./jobs');
+const { resolvePublic } = require('./publicNetwork');
 const { documentAction } = require('./documentActions');
 const { deletePDFPage, insertPDFPages, mergePDFDocuments } = require('./pdfPages');
 const {appendHistory}=require('./documentEditHistory');
@@ -1505,13 +1504,10 @@ const fetchCanvasPage = (canvasUrl, canvasToken, endpoint, signal) => {
       const options = {
         agent: false,
         lookup(hostname, options, callback) {
-          dns.lookup(hostname, { all: true, family: 4 }, (error, addresses) => {
-            if (error) return callback(error);
-            if (!addresses.length || addresses.some(entry => !publicV4(entry.address))) {
-              return callback(new Error('Canvas must resolve to a public address.'));
-            }
-            return options.all ? callback(null, addresses) : callback(null, addresses[0].address, 4);
-          });
+          resolvePublic(hostname, { ipv4Only: true, signal }).then(addresses => {
+            if (options.all) callback(null, addresses);
+            else callback(null, addresses[0].address, 4);
+          }, callback);
         },
         headers: {
           'Authorization': `Bearer ${canvasToken}`,
