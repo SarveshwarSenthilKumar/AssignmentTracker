@@ -34,7 +34,7 @@ export function workspaceNotes(library) {
       tab.windows.flatMap((win, index) => win.panes.filter(pane => pane.type === 'notes' && pane.note.trim()).map(pane => ({
         profileId: profile.id, tabId: tab.id, windowId: win.id, paneId: pane.id,
         label: [profile.name, tab.title, 'Window ' + (index + 1)].join(' · '), sections: noteSections(pane.note),
-      }))
+      })))
     )
   )
 }
