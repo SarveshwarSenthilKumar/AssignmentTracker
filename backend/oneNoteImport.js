@@ -11,12 +11,22 @@ const sandbox = process.env.ONENOTE_SANDBOX_LAUNCHER;
 const importer = path.join(__dirname, 'scripts/import_onenote.py');
 const windows = process.platform === 'win32';
 
+function workerEnvironment(temp) {
+  const env = { PYTHONIOENCODING: 'utf-8', PYTHONNOUSERSITE: '1', TMPDIR: temp, TEMP: temp, TMP: temp };
+  for (const name of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'LANG', 'LC_ALL']) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
+  return env;
+}
+
 function stop(child) {
   try {
     if (!windows) process.kill(-child.pid, 'SIGKILL');
     else if (child.pid) {
       const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
-      execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => child.kill());
+      execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'], {
+        windowsHide: true, timeout: 5000, env: workerEnvironment(os.tmpdir()),
+      }, () => child.kill());
     }
   } catch { child.kill(); }
 }
@@ -25,10 +35,7 @@ function convert(source, temp, mode, signal) {
   const local = path.join(__dirname, '.venv-onenote', windows ? 'Scripts/python.exe' : 'bin/python');
   const python = process.env.ONENOTE_PYTHON || (existsSync(local) ? local : windows ? 'python' : 'python3');
   const args = [importer, source, path.join(temp, 'extracted'), mode];
-  const env = { PYTHONIOENCODING: 'utf-8', PYTHONNOUSERSITE: '1', TMPDIR: temp, TEMP: temp, TMP: temp };
-  for (const name of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'LANG', 'LC_ALL']) {
-    if (process.env[name]) env[name] = process.env[name];
-  }
+  const env = workerEnvironment(temp);
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Error('Import canceled.'));
     const child = spawn(sandbox || python, sandbox ? [temp, python, ...args] : args, {

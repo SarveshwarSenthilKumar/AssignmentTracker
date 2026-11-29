@@ -49,15 +49,17 @@ def validate_package(filename):
             raise ValueError('The notebook archive is incomplete.')
         size = struct.unpack_from('<I', data, offset)[0]
         end = data.find(b'\0', offset + 16)
-        if end < 0:
+        if end < 0 or end - (offset + 16) > 1024:
             raise ValueError('Invalid notebook archive directory.')
         name = data[offset + 16:end].decode('utf-8', errors='replace').replace('\\', '/')
         parts = name.split('/')
-        if (name.startswith('/') or ':' in name or any(p in ('', '.', '..') or p.endswith((' ', '.'))
+        if (len(parts) > 20 or name.startswith('/') or ':' in name or any(p in ('', '.', '..') or p.endswith((' ', '.'))
                 or p.split('.')[0].upper() in {'CON', 'PRN', 'AUX', 'NUL', *('COM'+str(n) for n in range(10)), *('LPT'+str(n) for n in range(10))} for p in parts)
                 or name.casefold() in names):
             raise ValueError('The notebook contains unsafe or duplicate archive paths.')
         names.add(name.casefold())
+        if size > 32 * 1024 * 1024:
+            raise ValueError('An extracted notebook section exceeds 32 MB.')
         total += size
         if total > 100 * 1024 * 1024:
             raise ValueError('The expanded notebook exceeds the 100 MB import limit.')
