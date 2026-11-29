@@ -100,7 +100,7 @@ import './Navigation.css'
 import './components/AccountPage.css'
 import AccountAdminBadge from './components/AccountAdminBadge'
 import ChangePasswordSettings from './components/ChangePasswordSettings'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AlertCircle, Plus, Trash2, Check, X, Loader2, FolderPlus, Folder, LogOut, Sparkles, Link2, ChevronDown, ChevronUp, Edit2, Copy, Save, User, Trophy, Target, Calendar, ArrowUpDown, RefreshCw, Terminal, ChevronRight, FileText, Keyboard, Star } from 'lucide-react'
 import { cn } from './lib/utils'
 import { useAuth } from './contexts/AuthContext'
@@ -113,7 +113,9 @@ function App({onFaviconPage}) {
   const { isAuthenticated, token, logout, user, updatePreferences, loading: authLoading } = useAuth()
   const [adminToken, setAdminToken] = useState(null)
   const isAdmin = !!token && adminToken === token
-  const hiddenFeatures = user?.hiddenFeatures
+  const hiddenFeatures = useMemo(() => user?.aiEnabled === false
+    ? [...new Set([...(user.hiddenFeatures || []), 'assistant', 'interview-coach', 'interview-practice', 'cold-emails'])]
+    : user?.hiddenFeatures, [user?.hiddenFeatures, user?.aiEnabled])
   const available = route => featureVisible(hiddenFeatures, route)
   const workspaceStore = useWorkspaceLayout({ token: isAuthenticated && available('workspace') ? token : null, userId: user?.id })
   const hiddenPages = HIDDEN_PAGES.filter(item => (!item.adminOnly || isAdmin) && available(item.route))
@@ -142,6 +144,12 @@ function App({onFaviconPage}) {
   const pendingLibraryTask = useRef(null)
   const pageFindScope = useRef(null)
   const [requestedPage, setPage] = useState(readPage)
+  const [personalization, setPersonalization] = useState(() => window.location.hash === '#/account/personalization')
+  useEffect(() => {
+    const changed = () => setPersonalization(window.location.hash === '#/account/personalization')
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
   const unavailablePage = !available(requestedPage) || (['document-activity','document-discussion'].includes(requestedPage) && !available('documents')) || (requestedPage === 'shared-calendar-event' && !available('calendar-sharing'))
   const page = unavailablePage ? 'account' : requestedPage === 'admin' && !isAdmin ? (available('home') ? 'home' : 'account') : requestedPage
   const sectionNewTab = <SectionNewTabButton page={page} enabled={user?.navigationNewTabs} />
@@ -1813,10 +1821,10 @@ function App({onFaviconPage}) {
         {available('global-search') && <GlobalSearch token={token} hiddenFeatures={hiddenFeatures} onChoose={openSearchResult}/>}
         {available('page-find') && <PageFind key={page} scope={pageFindScope} disabled={!!(selectedPDF || assistantOpen)}/>}
         <OfflineWorkspaceStatus token={token}/>
-        {page!=='home'&&page!=='tutorial'&&<div className="platform-page-title"><div className="platform-page-title-row"><h1>{page==='tutorial'?'Platform tutorial':page==='document-activity'?'Shared-file activity':page==='document-discussion'?'Document discussion':page==='friend-invite'?'Friend invitation':page==='shared-calendar-event'?'Shared calendar event':page==='bookmarks'?'Bookmarks':page==='admin'?'Admin portal':page==='suggest-feature'?'Feature suggestions':page==='report-bug'?'Report a bug':page==='roadmap'?'Site roadmap':page==='analytics'?'Analytics':page==='handbook'?'Product handbook':page==='logbook'?'Update logbook':page==='prep'?'Prep':page==='study'?'Question bank':page==='workspace'?'Workspace':page==='tasks'?'Tasks':page==='calendar'?'Calendar':page==='detective-wall'?'Detective wall':page==='whiteboards'?'Team whiteboards':page==='documents'?'Document library':page==='jobs'?'Jobs':page==='cover-letters'?'Cover letters':page==='resumes'?'Resumes':page==='visualization'?'Task visualization':page==='canvas'?'Canvas integration':page==='account'?'Account':page==='assistant'?'AI assistant':'Keyboard shortcuts'}</h1><div className="flex flex-wrap gap-2">{sectionNewTab}
+        {page!=='home'&&page!=='tutorial'&&<div className="platform-page-title"><div className="platform-page-title-row"><h1>{page==='tutorial'?'Platform tutorial':page==='document-activity'?'Shared-file activity':page==='document-discussion'?'Document discussion':page==='friend-invite'?'Friend invitation':page==='shared-calendar-event'?'Shared calendar event':page==='bookmarks'?'Bookmarks':page==='admin'?'Admin portal':page==='suggest-feature'?'Feature suggestions':page==='report-bug'?'Report a bug':page==='roadmap'?'Site roadmap':page==='analytics'?'Analytics':page==='handbook'?'Product handbook':page==='logbook'?'Update logbook':page==='prep'?'Prep':page==='study'?'Question bank':page==='workspace'?'Workspace':page==='tasks'?'Tasks':page==='calendar'?'Calendar':page==='detective-wall'?'Detective wall':page==='whiteboards'?'Team whiteboards':page==='documents'?'Document library':page==='jobs'?'Jobs':page==='cover-letters'?'Cover letters':page==='resumes'?'Resumes':page==='visualization'?'Task visualization':page==='canvas'?'Canvas integration':page==='account'?(personalization?'Personalization':'Account'):page==='assistant'?'AI assistant':'Keyboard shortcuts'}</h1><div className="flex flex-wrap gap-2">{sectionNewTab}
           {page==='documents' && <a className="handoff-launch" href="#/document-activity">Shared-file activity</a>}
           {available('documents') && ['tasks','documents'].includes(page) && <button className="handoff-launch" type="button" onClick={() => setHandoffPage(page)}>Create handoff</button>}
-        </div></div><p>{page==='tutorial'?'Guided lessons for your workspace, documents and study tools.':page==='document-activity'?'Review shares, access changes, and comments.':page==='document-discussion'?'Open the file or read and post comments.':page==='friend-invite'?'Review and accept an invitation.':page==='shared-calendar-event'?'Review the event before adding it to your calendar.':page==='bookmarks'?'Save the pages and links you use often.':page==='admin'?'Review bug reports and feature suggestions from users.':page==='suggest-feature'?'Share ideas for improving the platform and follow their progress.':page==='report-bug'?'Report section-specific issues and follow their status.':page==='roadmap'?'Explore ideas, planned improvements and features in progress.':page==='analytics'?'Storage, activity, progress and your complete account inventory.':page==='handbook'?'Feature instructions and technical reference.':page==='logbook'?'Numbered platform changes, fixes and implementation history.':page==='prep'?'Prepare your resumes, cover letters and interview answers in one place.':page==='study'?'Save questions and topics, review answers, and track what you have studied.':page==='cover-letters'?'Store cover letters for your applications and keep versions ready to edit or download.':page==='jobs'?'Save job links and details alongside your resumes.':page==='resumes'?'Upload and keep your resumes ready for your next opportunity.':page==='workspace'?'Build a personal workflow with tabs, tools, and movable windows.':page==='tasks'?'Plan your work and track progress.':page==='calendar'?'Plan deadlines, assignments, and personal events in one place.':page==='detective-wall'?'Pin ideas, collect evidence and connect the threads.':page==='whiteboards'?'Draw, brainstorm and plan together on a live shared canvas.':page==='documents'?'Organize and edit your files.':page==='visualization'?'Explore relationships, deadlines, and progress across your workspace.':page==='canvas'?'Manage your course connection and imports.':page==='account'?'Review your profile and workspace activity.':page==='assistant'?'Think, write, learn, and work with your files in a dedicated conversation workspace.':'A searchable reference for navigation and actions.'}</p></div>}
+        </div></div><p>{page==='tutorial'?'Guided lessons for your workspace, documents and study tools.':page==='document-activity'?'Review shares, access changes, and comments.':page==='document-discussion'?'Open the file or read and post comments.':page==='friend-invite'?'Review and accept an invitation.':page==='shared-calendar-event'?'Review the event before adding it to your calendar.':page==='bookmarks'?'Save the pages and links you use often.':page==='admin'?'Review bug reports and feature suggestions from users.':page==='suggest-feature'?'Share ideas for improving the platform and follow their progress.':page==='report-bug'?'Report section-specific issues and follow their status.':page==='roadmap'?'Explore ideas, planned improvements and features in progress.':page==='analytics'?'Storage, activity, progress and your complete account inventory.':page==='handbook'?'Feature instructions and technical reference.':page==='logbook'?'Numbered platform changes, fixes and implementation history.':page==='prep'?'Prepare your resumes, cover letters and interview answers in one place.':page==='study'?'Save questions and topics, review answers, and track what you have studied.':page==='cover-letters'?'Store cover letters for your applications and keep versions ready to edit or download.':page==='jobs'?'Save job links and details alongside your resumes.':page==='resumes'?'Upload and keep your resumes ready for your next opportunity.':page==='workspace'?'Build a personal workflow with tabs, tools, and movable windows.':page==='tasks'?'Plan your work and track progress.':page==='calendar'?'Plan deadlines, assignments, and personal events in one place.':page==='detective-wall'?'Pin ideas, collect evidence and connect the threads.':page==='whiteboards'?'Draw, brainstorm and plan together on a live shared canvas.':page==='documents'?'Organize and edit your files.':page==='visualization'?'Explore relationships, deadlines, and progress across your workspace.':page==='canvas'?'Manage your course connection and imports.':page==='account'?(personalization?'Set the platform’s appearance and AI access.':'Review your profile and workspace activity.'):page==='assistant'?'Think, write, learn, and work with your files in a dedicated conversation workspace.':'A searchable reference for navigation and actions.'}</p></div>}
         <InlineConfirmation {...taskConfirmation} reveal />
         {page==='home'&&<HomePage statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={()=>{setSelectedFolder('all');navigate('tasks');setTimeout(()=>inputRef.current?.focus(),0)}} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
         {available('workspace') && <WorkflowWorkspace store={workspaceStore} navigationPins={user?.navigationPins} statusLabels={columnNames} canvasStatus={canvasStatus} syncing={syncing} onSyncCanvas={syncCanvas} hiddenFeatures={hiddenFeatures} key={'workspace:'+user?.id+':'+assistantGeneration} open={page==='workspace' && !sourceNote} token={token} tasks={available('tasks') ? todos : []} folders={folders} documents={available('documents') ? pdfs : []} documentFolders={pdfFolders} onTasksChange={setTodos} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onStatusChange={updateTodoStatus} onOpenDocument={openDocument} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onNavigate={navigate} onOpenCalendarEntry={entry=>{setAssistantCalendarId(entry._id);navigate('calendar')}} onOpenAssistant={()=>setAssistantOpen(true)} keyboardEnabled={!selectedPDF&&!assistantOpen&&!selectedTask&&!showPDFUploadModal&&!showCommandMenu}/>}
@@ -2320,7 +2328,13 @@ function App({onFaviconPage}) {
         )}
 
         {/* Profile Modal */}
-        {page === 'account' && (
+        {page === 'account' && personalization && <div className="account-settings-grid platform-personalization">
+          <a href="#/account">Back to Account settings</a>
+          <AppearanceSettings/>
+          <InterfaceAppearanceSettings/>
+          <AccountAIAccess token={token} compact/>
+        </div>}
+        {page === 'account' && !personalization && (
           <div className="account-page">
             <AccountFriends key={user?.id} token={token}/>
             <section className="account-overview account-card" aria-labelledby="account-profile-title">
@@ -2391,7 +2405,7 @@ function App({onFaviconPage}) {
               <AccountCustomization
                 key={unavailablePage ? 'restore-visibility' : 'customization'}
                 initialCategory={unavailablePage ? 'visibility' : 'appearance'}
-                appearance={<><AppearanceSettings/><InterfaceAppearanceSettings/></>}
+                appearance={<section className="confirmation-settings"><h3>Personalization</h3><p>Change your wallpaper, font, colors, and AI settings for the whole platform.</p><a href="#/account/personalization">Open Personalization</a></section>}
                 navigation={<><NavigationSettings activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/><NavigationMenuSettings/><SectionNewTabSettings/></>}
                 visibility={<>
                   {unavailablePage && <p role="status">That section is turned off. You can restore it below.</p>}

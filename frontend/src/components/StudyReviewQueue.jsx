@@ -84,7 +84,7 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
     {current ? <article>
       <p className="study-review-meta">{current.topic || 'Unfiled'} · {current.review?.dueAt ? 'Due for review' : 'First review'}</p>
       <h3 ref={heading} tabIndex={-1}>{current.title}</h3>
-      {!!answers.length && <details className="study-ai-review"><summary>Answer and get an AI grade</summary>
+      {!!answers.length && <details data-ai-feature className="study-ai-review"><summary>Answer and get an AI grade</summary>
         <AIStudyGrade key={current._id} questionId={current._id} token={token} disabled={busy}
           onGraded={grade => { if (grade.score !== null) setRevealedId(current._id) }}/>
       </details>}

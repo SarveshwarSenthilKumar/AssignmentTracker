@@ -74,7 +74,7 @@ function Root() {
     content=<GuestAuthProvider><PublicDocumentEditor key={shareToken||hash} shareToken={shareToken||''}/></GuestAuthProvider>
   }else if(hash.startsWith('#/shared-task-folder/')){
     const folderToken=/^#\/shared-task-folder\/([A-Za-z0-9_-]{43})$/.exec(hash)?.[1]
-    content=<PublicTaskFolder key={hash} token={folderToken}/>
+    content=<GuestAuthProvider><PublicTaskFolder key={hash} token={folderToken}/></GuestAuthProvider>
   }else{
     content=<AuthProvider><App onFaviconPage={setFaviconPage}/></AuthProvider>
   }

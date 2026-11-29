@@ -16,7 +16,7 @@ import {History} from 'lucide-react'
 
 const annotationTools=[['read','Select text',TextSelect],['pen','Pen',Pen],['highlighter','Highlight',Highlighter],['text','Text',Type],['select','Move',Move],['eraser','Erase',Eraser]]
 
-export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,showGlobalSearch=true}){
+export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,aiEnabled=true,showGlobalSearch=true}){
   const searchable = []
   const savedViewLabel = readingCheckpoints ? 'Reading checkpoints' : 'Presentation stops'
   useEffect(() => {
@@ -144,12 +144,12 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {action(Calculator,'Calculator',utilities.onCalculator,{active:utilities.calculator})}
     {action(Ruler,'Ruler',onRuler,{active:tools.current==='ruler',detail:'Drag to draw a straight line and see its length in PDF points'})}
     {action(FileText,'Sticky note',onStickyNote,{disabled:!pages.canAdd,detail:'Add an editable note to the page'})}
-    {action(Calculator,'Calculate selected region',utilities.onCalculate,{active:tools.current==='calculate',detail:'Printed expressions or handwriting with AI'})}
+    {action(Calculator,'Calculate selected region',utilities.onCalculate,{active:tools.current==='calculate',detail:'Read printed expressions from the selected area'})}
     {action(Calculator,'Scan function → calculate',utilities.onScanFunction,{active:tools.current==='function',detail:'Select f(x), enter x, and calculate its value'})}
     {action(LineChart,'Graph selected region',utilities.onGraph,{active:tools.current==='graph',detail:'Plot a printed or handwritten function of x'})}
-    {action(LineChart,'Detect selected number line',utilities.onDetectNumberLine,{active:tools.current==='number-line',detail:'Drag around a labeled number line; AI reads its range and tick spacing for review'})}
+    {aiEnabled&&action(LineChart,'Detect selected number line',utilities.onDetectNumberLine,{active:tools.current==='number-line',detail:'Drag around a labeled number line; AI reads its range and tick spacing for review'})}
     {action(LineChart,'Generate number line',utilities.onNumberLine,{detail:'Choose a range and tick spacing, then insert on the page'})}
-    {(tools.current==='calculate'||tools.current==='function'||tools.current==='graph')&&<label className="pc-field">Recognition<select value={utilities.recognition} onChange={event=>utilities.onRecognition(event.target.value)}><option value="auto">Auto · AI fallback</option><option value="vision">Handwriting / AI</option><option value="text">Text only · local</option></select></label>}
+    {aiEnabled&&(tools.current==='calculate'||tools.current==='function'||tools.current==='graph')&&<label className="pc-field">Recognition<select value={utilities.recognition} onChange={event=>utilities.onRecognition(event.target.value)}><option value="auto">Auto · AI fallback</option><option value="vision">Handwriting / AI</option><option value="text">Text only · local</option></select></label>}
     <label className="pc-checkbox"><input type="checkbox" checked={['arrow-copy','arrow-paste'].includes(tools.current)} onChange={utilities.onArrowCopy}/>Arrow copy</label>
     <p className="pc-menu-note">Turn on, select a region, then draw an arrow in one or several strokes. A detached arrowhead is supported. Review the preview and press Paste copy. Stays on for more copies.</p>
     <hr/>{action(Copy,utilities.copying?'Copying region…':'Copy region',utilities.onCopyRegion,{active:tools.current==='snippet',disabled:utilities.copying,detail:'Drag a box around the content to copy'})}

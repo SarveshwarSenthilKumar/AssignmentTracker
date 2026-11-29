@@ -1,4 +1,4 @@
-import { appearanceAttributes, normalizeAppearance } from '../lib/appearance'
+import { appearanceAttributes, normalizeAppearance, wallpaperStyle } from '../lib/appearance'
 import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { setTimeZone } from '../lib/timeZone'
 import PolicyGate from '../components/PolicyGate'
@@ -18,15 +18,7 @@ const guestAuth = {
   logout: () => {}
 }
 
-export function GuestAuthProvider({ children }) {
-  return <AuthContext.Provider value={guestAuth}>{children}</AuthContext.Provider>
-}
-
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const appearanceRevision=useRef(0)
+function usePlatformAppearance(user, token, loading = false) {
   useLayoutEffect(()=>{
     if(loading)return
     const preference=token?user?.themeMode:'dark'
@@ -45,17 +37,52 @@ export const AuthProvider = ({ children }) => {
     if (loading) return
     const root = document.documentElement
     const preference = token ? user?.appearance : null
-    const { accent } = normalizeAppearance(preference)
+    const normalized = normalizeAppearance(preference)
+    const { accent } = normalized
+    const wallpaper = wallpaperStyle(normalized)
     const attributes = appearanceAttributes(preference)
     for (const [key, value] of Object.entries(attributes)) {
       if (value !== undefined) root.setAttribute(key, value)
     }
+    if (wallpaper) root.style.setProperty('--app-wallpaper-image', wallpaper)
     if (accent !== 'default') root.style.setProperty('--app-custom-accent', accent)
     return () => {
       for (const key of Object.keys(attributes)) root.removeAttribute(key)
       root.style.removeProperty('--app-custom-accent')
+      root.style.removeProperty('--app-wallpaper-image')
     }
   }, [loading, token, user?.appearance])
+  useLayoutEffect(() => {
+    if (token && user?.aiEnabled === false) document.documentElement.dataset.appAi = 'off'
+    return () => { delete document.documentElement.dataset.appAi }
+  }, [token, user?.aiEnabled])
+}
+
+function cachedAppearance() {
+  try {
+    if (!localStorage.getItem('token')) return null
+    return JSON.parse(localStorage.getItem('user') || 'null')
+  } catch { return null }
+}
+
+export function GuestAuthProvider({ children }) {
+  const [preferences, setPreferences] = useState(cachedAppearance)
+  usePlatformAppearance(preferences, Boolean(preferences))
+  useEffect(() => {
+    const changed = event => { if (event.key === 'user' || event.key === 'token' || event.key === null) setPreferences(cachedAppearance()) }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
+  return <AuthContext.Provider value={preferences ? { ...guestAuth, user: { ...guestAuth.user, aiEnabled: preferences.aiEnabled } } : guestAuth}>{children}</AuthContext.Provider>
+}
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null)
+  const [token, setToken] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const appearanceRevision=useRef(0)
+  const aiRevision = useRef(0)
+  usePlatformAppearance(user, token, loading)
   setTimeZone(user?.timeZone)
   const updatePreferences = preferences => {
     if(preferences.themeMode!==undefined||preferences.appearance!==undefined)appearanceRevision.current++
@@ -66,10 +93,26 @@ export const AuthProvider = ({ children }) => {
     return next
     })
   }
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    const changed = event => {
+      aiRevision.current++
+      updatePreferences({ aiEnabled: event.detail.enabled !== false })
+    }
+    const revision = aiRevision.current
+    fetch('/api/account/ai-access', { cache: 'no-store', headers: { Authorization: 'Bearer ' + token }, signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(value => {
+        if (value && !controller.signal.aborted && revision === aiRevision.current) updatePreferences({ aiEnabled: value.enabled !== false })
+      }).catch(() => {})
+    window.addEventListener('ai-access-changed', changed)
+    return () => { controller.abort(); window.removeEventListener('ai-access-changed', changed) }
+  }, [token])
   useEffect(()=>{
     const changed=event=>{
       if(event.key!=='user'||!event.newValue)return
-      try{const updated=JSON.parse(event.newValue);appearanceRevision.current++;setUser(previous=>previous&&updated.id===previous.id?{...previous,themeMode:['light','system'].includes(updated.themeMode)?updated.themeMode:'dark',appearance:updated.appearance??null}:previous)}catch{/* Ignore malformed cache updates. */}
+      try{const updated=JSON.parse(event.newValue);appearanceRevision.current++;setUser(previous=>previous&&updated.id===previous.id?{...previous,themeMode:['light','system'].includes(updated.themeMode)?updated.themeMode:'dark',appearance:updated.appearance??null,aiEnabled:updated.aiEnabled??previous.aiEnabled}:previous)}catch{/* Ignore malformed cache updates. */}
     }
     window.addEventListener('storage',changed)
     return()=>window.removeEventListener('storage',changed)

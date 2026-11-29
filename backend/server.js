@@ -932,12 +932,19 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
     };
     if (appearance !== null && (
       typeof appearance !== 'object' || Array.isArray(appearance) ||
-      Object.keys(appearance).length !== Object.keys(choices).length + 1 ||
+      Object.keys(appearance).some(key => !Object.hasOwn(choices, key) && !['accent','fontFamily','wallpaper','wallpaperImage'].includes(key)) ||
+      (appearance.fontFamily !== undefined && !['system','humanist','serif','mono'].includes(appearance.fontFamily)) ||
+      (appearance.wallpaper !== undefined && !['none','dusk','tide','paper','custom'].includes(appearance.wallpaper)) ||
+      (appearance.wallpaper === 'custom' && (typeof appearance.wallpaperImage !== 'string' ||
+        appearance.wallpaperImage.length > 500000 || !/^data:image\/webp;base64,[a-z\d+/]+={0,2}$/i.test(appearance.wallpaperImage))) ||
       typeof appearance.accent !== 'string' || !/^(?:default|#[a-f\d]{6})$/i.test(appearance.accent) ||
       !Object.entries(choices).every(([key, values]) => values.includes(appearance[key]))
     )) return res.status(400).json({ message: 'Choose valid appearance settings.' });
     update.appearance = appearance === null ? null : {
       accent: appearance.accent.toLowerCase(),
+      fontFamily: appearance.fontFamily ?? 'system',
+      wallpaper: appearance.wallpaper ?? 'none',
+      wallpaperImage: appearance.wallpaper === 'custom' ? appearance.wallpaperImage : '',
       ...Object.fromEntries(Object.keys(choices).map(key => [key, appearance[key]])),
     };
   }

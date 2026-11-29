@@ -55,3 +55,33 @@ html[data-app-theme=light] .appearance-preview[data-app-contrast=standard]{--tex
 @media(prefers-reduced-motion:reduce){
   html[data-app-motion=system] *,html[data-app-motion=system] *::before,html[data-app-motion=system] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+:root { --app-font-family: Inter, system-ui, sans-serif; }
+[data-app-font=humanist] { --app-font-family: 'Trebuchet MS', Calibri, system-ui, sans-serif; }
+[data-app-font=serif] { --app-font-family: Georgia, Cambria, serif; }
+[data-app-font=mono] { --app-font-family: 'Cascadia Mono', Consolas, monospace; }
+:is(html[data-app-font], .appearance-preview) { font-family: var(--app-font-family); }
+html[data-app-font]:not([data-app-font=system]) :is(body, .platform-viewport, .assistant-panel, .workflow-workspace, .pdf-chrome, .global-search-dialog, .detective-editor) {
+  font-family: var(--app-font-family);
+}
+
+:is(html, .appearance-preview)[data-app-wallpaper=dusk] { --wallpaper: radial-gradient(ellipse at 15% 14%, #76518c 0%, transparent 64%), linear-gradient(135deg, #263861, #412e51); }
+:is(html, .appearance-preview)[data-app-wallpaper=tide] { --wallpaper: radial-gradient(ellipse at 74% 18%, #437f86 0%, transparent 66%), linear-gradient(145deg, #153455, #265c61); }
+:is(html, .appearance-preview)[data-app-wallpaper=paper] {
+  --wallpaper: repeating-linear-gradient(0deg, transparent 0 23px, #819ab680 24px 25px),
+    repeating-linear-gradient(90deg, transparent 0 23px, #819ab680 24px 25px);
+}
+:is(html, .appearance-preview)[data-app-wallpaper=custom] { --wallpaper: var(--app-wallpaper-image, none); }
+:is(html, .appearance-preview)[data-app-wallpaper]:not([data-app-wallpaper=none]) {
+  background-color: var(--surface-base);
+  background-image: linear-gradient(color-mix(in srgb, var(--surface-base) 65%, transparent), color-mix(in srgb, var(--surface-base) 65%, transparent)), var(--wallpaper);
+  background-position: center;
+  background-size: cover;
+}
+html[data-app-wallpaper]:not([data-app-wallpaper=none]) { background-attachment: fixed; }
+html[data-app-wallpaper]:not([data-app-wallpaper=none]) :is(body, #root, .platform-viewport) { background-color: transparent; }
+.platform-personalization { max-width: 1080px; margin-inline: auto; }
+.platform-personalization > a { justify-self: start; }
+.platform-personalization a, .confirmation-settings a[href="#/account/personalization"] { color: var(--accent); text-decoration: underline; }
+.appearance-options input[type=file] { max-width: min(100%, 220px); }
+html[data-app-ai=off] [data-ai-feature] { display: none !important; }

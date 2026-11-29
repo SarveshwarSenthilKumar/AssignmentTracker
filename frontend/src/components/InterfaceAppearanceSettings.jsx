@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
-import { appearanceAttributes, appearanceOptions, defaultAppearance, normalizeAppearance } from '../lib/appearance'
+import { appearanceAttributes, appearanceOptions, defaultAppearance, fontLabels, normalizeAppearance, prepareWallpaper, wallpapers, wallpaperStyle } from '../lib/appearance'
 
 const fields = [
   ['textSize', 'Interface text size', 'Adjusts interface text without changing document content.'],
@@ -19,16 +19,31 @@ export default function InterfaceAppearanceSettings() {
   const saved = normalizeAppearance(user?.appearance)
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [readingImage, setReadingImage] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const lock = useRef(false)
-  const value = draft ?? saved
+  const value = normalizeAppearance(draft ?? saved)
   const changed = !sameAppearance(saved, value)
 
   const change = (key, next) => {
     setDraft({ ...value, [key]: next })
     setNotice('')
     setError('')
+  }
+
+  async function uploadWallpaper(event) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+    setReadingImage(true)
+    setError('')
+    setNotice('')
+    try {
+      const wallpaperImage = await prepareWallpaper(file)
+      setDraft(previous => ({ ...(previous ?? saved), wallpaper: 'custom', wallpaperImage }))
+    } catch (failure) { setError(failure.message || 'Could not open the image.') }
+    finally { setReadingImage(false) }
   }
 
   async function save(appearance) {
@@ -53,7 +68,7 @@ export default function InterfaceAppearanceSettings() {
     finally { lock.current = false; setBusy(false) }
   }
 
-  const previewStyle = value.accent === 'default' ? {
+  const previewAccent = value.accent === 'default' ? {
     '--accent': 'var(--app-default-accent)',
     '--accent-solid': 'var(--app-default-accent-solid)',
   } : { '--app-custom-accent': value.accent }
@@ -73,6 +88,20 @@ export default function InterfaceAppearanceSettings() {
           <label><span>Custom color</span><input type="color" value={value.accent === 'default' ? '#526c83' : value.accent}
             onChange={event => change('accent', event.target.value)} /></label>
         </fieldset>
+        <label><span><strong>Wallpaper</strong><small>Choose a background for the platform.</small></span>
+          <select value={value.wallpaper} disabled={busy || readingImage} onChange={event => change('wallpaper', event.target.value)}>
+            {Object.entries(wallpapers).filter(([key]) => key !== 'custom' || value.wallpaper === 'custom')
+              .map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label><span><strong>Upload wallpaper</strong><small>JPEG, PNG, or WebP. Saved to your account.</small></span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || readingImage} onChange={uploadWallpaper}/>
+        </label>
+        <label><span><strong>Interface font</strong></span>
+          <select value={value.fontFamily} disabled={busy} onChange={event => change('fontFamily', event.target.value)}>
+            {Object.entries(fontLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
         {fields.map(([key, label, description]) => <label key={key}>
           <span><strong>{label}</strong><small>{description}</small></span>
           <select value={value[key]} disabled={busy} onChange={event => change(key, event.target.value)}>
@@ -80,7 +109,7 @@ export default function InterfaceAppearanceSettings() {
           </select>
         </label>)}
       </div>
-      <div className="appearance-preview" {...appearanceAttributes(value)} style={previewStyle} aria-label="Appearance preview">
+      <div className="appearance-preview" {...appearanceAttributes(value)} style={{ ...previewAccent, '--app-wallpaper-image': wallpaperStyle(value) }} aria-label="Appearance preview">
         <span className="appearance-preview-label">Preview</span>
         <h4>Today’s workspace</h4>
         <p>Review your upcoming tasks and events.</p>
@@ -90,9 +119,9 @@ export default function InterfaceAppearanceSettings() {
       </div>
     </div>
     <div className="appearance-settings-actions">
-      <button type="button" disabled={busy || !changed} onClick={() => save(value)}>{busy ? 'Saving…' : 'Save appearance'}</button>
+      <button type="button" disabled={busy || readingImage || !changed} onClick={() => save(value)}>{busy ? 'Saving…' : readingImage ? 'Preparing image…' : 'Save appearance'}</button>
       {changed && <button type="button" disabled={busy} onClick={() => { setDraft(null); setError('') }}>Cancel changes</button>}
-      <button type="button" disabled={busy || (!changed && sameAppearance(saved, defaultAppearance))} onClick={() => save(null)}>Restore interface defaults</button>
+      <button type="button" disabled={busy || readingImage || (!changed && sameAppearance(saved, defaultAppearance))} onClick={() => save(null)}>Restore interface defaults</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
