@@ -46,7 +46,7 @@ import PDFCleanup from './PDFCleanup'
 import {preparePdfCleanup,cleanupAnnotations} from '../lib/pdfCleanup'
 import PDFSelectableLayer,{pdfSelectionContent} from './PDFSelectableLayer'
 import {copyPdfParagraphs,copyRun,paragraphText} from '../lib/pdfCopyText'
-import 'react-pdf/dist/esm/Page/TextLayer.css'
+import 'react-pdf/dist/Page/TextLayer.css'
 import PDFGraph from './PDFGraph'
 import PDFNumberLine from './PDFNumberLine'
 import {graphExpression,compileGraph} from '../lib/pdfGraph'
@@ -57,13 +57,13 @@ import { calculate } from '../lib/calculator'
 import { mathSelectionImage, selectionHasInk } from '../lib/mathSelectionImage'
 import { readApiJson } from '../lib/apiResponse'
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, memo } from 'react'
-import { Document, Page, pdfjs } from 'react-pdf'
+import { Document, Page } from 'react-pdf'
+import { pdfjs, loadPdf, PDF_OPTIONS } from '../lib/pdfRuntime'
 import {
   ChevronLeft, ChevronRight, MessageSquare, Files, Moon, Sun, Calculator, X, Save, Download, Upload, Trash2, Pen, Highlighter, Eraser, ZoomIn, ZoomOut,
   PanelLeft, FileText, Maximize, RotateCw, Settings, Tag, Folder, Check, Loader2, Undo, Redo, Type, Move, Minus, Plus, AlertCircle
 } from 'lucide-react'
 import { PDFDocument, rgb, degrees, StandardFonts, LineCapStyle, pushGraphicsState, popGraphicsState, translate, rotateDegrees, scale as scaleGraphics, setCharacterSpacing } from 'pdf-lib'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url'
 import './PDFEditor.css'
 import WhiteboardAppearance from './WhiteboardAppearance'
 import {DEFAULT_WHITEBOARD_APPEARANCE,whiteboardAppearanceStyle} from '../lib/whiteboardAppearance'
@@ -73,8 +73,6 @@ import { pdfTextLines, stickyNoteSize, pdfObjectSize } from '../lib/pdfTextBox'
 import InsertPanel, { imageFromFile, makeInsert } from './PDFInsertPanel'
 import { cn } from '../lib/utils'
 
-// Set up PDF.js worker for react-pdf v7
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
 /*
  * COORDINATE SYSTEM
@@ -86,7 +84,6 @@ const TEXT_PAD_X = 4
 const TEXT_PAD_Y = 2
 const LINE_HEIGHT = 1.2
 const BASELINE_RATIO = 0.9465 // distance from top of a line box to the baseline, in font sizes
-const PDF_OPTIONS = { isEvalSupported: false }
 const EMPTY_PAGE_ITEMS=[]
 const WHITEBOARD_PAGE_SIZE={w:2400,h:1600,rotation:0}
 const COLORS = ['#000000', '#9e6464', '#526c83', '#62816f', '#9a835e', '#777487', '#967d87']
@@ -1572,7 +1569,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         try {
           if (file.size > 10 * 1024 * 1024) throw new Error('Files must be smaller than 10 MB.')
           if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-            const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false })
+            const task = loadPdf({ data: new Uint8Array(await file.arrayBuffer()) })
             try {
               const pdf = await task.promise
               const page = await pdf.getPage(1)
@@ -1580,7 +1577,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
               const viewport = page.getViewport({ scale: Math.min(2, 1800 / Math.max(natural.width, natural.height)) })
               const canvas = document.createElement('canvas')
               canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
-              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+              await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise
               addImageInsert({ dataUrl: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height, label: `${file.name} (page 1)` }, targetPage, base)
             } finally { await task.destroy() }
           } else if (/\.(txt|md|csv)$/i.test(file.name) || file.type.startsWith('text/') && file.type !== 'image/svg+xml') {
@@ -2181,12 +2178,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
       let blob = new Blob([outBytes], { type: 'application/pdf' })
       if (asImage) {
-        const task = pdfjs.getDocument({ data: new Uint8Array(outBytes), isEvalSupported: false })
+        const task = loadPdf({ data: new Uint8Array(outBytes) })
         try {
           const document = await task.promise, page = await document.getPage(1)
           const viewport = page.getViewport({ scale: 1 })
           const canvas = window.document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport, background: 'rgba(0,0,0,0)' }).promise
+          await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport, background: 'rgba(0,0,0,0)' }).promise
           blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
           if (!blob) throw new Error('Could not export the image.')
         } finally { await task.destroy() }
@@ -2505,7 +2502,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     if(loading||exportImage||deletingPageRef.current||insertingRef.current)throw new Error('Wait for the PDF to finish its current operation.')
     commitText();activate(null)
     const revision=revisionRef.current,file=pdfFile,annotations=pathsRef.current
-    const snapshot=await preparePdfCleanup({file,pdfjs,annotations,page:pageNumber,count:numPages,scope,signal})
+    const snapshot=await preparePdfCleanup({file,annotations,page:pageNumber,count:numPages,scope,signal})
     if(revisionRef.current!==revision)throw new Error('The PDF changed while text was being read. Prepare cleanup again.')
     return {...snapshot,revision,file}
   }
@@ -2524,7 +2521,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     let task,text=''
     setCopyAllStatus('Reading all PDF pages…');setCopyAllFallback('')
     try{
-      task=pdfjs.getDocument({data:new Uint8Array(await pdfFile.arrayBuffer()),isEvalSupported:false})
+      task=loadPdf({data:new Uint8Array(await pdfFile.arrayBuffer())})
       const pdf=await task.promise,fragments=[]
       let characters=0,missing=0
       for(let number=1;number<=pdf.numPages;number++){
@@ -3014,7 +3011,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         )}
       {/* PDF Viewer */}
       {bookView&&!zenMode&&!exportImage&&pdfFile&&<PDFBookView file={pdfFile} count={numPages||1} page={pageNumber} onPage={goToPage}
-        onEdit={number=>{setBookView(false);goToPage(number)}} annotations={displayAnnotations} usePressure={usePressure} options={PDF_OPTIONS}/>}
+        onEdit={number=>{setBookView(false);goToPage(number)}} annotations={displayAnnotations} usePressure={usePressure}/>}
       <div className="pdf-viewer-region" style={{display:bookView&&!zenMode&&!exportImage?'none':undefined}}>
       {focusMode&&!exportImage&&numPages>1&&<nav className="pdf-focus-page-arrows" aria-label="Fullscreen page navigation">
         <button type="button" className="pdf-focus-page-arrow is-previous" title="Previous page" aria-label="Previous page" disabled={pageNumber<=1||deletingPage||inserting} onClick={()=>goToPage(pageNumber-1)}><ChevronLeft size={19}/></button>
@@ -3037,7 +3034,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
               <button onClick={() => { setPdfError(null); setLoading(true); fetchPDF() }} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white">Retry loading</button>
             </div>
           ) : pdfFile ? (
-            continuousView&&!exportImage ? <PDFContinuousView onExtend={isWhiteboard?extendWhiteboard:null} extending={deletingPage||inserting} reading={currentTool==='read'} key={pdfId+':'+numPages} file={pdfFile} count={numPages} currentPage={pageNumber} activePage={activePageView} activePageReady={ready} scale={scale} rotation={rotation} fallback={pageBase||(isWhiteboard?WHITEBOARD_PAGE_SIZE:null)} byPage={previewPageIndex} onActivate={activateContinuousPage} onPageReady={onPageLoadSuccess} onDocumentReady={onDocumentLoadSuccess} usePressure={usePressure} viewer={viewerRef} options={PDF_OPTIONS}/> : activePageView
+            continuousView&&!exportImage ? <PDFContinuousView onExtend={isWhiteboard?extendWhiteboard:null} extending={deletingPage||inserting} reading={currentTool==='read'} key={pdfId+':'+numPages} file={pdfFile} count={numPages} currentPage={pageNumber} activePage={activePageView} activePageReady={ready} scale={scale} rotation={rotation} fallback={pageBase||(isWhiteboard?WHITEBOARD_PAGE_SIZE:null)} byPage={previewPageIndex} onActivate={activateContinuousPage} onPageReady={onPageLoadSuccess} onDocumentReady={onDocumentLoadSuccess} usePressure={usePressure} viewer={viewerRef}/> : activePageView
           ) : (
             <div className="text-slate-400">No document data available</div>
           )}
@@ -3045,7 +3042,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       </div>
 
       </div>
-      {showReference&&!exportImage&&pdfFile&&numPages&&<PDFReferencePane file={pdfFile} count={numPages} page={Math.min(referencePage,numPages)} onPage={setReferencePage} onClose={()=>setShowReference(false)} onEdit={swapReference} annotations={displayAnnotations} usePressure={usePressure} options={PDF_OPTIONS}/>}
+      {showReference&&!exportImage&&pdfFile&&numPages&&<PDFReferencePane file={pdfFile} count={numPages} page={Math.min(referencePage,numPages)} onPage={setReferencePage} onClose={()=>setShowReference(false)} onEdit={swapReference} annotations={displayAnnotations} usePressure={usePressure}/>}
       <div ref={onAssistantHost} className="pdf-assistant-dock" hidden={!assistantOpen} aria-label="Notes AI assistant"/>
       </div>
       {!exportImage&&<footer className="pdf-workspace-footer">

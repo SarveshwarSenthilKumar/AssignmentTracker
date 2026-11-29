@@ -1,6 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {pdfjs} from 'react-pdf'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url'
+import { pdfjs, loadPdf } from '../lib/pdfRuntime'
 import {readApiJson} from '../lib/apiResponse'
 import {existingTextRuns,makeSourceReplacement} from '../lib/pdfExistingText'
 import './CoverLetterGenerator.css'
@@ -8,7 +7,6 @@ import CoverLetterError from './CoverLetterError'
 import {letterRegions,letterText,editLetter} from '../lib/coverLetterText'
 import {layoutCoverLetter} from '../lib/coverLetterPdfLayout'
 import {tailoringTemplateRuns} from '../lib/tailoringTemplateRuns'
-pdfjs.GlobalWorkerOptions.workerSrc=workerUrl
 
 export default function CoverLetterGenerator({token,documents,onDocumentsChange,onOpen,documentType='cover-letter',selectedTemplateId=''}){
   const isResume=documentType==='resume',label=isResume?'resume':'cover letter',heading=isResume?'Resume':'Cover letter',apiBase=isResume?'/api/resumes':'/api/cover-letters'
@@ -52,7 +50,7 @@ export default function CoverLetterGenerator({token,documents,onDocumentsChange,
       const file=await request(`/api/pdfs/${templateId}`);runs.current=new Map();let slots
       if(file.annotations?.length){setGenerationStage('Reading template and saved text edits…');stage='Reading template and saved text edits'}
       if(/\.pdf$/i.test(file.originalName)){
-        const bytes=Uint8Array.from(atob(file.pdfData),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:'application/pdf'}),task=pdfjs.getDocument({data:bytes})
+        const bytes=Uint8Array.from(atob(file.pdfData),c=>c.charCodeAt(0)),blob=new Blob([bytes],{type:'application/pdf'}),task=loadPdf({data:bytes})
         try{const pdf=await task.promise;if(pdf.numPages>(isResume?8:4))throw new Error(`Choose a ${label} template of ${isResume?'eight':'four'} pages or fewer.`);for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const items=tailoringTemplateRuns(await existingTextRuns(page,pdfjs,blob),file.annotations||[],n);for(const run of items)runs.current.set(run.key,run)}slots=[...runs.current.values()].map(run=>({id:run.key,text:run.text}));if(!slots.length)throw new Error('This PDF has no editable text. Use a text-based PDF or Word template.')}finally{await task.destroy()}
       }
       const referenceTexts={}
@@ -64,7 +62,7 @@ export default function CoverLetterGenerator({token,documents,onDocumentsChange,
         const key=`${id}:${metadata.updatedAt||''}`
         if(referenceCache.current.has(key)){referenceTexts[id]=referenceCache.current.get(key);return}
         const file=await request(`/api/pdfs/${id}`)
-        const task=pdfjs.getDocument({data:Uint8Array.from(atob(file.pdfData),c=>c.charCodeAt(0)),isEvalSupported:false})
+        const task=loadPdf({data:Uint8Array.from(atob(file.pdfData),c=>c.charCodeAt(0))})
         let text=''
         try{
           const pdf=await task.promise

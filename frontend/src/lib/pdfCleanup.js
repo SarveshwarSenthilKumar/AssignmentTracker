@@ -1,10 +1,11 @@
+import { pdfjs, loadPdf } from './pdfRuntime'
 import {existingTextRuns,makeSourceReplacement} from './pdfExistingText'
 import {layoutCoverLetter} from './coverLetterPdfLayout'
 
-export async function preparePdfCleanup({file,pdfjs,annotations,page,count,scope,signal}){
+export async function preparePdfCleanup({file,annotations,page,count,scope,signal}){
   if(!file)throw new Error('Wait for the PDF to finish loading.')
   if(scope==='document'&&count>20)throw new Error('Whole-document cleanup supports up to 20 pages. Clean up individual pages for longer files.')
-  const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
+  const task=loadPdf({data:new Uint8Array(await file.arrayBuffer())})
   const sources=new Map(),existing=new Map(),texts=[],slots=[]
   let characters=0
   try{

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { pdfjs } from 'react-pdf'
+import { loadPdf } from '../lib/pdfRuntime'
 import { X } from 'lucide-react'
 
 export default function PDFSearch({ file, annotations, actions, focusRequest, onPage, onClose, image }) {
@@ -20,7 +20,7 @@ export default function PDFSearch({ file, annotations, actions, focusRequest, on
     const read = async () => {
       try {
         setStatus('Reading document text…')
-        task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false })
+        task = loadPdf({ data: new Uint8Array(await file.arrayBuffer()) })
         const document = await task.promise
         const text = []
         for (let number = 1; number <= document.numPages; number++) {

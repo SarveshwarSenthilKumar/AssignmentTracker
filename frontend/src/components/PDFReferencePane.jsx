@@ -2,11 +2,12 @@ import PDFInkLayer from './PDFInkLayer'
 import StickyNoteInk from './StickyNoteInk'
 import { useEffect, useRef, useState } from 'react'
 import { Document, Page } from 'react-pdf'
+import { PDF_OPTIONS } from '../lib/pdfRuntime'
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Maximize, ArrowLeftRight } from 'lucide-react'
 import {pdfTextLines} from '../lib/pdfTextBox'
 import './PDFReferencePane.css'
 
-export default function PDFReferencePane({file,count,page,onPage,onClose,onEdit,annotations,usePressure,options}){
+export default function PDFReferencePane({file,count,page,onPage,onClose,onEdit,annotations,usePressure}){
   const scroll=useRef(null),[width,setWidth]=useState(360),[zoom,setZoom]=useState(1),[loaded,setLoaded]=useState(null)
   useEffect(()=>{
     const observer=new ResizeObserver(entries=>setWidth(Math.max(120,entries[0].contentRect.width-32)))
@@ -29,7 +30,7 @@ export default function PDFReferencePane({file,count,page,onPage,onClose,onEdit,
       <button type="button" className="pdf-control" onClick={onEdit} title="Swap this page with the editing page"><ArrowLeftRight size={15}/>Edit this page</button>
     </div>
     <div ref={scroll} className="pdf-reference-scroll">
-      <Document file={file} options={options} loading={<p>Loading side page…</p>} error={<p role="alert">Could not load the side page. Close and reopen it to retry.</p>}>
+      <Document file={file} options={PDF_OPTIONS} loading={<p>Loading side page…</p>} error={<p role="alert">Could not load the side page. Close and reopen it to retry.</p>}>
         <div className="pdf-page-surface pdf-reference-surface" data-presence-page={page} data-presence-rotation="0" style={{width:renderWidth,position:'relative'}}>
           <Page key={page} pageNumber={page} width={renderWidth} renderTextLayer={false} renderAnnotationLayer={false} loading={<p>Loading page {page}…</p>} onLoadSuccess={pdfPage=>{const viewport=pdfPage.getViewport({scale:1});setLoaded({page,file,w:viewport.width,h:viewport.height})}}/>
           {base&&<div className="pdf-reference-annotations" style={{width:renderWidth,height:base.h*scale}}>

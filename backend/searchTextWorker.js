@@ -4,7 +4,7 @@ const {parentPort,workerData}=require('node:worker_threads');
   let size=0;
   const add=value=>{size+=value.length;if(size>2000000)throw new Error('File text exceeds the two-million-character indexing limit.');parts.push(value)};
   if(/\.pdf$/i.test(name)){
-    const pdfjs=require('pdfjs-dist/legacy/build/pdf.js');
+    const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');
     const task=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,verbosity:0});
     try{
       const pdf=await task.promise;

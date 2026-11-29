@@ -1,5 +1,5 @@
 import {useEffect,useRef} from 'react'
-import {pdfjs} from 'react-pdf'
+import { pdfjs } from '../lib/pdfRuntime'
 import {registerCopyRun} from '../lib/pdfCopyText'
 import {pdfTextLines} from '../lib/pdfTextBox'
 
@@ -77,9 +77,9 @@ export default function PDFSelectableLayer({page,scale,rotation,annotations}){
       const content=completeContent(await readContent(page),selectableAnnotations,page)
       if(disposed)return
       try{
-        const textDivs=[]
-        task=pdfjs.renderTextLayer({container,viewport,textContentSource:content,textDivs})
-        await task.promise
+        task=new pdfjs.TextLayer({container,viewport,textContentSource:content})
+        await task.render()
+        const textDivs=task.textDivs
         if(disposed)return
         let index=0
         for(const item of content.items){
@@ -94,5 +94,5 @@ export default function PDFSelectableLayer({page,scale,rotation,annotations}){
     })().catch(()=>{if(!disposed)container.setAttribute('aria-label','This page has no readable text layer. Scanned or outlined text needs OCR.')})
     return()=>{disposed=true;task?.cancel();container.replaceChildren()}
   },[page,scale,rotation,selectableAnnotations])
-  return <div ref={root} className="textLayer pdf-complete-text-layer" style={{'--scale-factor':scale}} aria-label="Selectable PDF text"/>
+  return <div ref={root} className="textLayer pdf-complete-text-layer" style={{'--scale-factor':scale,'--total-scale-factor':scale}} aria-label="Selectable PDF text"/>
 }

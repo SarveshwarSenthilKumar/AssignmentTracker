@@ -1,7 +1,5 @@
-import {pdfjs} from 'react-pdf'
+import { loadPdf } from './pdfRuntime'
 import {pdfJobLayout,ocrJobLayout} from './jobDocumentLayout'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url'
-pdfjs.GlobalWorkerOptions.workerSrc=workerUrl
 
 const check=signal=>{if(signal?.aborted)throw new DOMException('File import canceled.','AbortError')}
 function pdfText(content,viewport,preserveRows=false){
@@ -108,7 +106,7 @@ export async function readLocalJobFile(file,{signal,onProgress=()=>{},preserveRo
     check(signal);let extracted=''
     if(/\.pdf$/i.test(file.name)){
       onProgress({message:'Reading PDF text locally…'})
-      pdfTask=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
+      pdfTask=loadPdf({data:new Uint8Array(await file.arrayBuffer())})
       const pdf=await pdfTask.promise;check(signal);pageCount=pdf.numPages
       if(pageCount<1||pageCount>12)throw new Error('Choose a PDF with 1–12 pages.')
       for(currentPage=1;currentPage<=pageCount;currentPage++){
@@ -120,7 +118,7 @@ export async function readLocalJobFile(file,{signal,onProgress=()=>{},preserveRo
         else{
           const scale=Math.min(2.2,5000/Math.max(viewport.width,viewport.height),Math.sqrt(8000000/(viewport.width*viewport.height))),rendered=page.getViewport({scale}),canvas=document.createElement('canvas')
           canvas.width=Math.ceil(rendered.width);canvas.height=Math.ceil(rendered.height)
-          try{await page.render({canvasContext:canvas.getContext('2d'),viewport:rendered,background:'white'}).promise;check(signal);extracted+=await recognize(normalizeImage(canvas))+'\n\n'}finally{canvas.width=1;canvas.height=1}
+          try{await page.render({canvas, canvasContext:canvas.getContext('2d'),viewport:rendered,background:'white'}).promise;check(signal);extracted+=await recognize(normalizeImage(canvas))+'\n\n'}finally{canvas.width=1;canvas.height=1}
         }
         page.cleanup()
         if(extracted.length>60000)throw new Error('This job file contains too much text. Import only the pages describing one role.')

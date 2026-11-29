@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Document, Page } from 'react-pdf'
+import { PDF_OPTIONS } from '../lib/pdfRuntime'
 import PDFInkLayer from './PDFInkLayer'
 import StickyNoteInk from './StickyNoteInk'
 import { pdfTextLines } from '../lib/pdfTextBox'
@@ -29,7 +30,7 @@ function BookPage({ number, width, annotations, usePressure }) {
   </div>
 }
 
-export default function PDFBookView({file,count,page,onPage,onEdit,annotations,usePressure,options}) {
+export default function PDFBookView({file,count,page,onPage,onEdit,annotations,usePressure}) {
   const root=useRef(null)
   const [width,setWidth]=useState(600)
   const [zoom,setZoom]=useState(1)
@@ -72,7 +73,7 @@ export default function PDFBookView({file,count,page,onPage,onEdit,annotations,u
       onKeyDown={event=>{
       if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();event.stopPropagation();turn(event.key==='ArrowLeft'?-1:1)}
     }}>
-      <Document file={file} options={options} error={<p role="alert">Could not open Book view.</p>}>
+      <Document file={file} options={PDF_OPTIONS} error={<p role="alert">Could not open Book view.</p>}>
         <div className="pdf-book-spread" key={first}>
           {[first,first+1].filter(number=>number<=count).map(number=><BookPage key={number} number={number}
             width={Math.max(140,(width-56)/2)*zoom} annotations={annotations} usePressure={usePressure}/>)}
