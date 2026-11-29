@@ -98,6 +98,7 @@ const userSchema = new mongoose.Schema({
   appearance: {
     type: new mongoose.Schema({
       accent: String, textSize: String, density: String, corners: String, contrast: String, motion: String,
+      fontFamily: String, wallpaper: String, wallpaperImage: String,
     }, { _id: false }),
     default: undefined,
   },

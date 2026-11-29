@@ -59,7 +59,7 @@ export default function InterfaceAppearanceSettings() {
       const data = await readApiJson(response)
       if (!response.ok) throw new Error(data.message || 'Could not save appearance.')
       if (data.appearance === undefined || !sameAppearance(normalizeAppearance(data.appearance), appearance ?? defaultAppearance)) {
-        throw new Error('Restart the updated backend before saving interface appearance.')
+        throw new Error('The server did not confirm all appearance settings. Your changes are still in the preview. Try saving again.')
       }
       updatePreferences({ appearance: data.appearance })
       setDraft(null)
