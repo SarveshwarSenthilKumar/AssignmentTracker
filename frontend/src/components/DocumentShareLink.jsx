@@ -41,7 +41,7 @@ export default function DocumentShareLink({ file, token, onClose }) {
     const response = await fetch(endpoint, {
       method, signal, cache: 'no-store',
       headers: { Authorization: `Bearer ${token}`, ...(method === 'POST' && { 'Content-Type': 'application/json' }) },
-      ...(method === 'POST' && { body: JSON.stringify({ role,existingToken,expiresAt,shareMessage:shareMessage.trim() }) })
+      ...(method === 'POST' && { body: JSON.stringify({ role,confirmPublicEdit:role==='edit',existingToken,expiresAt,shareMessage:shareMessage.trim() }) })
     })
     if (response.status === 204) return null
     const data = await response.json().catch(() => ({}))
@@ -59,7 +59,7 @@ export default function DocumentShareLink({ file, token, onClose }) {
         setSavedRole(data.role==='edit'?'edit':'view')
         setNeedsOriginal(data.requiresExistingLink===true)
         setLink(data.path?new URL(data.path,window.location.href).href:'')
-        setExpires(!!data.expiresAt);setExpiry(localTime(data.expiresAt));setSavedExpiry(localTime(data.expiresAt));setExpired(data.expired===true)
+        setExpires(!data.active||!!data.expiresAt);setExpiry(localTime(data.expiresAt||(!data.active?Date.now()+7*86400000:null)));setSavedExpiry(localTime(data.expiresAt));setExpired(data.expired===true)
         setCanEdit(data.canEdit === true)
         setShareMessage(data.shareMessage || '')
         setSavedShareMessage(data.shareMessage || '')
@@ -70,6 +70,7 @@ export default function DocumentShareLink({ file, token, onClose }) {
 
   async function change(method) {
     if (busy) return
+    if (method === 'POST' && role === 'edit' && !window.confirm('Anyone with this link can edit the document until the link expires. Continue?')) return
     setBusy(true)
     setError('')
     setNotice('')
@@ -82,7 +83,7 @@ export default function DocumentShareLink({ file, token, onClose }) {
       setNeedsOriginal(false);setOriginal('')
       const savedMessage = data?.shareMessage || ''
       setShareMessage(savedMessage);setSavedShareMessage(savedMessage)
-      setExpires(method==='POST'&&!!data.expiresAt);setExpiry(method==='POST'?localTime(data.expiresAt):'');setSavedExpiry(method==='POST'?localTime(data.expiresAt):'');setExpired(method==='POST'&&data.expired===true)
+      setExpires(method!=='POST'||!!data.expiresAt);setExpiry(localTime(method==='POST'?data.expiresAt:Date.now()+7*86400000));setSavedExpiry(method==='POST'?localTime(data.expiresAt):'');setExpired(method==='POST'&&data.expired===true)
       setNotice(method === 'POST' ? data.expiresAt?`Sharing saved. This link expires ${new Date(data.expiresAt).toLocaleString()}.`:'Sharing saved. This link has no expiration.' : 'Share link revoked. Previous copies no longer grant access.')
     } catch (error) {
       setError(error.message)

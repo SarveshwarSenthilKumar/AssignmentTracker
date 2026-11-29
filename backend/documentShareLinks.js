@@ -179,6 +179,7 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
   }));
 
   const path = '/api/pdfs/:id/share-link';
+  const defaultExpiry = () => new Date(Date.now() + 7 * 86400000);
   const existingToken=async(file,provided)=>{
     if(!file.shareLinkHash)return null;
     if(file.shareLinkSecret){try{const token=unseal(file.shareLinkSecret);if(hashToken(token)===file.shareLinkHash)return token;}catch{}}
@@ -196,7 +197,7 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
       return res.status(400).json({ message: 'Use up to 300 characters for the document share message.' });
     }
     const messageUpdate = message === undefined ? {} : { shareLinkMessage: message.trim() };
-    let expiresAt=file.shareLinkExpiresAt||null;
+    let expiresAt=file.shareLinkHash ? file.shareLinkExpiresAt || null : defaultExpiry();
     if(Object.hasOwn(req.body||{},'expiresAt')){
       const value=req.body.expiresAt;
       if(value===null)expiresAt=null;
@@ -205,6 +206,9 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
     }
     if (!['view', 'edit'].includes(role)) {
       return res.status(400).json({ message: 'Choose Viewer or Editor.' });
+    }
+    if (role === 'edit' && (req.body?.confirmPublicEdit !== true || !expiresAt)) {
+      return res.status(400).json({ message: 'Confirm public editing and set an expiration.' });
     }
     if (file.deletedAt || await isLocked(file)) {
       return res.status(403).json({ message: 'Remove the applicable lock or restore the document before creating a share link.' });
@@ -254,7 +258,7 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
   }));
 
   const saveAudience = create => ownerRoute(async (res, filter, file, req) => {
-    const { label, role, shareMessage = '', expiresAt = null } = req.body || {};
+    const { label, role, shareMessage = '', expiresAt = create ? defaultExpiry().toISOString() : null } = req.body || {};
     if (typeof label !== 'string' || !label.trim() || label.trim().length > 80 || !['view', 'edit'].includes(role) ||
       typeof shareMessage !== 'string' || shareMessage.trim().length > 300) {
       return res.status(400).json({ message: 'Enter an audience name, choose an access level, and use up to 300 characters for the message.' });
@@ -263,6 +267,9 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
       return res.status(400).json({ message: 'Choose a future expiration or turn expiration off.' });
     }
     if (file.deletedAt || await isLocked(file)) return res.status(403).json({ message: 'Unlock or restore the document to manage audience links.' });
+    if (role === 'edit' && (req.body?.confirmPublicEdit !== true || !expiresAt)) {
+      return res.status(400).json({ message: 'Confirm public editing and set an expiration.' });
+    }
     const settings = { label: label.trim(), role, message: shareMessage.trim(), expiresAt: expiresAt && new Date(expiresAt) };
     if (create) {
       const token = randomBytes(32).toString('base64url');

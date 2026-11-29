@@ -2,13 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link2, Plus } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
 
-const empty = { id: '', label: '', role: 'view', shareMessage: '', expiry: '', useExpiry: false }
 const localTime = value => {
   if (!value) return ''
   const date = new Date(value)
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
   return local.toISOString().slice(0, 16)
 }
+const empty = () => ({ id: '', label: '', role: 'view', shareMessage: '', expiry: localTime(Date.now()+7*86400000), useExpiry: true })
 const draftFor = link => ({ ...link, expiry: localTime(link.expiresAt), useExpiry: !!link.expiresAt })
 
 export default function DocumentAudienceLinks({ documentId, token, onBusy }) {
@@ -58,6 +58,7 @@ export default function DocumentAudienceLinks({ documentId, token, onBusy }) {
 
   async function save(method) {
     if (pending.current) return
+    if (method !== 'DELETE' && draft.role === 'edit' && !window.confirm('Anyone with this link can edit the document until the link expires. Continue?')) return
     pending.current = true
     setBusy(true)
     onBusy?.(true)
@@ -67,7 +68,7 @@ export default function DocumentAudienceLinks({ documentId, token, onBusy }) {
       let body
       if (method !== 'DELETE') {
         if (draft.useExpiry && !(Date.parse(draft.expiry) > Date.now())) throw new Error('Choose a future expiration date and time.')
-        body = { label: draft.label, role: draft.role, shareMessage: draft.shareMessage,
+        body = { label: draft.label, role: draft.role, confirmPublicEdit: draft.role === 'edit', shareMessage: draft.shareMessage,
           expiresAt: draft.useExpiry ? new Date(draft.expiry).toISOString() : null }
       }
       const result = await request(method, draft.id, body)
@@ -88,7 +89,7 @@ export default function DocumentAudienceLinks({ documentId, token, onBusy }) {
     {links && <div className="library-sharing-actions">
       {links.map(link => <button key={link.id} type="button" aria-pressed={link.id === draft?.id} disabled={busy}
         onClick={() => edit(draftFor(link))}>{link.label} · {link.expiresAt && Date.parse(link.expiresAt) <= Date.now() ? 'Expired' : link.role === 'edit' ? 'Editor' : 'Viewer'}</button>)}
-      <button type="button" disabled={busy || links.length >= 24} onClick={() => edit(empty)}><Plus size={15}/>New audience link</button>
+      <button type="button" disabled={busy || links.length >= 24} onClick={() => edit(empty())}><Plus size={15}/>New audience link</button>
     </div>}
     {draft && <form onSubmit={event => { event.preventDefault(); save(draft.id ? 'PUT' : 'POST') }}>
       <fieldset disabled={busy}>
