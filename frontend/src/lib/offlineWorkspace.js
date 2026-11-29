@@ -28,10 +28,50 @@ async function transaction(mode, operation) {
   })
 }
 
-const get = key => transaction('readonly', store => store.get(key))
-const put = (key, value) => transaction('readwrite', store => store.put(value, key))
+const readRecord = key => transaction('readonly', store => store.get(key))
 const drop = key => transaction('readwrite', store => store.delete(key))
 const keys = prefix => transaction('readonly', store => store.getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff')))
+const encoder = new TextEncoder()
+const decoder = new TextDecoder()
+const encryptionKey = scope => scope + ':device-key'
+
+async function get(key) {
+  const record = await readRecord(key)
+  if (!record?.ciphertext) return undefined
+  const device = await readRecord(encryptionKey(key.split(':', 1)[0]))
+  if (!device || record.keyId !== device.id) return undefined
+  try {
+    const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv, additionalData: encoder.encode(key) }, device.key, record.ciphertext)
+    return JSON.parse(decoder.decode(clear))
+  } catch { return undefined }
+}
+
+async function put(key, value) {
+  const scope = key.split(':', 1)[0]
+  const current = localStorage.getItem('sessionId')
+  if (!current || scope !== await scopeFor(current)) throw new Error('The offline session changed.')
+  const keyPath = encryptionKey(scope)
+  let device = await readRecord(keyPath)
+  if (!device) {
+    const candidate = { id: crypto.randomUUID(), key: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) }
+    if (localStorage.getItem('sessionId') !== current) throw new Error('The offline session changed.')
+    try { await transaction('readwrite', store => store.add(candidate, keyPath)) } catch { /* Another tab may have initialized it. */ }
+    device = await readRecord(keyPath)
+    if (!device) throw new Error('Offline encryption is unavailable.')
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(key) }, device.key, encoder.encode(JSON.stringify(value)))
+  await transaction('readwrite', store => {
+    const request = store.get(keyPath)
+    request.onsuccess = () => {
+      if (request.result?.id === device.id && localStorage.getItem('sessionId') === current) {
+        store.put({ keyId: device.id, iv, ciphertext }, key)
+      } else {
+        store.transaction.abort()
+      }
+    }
+  })
+}
 
 async function scopeFor(token) {
   if (!tokenScopes.has(token)) {
@@ -252,7 +292,10 @@ export function installOfflineWorkspace() {
 export async function clearOfflineWorkspace(token) {
   if (!token || !window.indexedDB || !crypto.subtle) return
   const scope = await scopeFor(token)
-  await Promise.all((await keys(scope + ':')).map(drop))
+  const prefix = scope + ':'
+  await transaction('readwrite', store => store.delete(IDBKeyRange.bound(prefix, prefix + '\uffff')))
+  tokenScopes.delete(token)
+  notify()
 }
 
 export async function syncOfflineWorkspace(token) {

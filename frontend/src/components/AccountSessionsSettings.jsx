@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
+import { clearOfflineWorkspace } from '../lib/offlineWorkspace'
 
 const devicesPath = '/api/auth/session/devices'
 
@@ -9,6 +10,7 @@ export default function AccountSessionsSettings() {
   const [sessions, setSessions] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [storageNotice, setStorageNotice] = useState('')
   const headers = { Authorization: 'Bearer ' + token }
 
   useEffect(() => {
@@ -40,6 +42,16 @@ export default function AccountSessionsSettings() {
     }
   }
 
+  async function clearDeviceStorage() {
+    if (!window.confirm('Remove downloaded files and unsynced changes from this browser?')) return
+    setBusy(true)
+    setError('')
+    setStorageNotice('')
+    try { await clearOfflineWorkspace(token); setStorageNotice('Offline files and pending changes cleared from this browser.') }
+    catch { setError('Could not clear offline storage. Check your browser site settings.') }
+    finally { setBusy(false) }
+  }
+
   return <section className="confirmation-settings" aria-label="Active sessions" aria-busy={busy}>
     <h3>Active sessions</h3>
     <p>Review signed-in browsers and sign out any session you no longer use.</p>
@@ -50,6 +62,8 @@ export default function AccountSessionsSettings() {
       <button type="button" disabled={busy} onClick={() => revoke(session)}>Sign out this session</button>
     </li>)}</ul>}
     <button type="button" disabled={busy} onClick={() => revoke(null)}>Sign out on all devices</button>
+    <button type="button" disabled={busy} onClick={clearDeviceStorage}>Clear offline storage</button>
+    {storageNotice && <p role="status">{storageNotice}</p>}
     {error && <p role="alert">{error}</p>}
   </section>
 }
