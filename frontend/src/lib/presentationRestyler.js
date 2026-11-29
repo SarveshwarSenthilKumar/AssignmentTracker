@@ -1,5 +1,5 @@
 import { avoidContent, improveSlideLayout } from './slideLayout'
-import { patternArtwork } from './slideArtwork'
+import { layeredBackdrop, patternArtwork } from './slideArtwork'
 
 const MB = 1024 * 1024
 export const maxDeckMegabytes = 32
@@ -285,12 +285,13 @@ function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context,
       }
     }
   }
-  const occupied = improveSlideLayout(xml, layouts, size, style, context)
+  const { occupied, backdrop, panel } = improveSlideLayout(xml, layouts, size, style, context, level)
   accents = [
+    ...layeredBackdrop(level, pattern),
     ...accents.filter(accent => avoidContent(accent, occupied, size)),
-    ...patternArtwork(level, pattern, occupied, size),
+    ...patternArtwork(level, pattern, occupied, size, panel),
   ]
-  let anchor = [...tree.children].find(node => node.localName === 'grpSpPr')
+  let anchor = backdrop || [...tree.children].find(node => node.localName === 'grpSpPr')
   let id = nodes(xml, presentation, 'cNvPr').reduce((max, node) => Math.max(max, Number(node.getAttribute('id')) || 0), 0)
   if (!anchor || id + accents.length >= 4294967295) return
   for (const accent of accents) anchor = addAccent(tree, ++id, style.colors, accent, size, anchor)

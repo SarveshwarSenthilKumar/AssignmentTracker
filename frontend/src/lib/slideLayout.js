@@ -171,46 +171,60 @@ function pictureFit(picture, cell) {
   return box
 }
 
-export function improveSlideLayout(xml, layouts, size, style, context) {
+export function improveSlideLayout(xml, layouts, size, style, context, level) {
   const original = children(tree(xml)).filter(node => !['nvGrpSpPr', 'grpSpPr', 'extLst'].includes(node.localName))
   const texts = [], pictures = [], otherBoxes = []
-  let complex = false
+  let complex = false, backdrop = null
   for (const node of original) {
     const box = bounds(node) || inheritedBounds(node, layouts)
     const text = node.localName === 'sp' && textInfo(node, box, style)
-    if (text) texts.push(text)
-    else if (node.localName === 'pic' && box) {
-      const background = box.w >= size.width * .97 && box.h >= size.height * .97 &&
-        box.x <= size.width * .02 && box.y <= size.height * .02
-      if (!background) pictures.push({ node, box })
-    } else {
+    const placeholder = descendants(node, P, 'ph')[0]
+    const hasText = descendants(child(node, 'txBody'), A, 't').some(run => run.textContent.trim())
+    const hasPaint = children(child(node, 'spPr')).some(item => ['solidFill', 'gradFill', 'pattFill', 'blipFill'].includes(item.localName))
+    if (placeholder && !hasText && !hasPaint) continue
+    const coversCanvas = box && box.x <= size.width * .025 && box.y <= size.height * .025 &&
+      box.x + box.w >= size.width * .975 && box.y + box.h >= size.height * .975
+    if (!text && node === original[0] && coversCanvas && ['sp', 'pic'].includes(node.localName)) {
+      backdrop = node
+    } else if (text) texts.push(text)
+    else if (node.localName === 'pic' && box) pictures.push({ node, box })
+    else {
       complex = true
       if (box) otherBoxes.push(box)
     }
     if (number(child(child(node, 'spPr'), 'xfrm'), 'rot')) complex = true
   }
   const originalBoxes = [...texts, ...pictures].map(item => item.box).filter(Boolean).concat(otherBoxes)
-  if (!context || !texts.length) return originalBoxes
+  if (!context || !texts.length) return { occupied: originalBoxes, backdrop }
   const title = texts.find(item => item.title) || texts[0]
   const crowded = pictures.some((item, index) => pictures.slice(index + 1).some(other => intersects(item.box, other.box))) || texts.some((item, index) => !item.box ||
     heightFor(item, Math.max(8, item.box.w / EMU_PER_POINT * .9), 1, context) > item.box.h * .89 ||
     [...texts.slice(index + 1), ...pictures].some(other => other.box && intersects(item.box, other.box)))
   const simple = !complex && texts.length <= 5 && pictures.length <= 6 && (texts.length > 1 || pictures.length)
-  if (!crowded || !simple) {
-    if (texts.some(text => !text.box)) return [{ x: 0, y: 0, w: size.width, h: size.height }]
-    return texts.map(text => fit(text, text.box, context)).concat(pictures.map(item => item.box), otherBoxes)
+  const editorial = !complex && !pictures.length && texts.length <= 5 &&
+    (level === 'bold' || level === 'accented')
+  if ((!crowded || !simple) && !editorial) {
+    if (texts.some(text => !text.box)) return { occupied: [{ x: 0, y: 0, w: size.width, h: size.height }], backdrop }
+    return { occupied: texts.map(text => fit(text, text.box, context)).concat(pictures.map(item => item.box), otherBoxes), backdrop }
   }
 
   const { width, height } = size
-  const margin = width * .072, top = height * .075, bottom = height * .91, gap = height * .035
+  const margin = width * .072, top = height * .075, gap = height * .035
   const usable = width - margin * 2
-  const headingHeight = Math.min(height * .27, Math.max(height * .105, heightFor(title, usable / EMU_PER_POINT * .95, 1, context) * 1.18))
-  const titleBox = { x: margin, y: top, w: usable, h: headingHeight }
+  const body = texts.filter(item => item !== title)
+  const sideWidth = usable * .64
+  const sideDemand = texts.reduce((sum, item) => sum + heightFor(item, sideWidth / EMU_PER_POINT * .95, 1, context), 0)
+  const sidePanel = editorial && sideDemand + gap * texts.length < height * .7
+  const panel = sidePanel ? { x: .67, y: .115, w: .28, h: .77 }
+    : editorial ? { x: .072, y: .768, w: .856, h: .182 } : undefined
+  const bottom = height * (editorial && !sidePanel ? .738 : .91)
+  const headingWidth = sidePanel ? sideWidth : usable
+  const headingHeight = Math.min(height * .24, Math.max(height * .105, heightFor(title, headingWidth / EMU_PER_POINT * .95, 1, context) * 1.18))
+  const titleBox = { x: margin, y: top, w: headingWidth, h: headingHeight }
   const headingInk = fit(title, titleBox, context, true)
   const contentTop = top + headingHeight + gap
   const contentHeight = bottom - contentTop
-  const bodyWidth = pictures.length && texts.length > 1 ? usable * .55 : usable
-  const body = texts.filter(item => item !== title)
+  const bodyWidth = sidePanel ? sideWidth : pictures.length && body.length ? usable * .55 : usable
   const weights = body.map(item => Math.max(height * .09, heightFor(item, bodyWidth / EMU_PER_POINT * .95, 1, context)))
   const totalWeight = weights.reduce((sum, value) => sum + value, 0)
   const occupied = [headingInk]
@@ -234,7 +248,7 @@ export function improveSlideLayout(xml, layouts, size, style, context) {
       w: cellWidth, h: cellHeight,
     })))
   }
-  return occupied
+  return { occupied, backdrop, panel }
 }
 
 export function avoidContent(accent, boxes, size) {

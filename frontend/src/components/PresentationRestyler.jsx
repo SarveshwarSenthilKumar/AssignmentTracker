@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
 import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideAccents, slideFonts, slideStyles } from '../lib/presentationRestyler'
-import { patternArtwork } from '../lib/slideArtwork'
+import { layeredBackdrop, patternArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
@@ -26,6 +26,7 @@ export default function PresentationRestyler() {
   const lock = useRef(false)
   const design = resolveSlideStyle(style, custom)
   const sampleAccents = [
+    ...layeredBackdrop(decoration, custom.pattern),
     ...slideAccents(decoration, custom.pattern, custom.wash, true),
     ...patternArtwork(decoration, custom.pattern, [{ x: .07, y: .28, w: .83, h: .44 }], { width: 1, height: 1 }),
   ]

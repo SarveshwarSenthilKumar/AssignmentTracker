@@ -21,14 +21,14 @@ function openPanels(boxes, size, count) {
       for (let bottom = top; bottom < GRID; bottom++) {
         const rows = bottom - top + 1
         for (let col = 0; col < GRID; col++) blocked[col] ||= used[bottom][col]
-        if (rows < 5) continue
+        if (rows < 4) continue
         for (let left = 0; left < GRID;) {
           if (blocked[left]) { left++; continue }
           let right = left
           while (right < GRID && !blocked[right]) right++
           const columns = right - left
           const score = rows * columns
-          if (columns >= 5 && score >= 44 && score > (best?.score || 0)) best = { top, bottom, left, right, score }
+          if (columns >= 4 && score >= 36 && score > (best?.score || 0)) best = { top, bottom, left, right, score }
           left = right + 1
         }
       }
@@ -45,11 +45,14 @@ function openPanels(boxes, size, count) {
   return panels
 }
 
-export function patternArtwork(level, pattern, boxes, size) {
+export function patternArtwork(level, pattern, boxes, size, panel) {
   if (level !== 'bold' && level !== 'accented') return []
   const artwork = []
   const bold = level === 'bold'
-  openPanels(boxes, size, bold ? 3 : 2).forEach((panel, index) => {
+  const reserved = panel ? { x: panel.x * size.width, y: panel.y * size.height,
+    w: panel.w * size.width, h: panel.h * size.height } : null
+  const panels = panel ? [panel, ...openPanels([...boxes, reserved], size, 1)] : openPanels(boxes, size, bold ? 3 : 2)
+  panels.forEach((panel, index) => {
     const strength = bold ? 1 : .66
     const shape = (color, x, y, w, h, opacity, geometry = 'rect', blend) => artwork.push({
       color: (color + index) % 6, x: panel.x + x * panel.w, y: panel.y + y * panel.h,
@@ -97,4 +100,16 @@ export function patternArtwork(level, pattern, boxes, size) {
     }
   })
   return artwork
+}
+
+export function layeredBackdrop(level, pattern) {
+  if (!['bold', 'accented'].includes(level)) return []
+  const opacity = level === 'bold' ? .15 : .09
+  const shapes = [{ color: 0, blend: 1, x: 0, y: 0, w: 1, h: 1, opacity, geometry: 'rect' }]
+  if (['orbit', 'confetti', 'mosaic'].includes(pattern)) {
+    shapes.push({ color: 2, blend: 4, x: .51, y: .25, w: .62, h: 1.02, opacity, geometry: 'ellipse' })
+  } else {
+    shapes.push({ color: 2, blend: 4, x: .35, y: .05, w: .65, h: .95, opacity, geometry: 'rtTriangle' })
+  }
+  return shapes
 }
