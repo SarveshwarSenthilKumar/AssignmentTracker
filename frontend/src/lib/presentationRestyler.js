@@ -1,3 +1,5 @@
+import { avoidContent, improveSlideLayout } from './slideLayout'
+
 const MB = 1024 * 1024
 export const maxDeckMegabytes = 32
 const MAX_XML = 2 * MB
@@ -261,7 +263,7 @@ function addAccent(tree, id, color, accent, size, anchor) {
   return shape
 }
 
-function restyleSlide(xml, style, accents, size, replaceFonts) {
+function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context) {
   const tree = nodes(xml, presentation, 'spTree')[0]
   if (!tree) return
   if (replaceFonts) {
@@ -273,6 +275,8 @@ function restyleSlide(xml, style, accents, size, replaceFonts) {
       }
     }
   }
+  const occupied = improveSlideLayout(xml, layouts, size, style, context)
+  accents = accents.filter(accent => avoidContent(accent, occupied, size))
   let anchor = [...tree.children].find(node => node.localName === 'grpSpPr')
   let id = nodes(xml, presentation, 'cNvPr').reduce((max, node) => Math.max(max, Number(node.getAttribute('id')) || 0), 0)
   if (!anchor || id + accents.length >= 4294967295) return
@@ -305,6 +309,13 @@ export async function restylePresentation(file, styleName, decoration, onProgres
   const dimensions = nodes(deck, presentation, 'sldSz')[0]
   const size = { width: Number(dimensions?.getAttribute('cx')), height: Number(dimensions?.getAttribute('cy')) }
   if (![size.width, size.height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 100000000)) fail('This presentation has unsupported slide dimensions.')
+  const { createSlidePreview } = await import('./slidePreview')
+  const preview = createSlidePreview({
+    readXml: path => readXml(zip, sizes, path),
+    readImage: path => readEntry(zip, sizes, path, 8 * MB),
+    has: path => sizes.has(path), deck, size, style,
+  })
+  const context = document.createElement('canvas').getContext('2d')
   const writer = new XMLSerializer()
   const update = async (path, apply) => {
     const xml = await readXml(zip, sizes, path)
@@ -314,35 +325,28 @@ export async function restylePresentation(file, styleName, decoration, onProgres
     zip.file(path, updated)
   }
   for (const path of themePaths) await update(path, xml => restyleTheme(xml, style))
-  if (decoration !== 'none' || options.wash || options.replaceFonts) {
-    const slidePositions = new Map(slidePaths.map((path, index) => [path, index]))
-    try {
-      const links = await readXml(zip, sizes, 'ppt/_rels/presentation.xml.rels')
-      const targets = new Map([...links.documentElement.children].map(node => [node.getAttribute('Id'), node.getAttribute('Target')]))
-      nodes(deck, presentation, 'sldId').forEach((node, index) => {
-        const id = node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')
-        const target = targets.get(id)
-        if (!target) return
-        const url = new URL(target, 'https://presentation.invalid/ppt/presentation.xml')
-        const path = decodeURIComponent(url.pathname.slice(1))
-        if (url.origin === 'https://presentation.invalid' && slidePositions.has(path)) slidePositions.set(path, index)
-      })
-    } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
-    for (const path of slidePaths) {
-      const index = slidePositions.get(path)
-      const accents = slideAccents(decoration, layoutForSlide(pattern, index, options.vary), options.wash, index === 0)
-      await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts))
-    }
+  const slidePositions = new Map(slidePaths.map((path, index) => [path, index]))
+  try {
+    const links = await readXml(zip, sizes, 'ppt/_rels/presentation.xml.rels')
+    const targets = new Map([...links.documentElement.children].map(node => [node.getAttribute('Id'), node.getAttribute('Target')]))
+    nodes(deck, presentation, 'sldId').forEach((node, index) => {
+      const id = node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')
+      const target = targets.get(id)
+      if (!target) return
+      const url = new URL(target, 'https://presentation.invalid/ppt/presentation.xml')
+      const path = decodeURIComponent(url.pathname.slice(1))
+      if (url.origin === 'https://presentation.invalid' && slidePositions.has(path)) slidePositions.set(path, index)
+    })
+  } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
+  for (const path of slidePaths) {
+    const index = slidePositions.get(path)
+    const accents = slideAccents(decoration, layoutForSlide(pattern, index, options.vary), options.wash, index === 0)
+    const layouts = await preview.layoutsFor(path).catch(() => [])
+    await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts, layouts, context))
   }
   const blob = await zip.generateAsync({
     type: 'blob', compression: 'DEFLATE',
     mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   }, ({ percent }) => onProgress(Math.round(percent)))
-  const { createSlidePreview } = await import('./slidePreview')
-  const preview = createSlidePreview({
-    readXml: path => readXml(zip, sizes, path),
-    readImage: path => readEntry(zip, sizes, path, 8 * MB),
-    has: path => sizes.has(path), deck, size, style,
-  })
   return { blob, slideCount, preview, name: file.name.replace(/\.pptx$/i, '') + ' - restyled.pptx' }
 }

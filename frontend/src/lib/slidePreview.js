@@ -111,7 +111,12 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
           try {
             const bytes = await readImage(path)
             imageBytes += bytes.byteLength
-            if (imageBytes <= 12 * 1024 * 1024) items.push({ bounds, image: new Blob([bytes], { type }) })
+            if (imageBytes <= 12 * 1024 * 1024) {
+              const source = all(node, drawing, 'srcRect')[0]
+              const crop = Object.fromEntries(['l', 't', 'r', 'b'].map(key => [key, Math.max(0, Math.min(.95, Number(attr(source, key)) / 100000 || 0))]))
+              if (crop.l + crop.r >= .97 || crop.t + crop.b >= .97) crop.l = crop.r = crop.t = crop.b = 0
+              items.push({ bounds, image: new Blob([bytes], { type }), crop })
+            }
           } catch { /* The downloadable deck still includes the original picture. */ }
         }
         continue
@@ -134,10 +139,19 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
         })
         return { align, runs }
       })
+      const body = child(child(node, 'txBody'), 'bodyPr')
+      const insets = ['tIns', 'rIns', 'bIns', 'lIns'].map((key, index) =>
+        body?.hasAttribute(key) ? numeric(body, key) : index % 2 ? 91440 : 45720)
       const color = fill(child(node, 'spPr'), palette)
-      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') })
+      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, insets, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') })
     }
     return { size, background, items }
   }
-  return { load }
+  async function layoutsFor(slidePart) {
+    const layout = await related(slidePart, 'slideLayout')
+    const master = await related(layout.part, 'slideMaster')
+    return [layout.xml, master.xml]
+  }
+
+  return { load, layoutsFor }
 }

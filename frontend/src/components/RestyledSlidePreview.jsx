@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
-function SlideImage({ blob }) {
+function SlideImage({ blob, crop }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
     const url = URL.createObjectURL(blob)
     setSrc(url)
     return () => URL.revokeObjectURL(url)
   }, [blob])
-  return src && <img src={src} alt=""/>
+  const width = 1 - crop.l - crop.r
+  const height = 1 - crop.t - crop.b
+  return src && <img src={src} alt="" style={{
+    position: 'absolute', width: 100 / width + '%', height: 100 / height + '%',
+    left: -crop.l * 100 / width + '%', top: -crop.t * 100 / height + '%',
+  }}/>
 }
 
 export default function RestyledSlidePreview({ deck }) {
@@ -45,13 +50,14 @@ export default function RestyledSlidePreview({ deck }) {
     {slide?.index === index && <div className="restyled-deck-canvas"
       aria-label={'Preview of slide ' + (index + 1)}
       style={{ aspectRatio: slide.size.width + ' / ' + slide.size.height, backgroundColor: slide.background }}>
-      {slide.items.map(({ bounds, color, image, paragraphs, geometry }, itemIndex) => <div key={itemIndex} className="restyled-deck-item" style={{
+      {slide.items.map(({ bounds, color, image, crop, paragraphs, insets, geometry }, itemIndex) => <div key={itemIndex} className="restyled-deck-item" style={{
         left: (bounds.x / slide.size.width) * 100 + '%', top: (bounds.y / slide.size.height) * 100 + '%',
         width: (bounds.width / slide.size.width) * 100 + '%', height: (bounds.height / slide.size.height) * 100 + '%',
+        padding: !image && paragraphs?.length ? insets.map(value => 100 * value / slide.size.width + 'cqw').join(' ') : undefined,
         backgroundColor: color, borderRadius: geometry === 'ellipse' ? '50%' : undefined,
         clipPath: geometry === 'rtTriangle' ? 'polygon(0 0, 0 100%, 100% 100%)' : undefined, transform: 'rotate(' + bounds.rotation + 'deg)',
       }}>
-        {image ? <SlideImage blob={image}/> : paragraphs.map(({ align, runs }, paragraphIndex) => <div key={paragraphIndex} style={{ textAlign: align }}>
+        {image ? <SlideImage blob={image} crop={crop}/> : paragraphs.map(({ align, runs }, paragraphIndex) => <div key={paragraphIndex} style={{ textAlign: align }}>
           {runs.map((run, runIndex) => run.text === '\n' ? <br key={runIndex}/> : <span key={runIndex} style={{
             color: run.color, fontFamily: run.font, fontSize: (run.points * 12700 / slide.size.width * 100) + 'cqw',
             fontWeight: run.bold ? 700 : 400, fontStyle: run.italic ? 'italic' : 'normal',
