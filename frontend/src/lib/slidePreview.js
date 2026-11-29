@@ -135,7 +135,7 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
         return { align, runs }
       })
       const color = fill(child(node, 'spPr'), palette)
-      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, ellipse: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') === 'ellipse' })
+      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') })
     }
     return { size, background, items }
   }

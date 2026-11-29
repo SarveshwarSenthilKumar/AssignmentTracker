@@ -13,6 +13,16 @@ export const slideStyles = {
   editorial: { label: 'Editorial', description: 'Ink, copper, and serif headings for a magazine-inspired look.', title: 'Georgia', body: 'Trebuchet MS', colors: ['253647', 'A44D31', '8C654E', '425F59', '766389', '53748D'] },
   retro: { label: 'Retro futurist', description: 'Electric teal and plum for concept decks and creative projects.', title: 'Trebuchet MS', body: 'Verdana', colors: ['4E3480', '087A72', 'BA4A76', '935E0E', '3A62A9', '5B7750'] },
   botanical: { label: 'Botanical', description: 'Leaf green and clay with soft, rounded accents.', title: 'Georgia', body: 'Aptos', colors: ['315F4C', '9B4E48', '69602D', '4A6C82', '6B5677', '8F5731'] },
+  neon: { label: 'Neon Arcade', description: 'Sharp blocks of violet, cyan and citrus.', title: 'Verdana', body: 'Aptos', colors: ['6839C2', '008193', 'BA3763', '9A6600', '6652A3', '24795D'] },
+  sunset: { label: 'Desert Sunset', description: 'Layered terracotta and apricot with cool dusk tones.', title: 'Georgia', body: 'Aptos', colors: ['AB4C48', 'AE622E', '7E557C', '916428', '476C81', '615185'] },
+  bauhaus: { label: 'Bauhaus Studio', description: 'Graphic circles and blocks in primary colors.', title: 'Verdana', body: 'Arial', colors: ['AD382D', '2355A2', 'A16B08', '333E4C', '257069', '843C62'] },
+  folio: { label: 'Gallery Folio', description: 'A dark ink frame, rose accents, and literary type.', title: 'Times New Roman', body: 'Arial', colors: ['323046', '9D4662', '6B566C', '78632F', '446858', '556B88'] },
+  ocean: { label: 'Deep Sea', description: 'Overlapping turquoise and ocean-blue shapes.', title: 'Trebuchet MS', body: 'Verdana', colors: ['135683', '00796F', '5667A2', 'A05649', '346C72', '696095'] },
+  citrus: { label: 'Citrus Pop', description: 'Citrus and tomato accents with a clean modern type pairing.', title: 'Aptos Display', body: 'Verdana', colors: ['967000', 'AE493A', '3D7862', '815181', '3B6794', '79562E'] },
+  blueprint: { label: 'Blueprint', description: 'Fine lines and crisp blues for technical decks.', title: 'Verdana', body: 'Courier New', colors: ['274D86', '137889', '585EA0', '3D6D75', 'A05F39', '43536F'] },
+  confetti: { label: 'Confetti', description: 'Playful dots, colorful accents, and bold typography.', title: 'Trebuchet MS', body: 'Arial', colors: ['A53E78', '2868A3', '9F6A12', '4E7542', '7345AA', 'AF523E'] },
+  alpine: { label: 'Alpine', description: 'Faceted pine and glacier tones.', title: 'Aptos Display', body: 'Arial', colors: ['2D614E', '3C7192', '667D5D', '656F92', '96674A', '54736C'] },
+  midnight: { label: 'Midnight Jazz', description: 'Plum, midnight blue, and warm brass accents.', title: 'Georgia', body: 'Trebuchet MS', colors: ['423E79', '92651E', '8D486A', '365F75', '5C4976', '346D62'] },
   executive: { label: 'Executive', description: 'A restrained palette and understated typography.', title: 'Georgia', body: 'Arial', colors: ['304B68', '3B655F', '586572', '716047', '485F76', '665A70'] },
 }
 
@@ -28,6 +38,32 @@ export const decorationPatterns = {
   frame: 'Inset frame',
   orbit: 'Orbit',
   mosaic: 'Mosaic',
+  diagonal: 'Diagonal sweeps',
+  confetti: 'Confetti',
+  grid: 'Blueprint grid',
+  ribbons: 'Layered ribbons',
+}
+
+const signaturePatterns = {
+  expressive: 'confetti', polished: 'bands', executive: 'frame', editorial: 'frame',
+  retro: 'orbit', botanical: 'orbit', neon: 'diagonal', sunset: 'ribbons', bauhaus: 'mosaic',
+  folio: 'frame', ocean: 'orbit', citrus: 'ribbons', blueprint: 'grid', confetti: 'confetti',
+  alpine: 'diagonal', midnight: 'ribbons',
+}
+
+export function quickMakeover(preset) {
+  return { pattern: signaturePatterns[preset] || 'bands', wash: true, replaceFonts: true, vary: true }
+}
+
+export function layoutForSlide(pattern, index, vary) {
+  if (!vary || !index) return pattern
+  const companion = {
+    bands: ['bands', 'ribbons', 'frame'], frame: ['frame', 'bands', 'grid'],
+    orbit: ['orbit', 'confetti', 'ribbons'], mosaic: ['mosaic', 'diagonal', 'bands'],
+    diagonal: ['diagonal', 'mosaic', 'ribbons'], confetti: ['confetti', 'orbit', 'mosaic'],
+    grid: ['grid', 'frame', 'bands'], ribbons: ['ribbons', 'bands', 'diagonal'],
+  }
+  return (companion[pattern] || companion.bands)[(index - 1) % 3]
 }
 
 export const slideFonts = ['Aptos', 'Aptos Display', 'Arial', 'Georgia', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Courier New']
@@ -67,6 +103,30 @@ export function slideAccents(level, pattern, wash, cover = false) {
       push(index, 1 - tile * (index + 1), 1 - tile * 1.45, tile + .0005, tile * 1.45, index % 2 ? .64 : .9)
     }
     if (!subtle) push(1, 0, 0, cover ? .27 : .14, thickness)
+  } else if (pattern === 'diagonal') {
+    push(0, .75, -.035, .26, cover ? .36 : .24, subtle ? .18 : .54, 'rtTriangle')
+    push(1, .88, .82, .12, .18, subtle ? .28 : .72, 'rtTriangle')
+    if (!subtle) push(2, 0, .89, bold ? .23 : .13, .11, .56, 'rtTriangle')
+  } else if (pattern === 'confetti') {
+    const dots = [[.91,.06], [.96,.17], [.86,.16], [.94,.28], [.03,.83], [.08,.91], [.15,.94], [.04,.96], [.98,.36], [.18,.87]]
+    dots.slice(0, subtle ? 5 : bold ? 10 : 8).forEach(([x,y], i) => {
+      const diameter = (bold ? .04 : .027) * (i % 3 === 0 ? 1.45 : 1)
+      push(i % 6, x, y, diameter, diameter * 1.55, i % 2 ? .56 : .84, 'ellipse')
+    })
+  } else if (pattern === 'grid') {
+    const count = subtle ? 4 : bold ? 10 : 7
+    for (let i = 0; i < count; i++) {
+      push(0, .74 + i * .025, .78, .002, .22, .28)
+      push(1, .74, .78 + i * .022, .26, .002, .28)
+    }
+    push(0, 0, .988 - thickness / 3, 1, thickness / 3)
+    if (bold) push(2, 0, 0, .009, 1, .75)
+  } else if (pattern === 'ribbons') {
+    const height = subtle ? .01 : bold ? .044 : .026
+    push(0, 0, 1 - height, 1, height)
+    push(1, .49, 1 - height * 1.8, .51, height * .8, .8)
+    if (!subtle) push(2, .76, 1 - height * 2.3, .24, height * .5, .66)
+    if (cover && bold) push(1, 0, 0, .37, .025, .8)
   } else {
     push(0, 0, 1 - thickness, 1, thickness)
     if (!subtle) push(1, 0, 0, cover ? .44 : bold ? .32 : .22, thickness)
@@ -255,19 +315,22 @@ export async function restylePresentation(file, styleName, decoration, onProgres
   }
   for (const path of themePaths) await update(path, xml => restyleTheme(xml, style))
   if (decoration !== 'none' || options.wash || options.replaceFonts) {
-    // The first relationship identifies the cover even when the slides were reordered.
-    let cover = slidePaths[0]
+    const slidePositions = new Map(slidePaths.map((path, index) => [path, index]))
     try {
-      const firstId = nodes(deck, presentation, 'sldId')[0].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')
       const links = await readXml(zip, sizes, 'ppt/_rels/presentation.xml.rels')
-      const target = [...links.documentElement.children].find(node => node.getAttribute('Id') === firstId)?.getAttribute('Target')
-      if (target) {
-        const candidate = new URL(target, 'https://presentation.invalid/ppt/presentation.xml').pathname.slice(1)
-        if (slidePaths.includes(candidate)) cover = candidate
-      }
-    } catch { /* Decorations can still be applied without a distinct cover. */ }
+      const targets = new Map([...links.documentElement.children].map(node => [node.getAttribute('Id'), node.getAttribute('Target')]))
+      nodes(deck, presentation, 'sldId').forEach((node, index) => {
+        const id = node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')
+        const target = targets.get(id)
+        if (!target) return
+        const url = new URL(target, 'https://presentation.invalid/ppt/presentation.xml')
+        const path = decodeURIComponent(url.pathname.slice(1))
+        if (url.origin === 'https://presentation.invalid' && slidePositions.has(path)) slidePositions.set(path, index)
+      })
+    } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
     for (const path of slidePaths) {
-      const accents = slideAccents(decoration, pattern, options.wash, path === cover)
+      const index = slidePositions.get(path)
+      const accents = slideAccents(decoration, layoutForSlide(pattern, index, options.vary), options.wash, index === 0)
       await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts))
     }
   }

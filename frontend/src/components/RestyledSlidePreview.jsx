@@ -45,10 +45,11 @@ export default function RestyledSlidePreview({ deck }) {
     {slide?.index === index && <div className="restyled-deck-canvas"
       aria-label={'Preview of slide ' + (index + 1)}
       style={{ aspectRatio: slide.size.width + ' / ' + slide.size.height, backgroundColor: slide.background }}>
-      {slide.items.map(({ bounds, color, image, paragraphs, ellipse }, itemIndex) => <div key={itemIndex} className="restyled-deck-item" style={{
+      {slide.items.map(({ bounds, color, image, paragraphs, geometry }, itemIndex) => <div key={itemIndex} className="restyled-deck-item" style={{
         left: (bounds.x / slide.size.width) * 100 + '%', top: (bounds.y / slide.size.height) * 100 + '%',
         width: (bounds.width / slide.size.width) * 100 + '%', height: (bounds.height / slide.size.height) * 100 + '%',
-        backgroundColor: color, borderRadius: ellipse ? '50%' : undefined, transform: 'rotate(' + bounds.rotation + 'deg)',
+        backgroundColor: color, borderRadius: geometry === 'ellipse' ? '50%' : undefined,
+        clipPath: geometry === 'rtTriangle' ? 'polygon(0 0, 0 100%, 100% 100%)' : undefined, transform: 'rotate(' + bounds.rotation + 'deg)',
       }}>
         {image ? <SlideImage blob={image}/> : paragraphs.map(({ align, runs }, paragraphIndex) => <div key={paragraphIndex} style={{ textAlign: align }}>
           {runs.map((run, runIndex) => run.text === '\n' ? <br key={runIndex}/> : <span key={runIndex} style={{
