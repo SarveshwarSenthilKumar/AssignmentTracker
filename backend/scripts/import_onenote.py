@@ -2,13 +2,37 @@
 import base64
 import contextlib
 import importlib
-import io
 import json
 import os
 import pathlib
 import struct
 import subprocess
 import sys
+
+
+def constrain_worker():
+    if sys.platform == 'win32':
+        return
+    import resource
+    for limit, cap in ((resource.RLIMIT_AS, 512 * 1024 * 1024),
+                       (resource.RLIMIT_CPU, 75),
+                       (resource.RLIMIT_FSIZE, 32 * 1024 * 1024),
+                       (resource.RLIMIT_NOFILE, 128)):
+        _, hard = resource.getrlimit(limit)
+        cap = min(cap, hard) if hard != resource.RLIM_INFINITY else cap
+        resource.setrlimit(limit, (cap, cap))
+
+
+def validate_extracted(directory):
+    total, count = 0, 0
+    for entry in pathlib.Path(directory).rglob('*'):
+        count += 1
+        if count > 2048 or entry.is_symlink() or not (entry.is_dir() or entry.is_file()):
+            raise ValueError('The notebook exceeded the extraction limits.')
+        if entry.is_file():
+            total += entry.stat().st_size
+            if total > 100 * 1024 * 1024:
+                raise ValueError('The expanded notebook exceeds the 100 MB import limit.')
 
 
 def validate_package(filename):
@@ -56,11 +80,17 @@ def desktop_failure(directory, fallback):
 
 
 def main():
+    constrain_worker()
     source = pathlib.Path(sys.argv[1])
     is_section = source.suffix.lower() == '.one'
     if not is_section:
         validate_package(sys.argv[1])
     converter = importlib.import_module('onenote_tool.convert')
+    expand = converter._expand_onepkg
+    def bounded_expand(filename, work_dir):
+        expand(filename, work_dir)
+        validate_extracted(work_dir)
+    converter._expand_onepkg = bounded_expand
     original_run = subprocess.run
     def bounded_run(*args, **kwargs):
         kwargs['timeout'] = 40
@@ -72,7 +102,7 @@ def main():
             raise ValueError('Preserving OneNote annotations requires the backend to run on Windows with desktop OneNote installed. Export to PDF in OneNote and upload that PDF, or explicitly choose compatibility import.')
         work = pathlib.Path(sys.argv[2])
         work.mkdir(parents=True, exist_ok=True)
-        with contextlib.redirect_stdout(io.StringIO()):
+        with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet):
             if is_section:
                 section_paths = [str(source)]
             else:
@@ -100,6 +130,8 @@ def main():
             fallback = 'OneNote export helper failed: ' + (stderr[-1000:] or 'The helper exited without reporting an error.')
             raise ValueError(desktop_failure(output_directory, fallback).replace(str(source.parent), '[import temporary folder]'))
         manifest = json.loads((output_directory / 'manifest.json').read_text(encoding='utf-8-sig'))
+        if len(manifest['pages']) > 200:
+            raise ValueError('This notebook has more than 200 pages.')
         for page in manifest['pages']:
             pdf_path = output_directory / page.pop('pdfFile')
             pdf = pdf_path.read_bytes()
@@ -115,7 +147,7 @@ def main():
         print(output)
         return
     # Redirect library output so stdout contains only our JSON response.
-    with contextlib.redirect_stdout(io.StringIO()):
+    with open(os.devnull, 'w') as quiet, contextlib.redirect_stdout(quiet):
         if is_section:
             from onenote_tool.models import ConversionResult
             converter.require_pyonenote()
@@ -129,6 +161,7 @@ def main():
         else:
             result = converter.convert_onepkg(sys.argv[1], work_dir=sys.argv[2])
     pages, warnings = [], ['Review the preview before saving. OneNote layouts and handwriting may change during conversion. Embedded files, audio, and video are not imported.']
+    output_bytes = 0
     for section in result.sections:
         if section.password_status:
             warnings.append('Protected section skipped: ' + section.name + '. Export an unprotected copy to include it.')
@@ -139,7 +172,14 @@ def main():
             for image in page.images:
                 # Only raster image formats are embedded; SVG ink is sanitized separately.
                 mime = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'}.get(image.ext.lower())
+                if mime and len(image.data) > 4 * 1024 * 1024:
+                    raise ValueError('A page image exceeds the 4 MB import limit.')
                 html = html.replace(image.ref, 'data:' + mime + ';base64,' + base64.b64encode(image.data).decode('ascii') if mime else '')
+                if len(html) > 8 * 1024 * 1024:
+                    raise ValueError('An imported page exceeds the size limit.')
+            output_bytes += len(html.encode('utf-8'))
+            if output_bytes > 20 * 1024 * 1024:
+                raise ValueError('The converted notebook is too large. Export smaller packages.')
             pages.append({'title': page.title or 'Untitled page', 'section': ' / '.join([*section.group_path, section.name]), 'html': html})
     if result.report.failed:
         warnings.append('Some elements could not be converted: ' + ', '.join(str(k) for k in result.report.failed)[:1000])

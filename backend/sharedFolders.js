@@ -1,7 +1,7 @@
 const { createHash } = require('node:crypto');
 const {appendHistory,historyPage}=require('./documentEditHistory');
 
-module.exports = function registerSharedFolders(app, auth, { User, PDF, PDFFolder }) {
+module.exports = function registerSharedFolders(app, auth, { User, PDF, PDFFolder, resourceLimits }) {
   const base = '/api/shared-folders';
   const validId = id => /^[a-f\d]{24}$/i.test(id);
   const route = handler => [auth, async (req, res) => {
@@ -101,6 +101,7 @@ module.exports = function registerSharedFolders(app, auth, { User, PDF, PDFFolde
     }
     const version = revision(file.pdfData);
     if (!write) return res.json({ text: file.pdfData.toString('utf8'), revision: version });
+    if (!await resourceLimits.verifyStorage(req, res, access.folder.user)) return;
     const { text, baseRevision } = req.body || {};
     if (typeof text !== 'string' || Buffer.byteLength(text) > 1024 * 1024 || typeof baseRevision !== 'string') {
       return res.status(400).json({ message: 'Live editing supports text up to 1 MB.' });

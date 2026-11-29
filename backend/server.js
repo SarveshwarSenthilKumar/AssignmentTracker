@@ -41,10 +41,11 @@ const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use('/api', protectSessionWrites);
-app.use(express.json({ limit: '25mb' }));
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (Number.isInteger(proxyHops) && proxyHops >= 1 && proxyHops <= 5) app.set('trust proxy', proxyHops);
 
 // File upload configuration
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8, fieldSize: 16 * 1024, parts: 10, headerPairs: 32 } });
 
 // MongoDB Connection
 mongoose.connect(process.env.MONGODB_URI)
@@ -158,6 +159,8 @@ const userSchema = new mongoose.Schema({
 
 const User = mongoose.model('User', userSchema);
 const accountSessions = createAccountSessions(mongoose, User);
+const resourceLimits = require('./resourceLimits').createResourceLimits(mongoose, accountSessions);
+app.use('/api', resourceLimits.protect);
 const assistantCredentials = createAssistantCredentials(User);
 
 // Folder Schema
@@ -438,6 +441,7 @@ const authenticateToken = async (req, res, next) => {
     const user = { userId: String(identity.account._id), username: identity.account.username };
     req.user = user;
     req.accountSession = identity.record;
+    if (!await resourceLimits.verifyAccount(req, res)) return;
     const policy=await policyStatus.check(user.userId);
     if(policy?.found===false)return res.status(401).json({message:'Account not found. Sign in again.'});
     req.policyCurrent=policy?.current;
@@ -586,7 +590,7 @@ app.post('/api/auth/login', async (req, res) => {
 const StudyItem=require('./study')(app,authenticateToken,{mongoose,AssistantConversation,PDF});
 const SavedJob=require('./jobs')(app,authenticateToken,mongoose);
 const DetectiveWall=require('./detectiveWalls')(app,authenticateToken,{mongoose});
-require('./globalSearch')(app,authenticateToken,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem});
+require('./globalSearch')(app,authenticateToken,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem,resourceLimits});
 const aiRequests = new Map();
 const aiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 require('./accountConnections')(app,authenticateToken,{User,mongoose});
@@ -1316,9 +1320,9 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 
 // Folder Routes
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
-require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder});
+require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User});
-require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions});
+require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,resourceLimits});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
 app.get('/api/folders', authenticateToken, async (req, res) => {
@@ -1433,7 +1437,7 @@ app.post('/api/canvas/test', authenticateToken, async (req, res) => {
 });
 
 // Helper function to fetch from Canvas API
-const fetchCanvasPage = (canvasUrl, canvasToken, endpoint) => {
+const fetchCanvasPage = (canvasUrl, canvasToken, endpoint, signal) => {
   return new Promise((resolve, reject) => {
     try {
       const origin = canvasOrigin(canvasUrl);
@@ -1454,7 +1458,8 @@ const fetchCanvasPage = (canvasUrl, canvasToken, endpoint) => {
         headers: {
           'Authorization': `Bearer ${canvasToken}`,
           'Accept': 'application/json+canvas-string-ids'
-        }
+        },
+        signal,
       };
 
 
@@ -1467,7 +1472,7 @@ const fetchCanvasPage = (canvasUrl, canvasToken, endpoint) => {
         let bytes = 0;
         res.on('data', chunk => {
           bytes += Buffer.byteLength(chunk);
-          if (bytes > 12 * 1024 * 1024) request.destroy(new Error('Canvas response exceeded the size limit.'));
+          if (bytes > 4 * 1024 * 1024) request.destroy(new Error('Canvas response exceeded the size limit.'));
           else data += chunk;
         });
         res.on('end', () => {
@@ -1488,7 +1493,7 @@ const fetchCanvasPage = (canvasUrl, canvasToken, endpoint) => {
           try {
             const parsed = JSON.parse(data);
 
-            resolve({ items: parsed, link: res.headers.link });
+            resolve({ items: parsed, link: res.headers.link, bytes });
           } catch (e) {
             // Check if response is HTML (authentication error)
             if (data.toLowerCase().includes('<html') || data.toLowerCase().includes('<!doctype')) {
@@ -1528,9 +1533,18 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
     try { canvasToken = createCanvasCredentials().decrypt(user.canvasTokenEncrypted, user._id, user.canvasUrl).token; }
     catch { return res.status(503).json({ message: 'The saved Canvas credential is unavailable. Check the encryption configuration or save a replacement token.' }); }
     const connection = { _id: user._id, canvasUrl: user.canvasUrl, canvasTokenEncrypted: user.canvasTokenEncrypted };
+    const signal = AbortSignal.timeout(120000);
+    let pagesFetched = 0;
+    let bytesFetched = 0;
+    const exhausted = () => signal.aborted || pagesFetched >= 200 || bytesFetched >= 24 * 1024 * 1024;
     const fetchCurrentPage = async (origin, token, endpoint) => {
+      if (exhausted()) throw new Error('Canvas sync reached its work limit.');
+      pagesFetched++;
       if (!await User.exists(connection)) throw new Error('The Canvas connection changed.');
-      return fetchCanvasPage(origin, token, endpoint);
+      const page = await fetchCanvasPage(origin, token, endpoint, signal);
+      bytesFetched += page.bytes;
+      if (bytesFetched > 24 * 1024 * 1024) throw new Error('Canvas sync exceeded its response limit.');
+      return page;
     };
     const fetchFromCanvas = endpoint => collectCanvasPages(user.canvasUrl, canvasToken, endpoint, fetchCurrentPage);
 
@@ -1546,6 +1560,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
 
 
       for (const course of courses) {
+        if (exhausted()) break;
         try {
 
           // Fetch assignments for this course
@@ -1556,6 +1571,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
 
 
           for (const assignment of courseAssignments) {
+            if (signal.aborted) break;
             const existingTodo = await Todo.findOne(canvasIdentity(req.user.userId, assignment, 'assignment'));
 
             const instructions = assignmentDetails(assignment.description);
@@ -1601,6 +1617,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
         '/api/v1/calendar_events?type=event&all_events=true&per_page=100'
       );
       for (let index = 0; index < courseContexts.length; index += 10) {
+        if (exhausted()) break;
         const query = new URLSearchParams({ type: 'event', all_events: 'true', per_page: '100' });
         courseContexts.slice(index, index + 10).forEach(context => query.append('context_codes[]', context));
         try { calendarEvents.push(...await fetchFromCanvas(`/api/v1/calendar_events?${query}`)); }
@@ -1608,6 +1625,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
       }
       const seenEvents = new Set();
       for (const event of calendarEvents) {
+        if (signal.aborted) break;
         if (!event.start_at || event.hidden || event.workflow_state === 'deleted' || seenEvents.has(String(event.id))) continue;
         seenEvents.add(String(event.id));
 
@@ -1636,6 +1654,7 @@ app.post('/api/canvas/sync', authenticateToken, async (req, res) => {
       errors.push(`Calendar events: ${canvasRequestMessage(e)}`);
     }
 
+    if (exhausted()) errors.push('Canvas sync reached its work limit. Items imported before the limit were kept.');
     // Update last sync time
     const result = await User.updateOne(connection, { $set: { lastCanvasSync: new Date() } });
     if (!result.matchedCount) return res.status(409).json({ message: 'The Canvas connection changed during sync.' });
@@ -2151,6 +2170,26 @@ app.get('/api/pdfs/:id/download', authenticateToken, async (req, res) => {
 });
 
 // Delete a PDF
+app.delete('/api/pdfs/:id/permanent', authenticateToken, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Choose a valid document.' });
+  try {
+    const removed = await mongoose.connection.transaction(async session => {
+      const file = await PDF.findOneAndDelete({
+        _id: req.params.id, user: req.user.userId, deletedAt: { $type: 'date' },
+      }, { session }).select('_id').lean();
+      if (!file) return false;
+      for (const name of ['DocumentSearchIndex', 'DocumentComment', 'DocumentActivity', 'SharedDocumentReceipt', 'AudienceDocumentReceipt']) {
+        if (mongoose.models[name]) await mongoose.models[name].deleteMany({ document: file._id }, { session });
+      }
+      return true;
+    });
+    if (!removed) return res.status(404).json({ message: 'This document is unavailable in Trash.' });
+    res.status(204).end();
+  } catch {
+    res.status(503).json({ message: 'Could not permanently delete this document. Try again shortly.' });
+  }
+});
+
 app.delete('/api/pdfs/:id', authenticateToken, async (req, res) => {
   try {
     const pdf = await PDF.findOneAndUpdate({ _id: req.params.id, user: req.user.userId }, { $set: { deletedAt: new Date(), updatedAt: new Date() } }, { new: true });
@@ -2330,7 +2369,7 @@ app.use((error,req,res,next)=>{
   res.status(status>=400&&status<=599?status:500).json({message:error.type==='entity.parse.failed'?'The request body is not valid JSON.':'The API could not complete this request. Check the backend logs and try again.'});
 });
 
-app.listen(PORT,()=>{
+const server = app.listen(PORT,()=>{
   process.stderr.write(`Backend API listening on port ${PORT}.\n`);
   if(process.send)process.send({type:'api-ready'});
 }).on('error',error=>{
@@ -2341,3 +2380,6 @@ app.listen(PORT,()=>{
   mongoose.disconnect().finally(()=>process.exit(1));
 });
 
+server.requestTimeout = 60000;
+server.headersTimeout = 15000;
+server.keepAliveTimeout = 5000;

@@ -2,7 +2,7 @@ const multer=require('multer');
 const {PDFDocument}=require('pdf-lib');
 const {callAssistantAPI,AssistantAPIError}=require('./assistantDiagnostics');
 module.exports=function registerJobFileImport(app,auth,{credentials,model,requireAIAccess}){
-  const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,fieldSize:2048}}).single('jobFile');
+  const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,fieldSize:2048,parts:3,headerPairs:32}}).single('jobFile');
   const active=new Set(),limits=new Map();
   app.post('/api/jobs/extract-file',auth,requireAIAccess('recognition'),(req,res,next)=>upload(req,res,error=>error?res.status(400).json({message:error.code==='LIMIT_FILE_SIZE'?'Choose a file up to 10 MB.':'Choose one job image or PDF.'}):next()),async(req,res)=>{
     res.set('Cache-Control','no-store');const user=String(req.user.userId),now=Date.now();

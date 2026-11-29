@@ -361,3 +361,61 @@ previous plaintext token. Restrict access to those artifacts, follow the
 retention policy to purge or expire them, and revoke or replace affected tokens
 in Canvas. For a restore from a legacy snapshot, migrate before exposing the
 database to the application and reconnect with replacement tokens as needed.
+
+## API resource limits and OneNote isolation
+
+The backend applies source and account rate limits and MongoDB-backed work
+leases across instances. All instances must share the same database and
+synchronized clocks. Confirm the TTL indexes on the RequestBudget and
+WorkBudget collections are present. The app returns 429 with Retry-After
+when work capacity is full. An unreachable budget store fails closed.
+
+- Ordinary JSON is capped at 256 KiB and sign-in JSON at 16 KiB. Explicit
+  exceptions cover appearance, bookmarks, workspace layouts, recognition,
+  board saves, document text and PDF edits. Individual multipart files are
+  capped at 10 MiB. JSON compression is disabled. An HTTP body has 60 seconds
+  to arrive. Body limits at the ingress should reject oversized requests
+  before forwarding, including chunked bodies.
+- The defaults allow up to 128 in-flight API requests and 24 live streams
+  per instance. Across the database, up to four upload, large JSON, AI,
+  or sync requests per group and six document writes can run at once.
+  Sign-in is also limited by source and normalized identifier. Shared
+  public IPs can hit a limit collectively.
+- Document and board storage is checked per owner, including Trash, against
+  512 MiB and 1,000 records with headroom for the current write. Users can
+  permanently delete files from Documents → Trash to reclaim capacity.
+  Storage decisions for shared edits use the owner's quota. These quotas
+  cover document and board storage. Other collections have their own input
+  or rate controls.
+- Canvas sync is bounded by a deadline, an upstream response budget and a
+  page limit. A partial sync may keep items imported before reaching a limit.
+  Document indexing permits four jobs across instances and two per instance,
+  with a two-minute scheduling budget and a 30-second per-file timeout.
+- Set TRUST_PROXY_HOPS only after verifying the exact ingress hop count and
+  that direct origin requests cannot spoof forwarded addresses. Leave it at
+  zero when serving direct traffic. At a configurable ingress, strip incoming
+  X-AssignmentTracker-Edge headers and inject the secret from API_EDGE_SECRET.
+  Restrict direct origin connections using the host firewall or private
+  networking. Leave API_EDGE_SECRET unset when the ingress cannot inject it.
+  The health check remains available without this header.
+- On production Linux, OneNote compatibility import is enabled only with a
+  configured sandbox launcher. Install bubblewrap, cabextract, and the
+  pinned requirements-onenote.txt into a system Python under /usr.
+  Install backend/scripts/onenote-sandbox.sh as an executable, set
+  ONENOTE_SANDBOX_LAUNCHER to its absolute path, and set ONENOTE_PYTHON to the
+  chosen system Python. The launcher needs working Linux user namespaces.
+  It disables network access, mounts the system runtime read-only, and allows
+  writes in the disposable job directory. Use a quota-backed scratch mount or
+  an isolated worker container as an additional disk bound. Native Office
+  automation remains a local Windows development workflow. Export to PDF
+  and upload it on hosts where the sandbox is unavailable.
+- OneNote admits one active conversion across the database and gives at
+  most two requests per instance a short wait before reading their files.
+  Worker deadlines, process limits, response limits, page checks, and scratch
+  cleanup apply independently of the HTTP limit.
+- Set RESOURCE_BUDGET_LOG=1 for minute-level queue wait, max request latency,
+  rate rejection, memory and event-loop delay measurements. Load-test on a
+  disposable deployment with representative documents, bursts and slow
+  uploads. Pick alert thresholds from that deployment's measured memory
+  and latency headroom. The defaults are admission budgets, not load-test
+  results.

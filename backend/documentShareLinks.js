@@ -26,7 +26,7 @@ const validId = id => /^[a-f\d]{24}$/i.test(id);
 const editable = file => /\.(md|markdown|txt)$/i.test(file.originalName || '') &&
   /^(text\/plain|text\/markdown|application\/octet-stream)(;|$)/i.test(file.mimeType || '');
 
-module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions }) {
+module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions, resourceLimits }) {
   const collaboratorAccess = require('./documentCollaboratorAccess')({ accountSessions });
   const activity = require('./documentActivity')(PDF, User);
   const friends=require('./friendSharing')(app,auth,{User,PDF,collaboratorAccess,isLocked,activity});
@@ -44,13 +44,17 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
       if(linkExpired(link))return res.status(410).json({code:'DOCUMENT_LINK_EXPIRED',message:'This document sharing link has expired. Ask the owner or a document admin to extend it.'});
       const identity=await collaboratorAccess.identify(req,res,file);
       if(collaboratorAccess.blocked(file,identity))return res.status(403).json({code:'DOCUMENT_ACCESS_REVOKED',message:'The owner revoked your access to this document.'});
+      if (link.role === 'edit' && ['POST', 'PUT'].includes(req.method) && /^\/(?:document\/)?(?:live|annotations|content|pages|text)\/?$/i.test(req.path)) {
+        if (await isLocked(file)) return res.status(404).json({ message: 'This editable document link is unavailable.' });
+        if (!await resourceLimits.verifyStorage(req, res, file.user)) return;
+      }
       if (link.legacy && !link.secret) await PDF.updateOne({_id:file._id,shareLinkHash:hashToken(req.params.token),shareLinkSecret:{$exists:false}},{$set:{shareLinkSecret:seal(req.params.token)}});
       if(req.method==='GET'&&req.path==='/editor'&&!(await isLocked(file)))await received.remember(identity,file,req.params.token).catch(()=>{});
       next();
     } catch {res.status(503).json({message:'Could not verify document access.'});}
   });
   const sharedAccess = (req, edit = false) => ({ ...linkFilter(hashToken(req.params.token), { edit }), ...collaboratorAccess.filter(req.documentCollaborator) });
-  const liveInk = require('./liveInk')(app, auth, { PDF, User, isLocked, hashToken, validId, collaboratorAccess, activity, accountSessions });
+  const liveInk = require('./liveInk')(app, auth, { PDF, User, isLocked, hashToken, validId, collaboratorAccess, activity, accountSessions, resourceLimits });
   const contentRevision = file => createHash('sha256').update(file.pdfData).digest('hex');
   const editorRevision=(file,annotations,bytes=file.pdfData)=>createHash('sha256').update(bytes)
     .update(JSON.stringify(annotations)).update(file.whiteboardAppearance?JSON.stringify(file.whiteboardAppearance):'').digest('hex');

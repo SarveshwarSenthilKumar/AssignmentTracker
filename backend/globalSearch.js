@@ -1,36 +1,55 @@
 const { validDay } = require('./calendarEntries');
 const {Worker}=require('node:worker_threads');
 const path=require('node:path');
-module.exports=function registerGlobalSearch(app,auth,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem}){
+module.exports=function registerGlobalSearch(app,auth,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem,resourceLimits}){
   const Index=mongoose.models.DocumentSearchIndex||mongoose.model('DocumentSearchIndex',new mongoose.Schema({user:{type:mongoose.Schema.Types.ObjectId,index:true},document:mongoose.Schema.Types.ObjectId,version:String,text:String,status:String,error:String}).index({user:1,document:1},{unique:true}));
   const states=new Map();
-  let workers=0;const waiting=[];
+  let jobs=0;
   const extract=file=>new Promise(resolve=>{
     const data=Buffer.isBuffer(file.pdfData)||file.pdfData instanceof Uint8Array?file.pdfData:file.pdfData?.value?.(true)||file.pdfData?.buffer;
-    const worker=new Worker(path.join(__dirname,'searchTextWorker.js'),{workerData:{name:file.originalName,data:new Uint8Array(data),annotations:file.annotations||[]},resourceLimits:{maxOldGenerationSizeMb:256}});
-    let finished=false;const finish=value=>{if(finished)return;finished=true;clearTimeout(timer);worker.terminate();resolve(value)};
+    const worker=new Worker(path.join(__dirname,'searchTextWorker.js'),{workerData:{name:file.originalName,data:new Uint8Array(data),annotations:file.annotations||[]},env:{},resourceLimits:{maxOldGenerationSizeMb:192,maxYoungGenerationSizeMb:24,stackSizeMb:4}});
+    let finished=false;const finish=value=>{if(finished)return;finished=true;clearTimeout(timer);worker.terminate().then(()=>resolve(value),()=>resolve(value))};
     const timer=setTimeout(()=>finish({status:'failed',text:'',error:'Text extraction timed out; metadata and text annotations remain searchable.'}),30000);
     worker.once('message',finish);worker.once('error',error=>finish({status:'failed',text:'',error:error.message.slice(0,200)}));worker.once('exit',()=>finish({status:'failed',text:'',error:'Text extraction stopped.'}));
   });
-  const boundedExtract=async file=>{
-    if(workers>=2)await new Promise(resolve=>waiting.push(resolve));else workers++;
-    try{return await extract(file)}finally{const next=waiting.shift();if(next)next();else workers--}
-  };
-  const queue=user=>{
+  const queue=async(user,{reset=false}={})=>{
     const old=states.get(user);
-    if(old?.running||old&&Date.now()-old.at<15000)return;
+    if(old?.running||!reset&&old&&Date.now()-old.at<15000||jobs>=2)return false;
     for(const [key,state]of states)if(!state.running&&Date.now()-state.at>3600000)states.delete(key);
-    const state={running:true,total:0,processed:0,failed:0,unsupported:0,empty:0,at:Date.now()};states.set(user,state);
+    if(states.size>=1000&&!old)return false;
+    const state={running:true,total:0,processed:0,failed:0,unsupported:0,empty:0,at:Date.now()};
+    states.set(user,state);
+    jobs++;
+    let accountSlot, workerSlot;
+    try {
+      accountSlot=await resourceLimits.acquire('search-account:'+user,1);
+      if(accountSlot)workerSlot=await resourceLimits.acquire('search-worker',4);
+      if(!workerSlot){
+        await accountSlot?.();
+        states.delete(user);
+        jobs--;
+        return false;
+      }
+    } catch {
+      await accountSlot?.().catch(()=>{});
+      states.delete(user);
+      jobs--;
+      return false;
+    }
+    const deadline=Date.now()+120000;
     ;(async()=>{
-      const files=await PDF.find({user}).select('_id updatedAt originalName').lean();state.total=files.length;
-      await Index.deleteMany({user,document:{$nin:files.map(file=>file._id)}});
-      const cached=await Index.find({user}).select('document version status').lean(),known=new Map(cached.map(item=>[String(item.document),item]));
+      const files=await PDF.find({user}).select('_id updatedAt originalName').sort('_id').limit(1000).lean();
+      state.total=files.length;
+      if(reset) await Index.deleteMany({user});
+      else if(files.length<1000)await Index.deleteMany({user,document:{$nin:files.map(file=>file._id)}});
+      const cached=await Index.find({user}).select('document version status').limit(1000).lean(),known=new Map(cached.map(item=>[String(item.document),item]));
       for(const metadata of files){
+        if(Date.now()>=deadline)break;
         const version=String(metadata.updatedAt),previous=known.get(String(metadata._id));let status=previous?.status;
         if(!previous||previous.version!==version){
           const file=await PDF.findOne({_id:metadata._id,user}).select('originalName pdfData annotations updatedAt').lean();
           if(!file){state.processed++;continue}
-          const result=await boundedExtract(file);status=result.status;
+          const result=await extract(file);status=result.status;
           const session=await mongoose.startSession();
           try{await session.withTransaction(async()=>{
             const locked=await User.updateOne({_id:user},{$inc:{searchIndexRevision:1}},{session});
@@ -39,11 +58,17 @@ module.exports=function registerGlobalSearch(app,auth,{mongoose,User,Todo,PDF,Fo
         }
         if(status==='failed')state.failed++;if(status==='unsupported')state.unsupported++;if(status==='empty')state.empty++;state.processed++;
       }
-    })().catch(()=>{state.error='Some file contents could not be indexed. Metadata remains searchable.'}).finally(()=>{state.running=false;state.at=Date.now()});
+    })().catch(()=>{state.error='Some file contents could not be indexed. Metadata remains searchable.'}).finally(()=>{
+      state.running=false;state.at=Date.now();jobs--;
+      void Promise.allSettled([accountSlot(),workerSlot()]);
+    });
+    return true;
   };
   const escape=value=>Array.from(value,char=>'.*+?^${}()|[]'.includes(char)||char.charCodeAt(0)===92?String.fromCharCode(92)+char:char).join('');
   app.post('/api/search/reindex',auth,async(req,res)=>{
-    try{const user=String(req.user.userId);if(states.get(user)?.running)return res.status(409).json({message:'File indexing is already running.'});await Index.deleteMany({user});states.delete(user);queue(user);res.json({ok:true})}catch{res.status(503).json({message:'Could not restart file indexing.'})}
+    const user=String(req.user.userId);
+    if(!await queue(user,{reset:true}))return res.set('Retry-After','15').status(429).json({message:'File indexing is busy. Try again shortly.'});
+    res.json({ok:true});
   });
   app.get('/api/search/tasks/:id',auth,async(req,res)=>{
     try{if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({message:'Invalid task.'});const task=await Todo.findOne({_id:req.params.id,user:req.user.userId});if(!task)return res.status(404).json({message:'This task was removed. Search again for the latest results.'});res.json(task)}catch{res.status(503).json({message:'Could not open this task.'})}
@@ -96,7 +121,7 @@ module.exports=function registerGlobalSearch(app,auth,{mongoose,User,Todo,PDF,Fo
         return {type,total,offset,hasMore:offset+records.length<total,items:records.map(record=>({id:String(record._id),type,title:record.text||record.title||record.name||record.originalName||'Untitled',detail:(record.description||record.notes||[record.company,record.location,record.originalName,record.status].filter(Boolean).join(' · ')||'').replace(/<[^>]*>/g,'').slice(0,200),trashed:!!record.deletedAt,archived:!!record.archived,folder:record.pdfFolder?String(record.pdfFolder):null}))};
       }));
       const categories=(group ? [] : userInfo?.calendarCategories||[]).filter(item=>terms.every(term=>term.test(item.name))).map(item=>({id:item.id,type:'categories',title:item.name,detail:'Calendar category'}));
-      if (searchDocuments && terms.length) queue(String(user));
+      if (searchDocuments && terms.length) void queue(String(user));
       res.set('Cache-Control','no-store').json({groups:results,categories,indexing:searchDocuments && states.get(String(user))||{running:false}});
     }catch{res.status(503).json({message:'Could not search the workspace. Retry after checking the backend connection.'})}
   });
