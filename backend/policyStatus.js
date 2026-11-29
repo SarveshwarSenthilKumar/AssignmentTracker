@@ -1,4 +1,4 @@
-// Policy verification is best effort. Unknown is distinct from confirmed missing
+// Unknown is distinct from confirmed missing
 // agreement, and never writes an acceptance record to the account.
 module.exports = function createPolicyStatus({ User, mongoose, termsVersion, privacyVersion }) {
   const cache = new Map(), pending = new Map();
@@ -11,7 +11,7 @@ module.exports = function createPolicyStatus({ User, mongoose, termsVersion, pri
   async function check(userId) {
     const id = String(userId), previous = cache.get(id);
     if (previous && Date.now() - previous.checkedAt < 60000) return previous;
-    if (mongoose.connection.readyState !== 1) return previous || null;
+    if (mongoose.connection.readyState !== 1) return null;
     if (!pending.has(id)) {
       const lookup = (async () => {
         let timer;
@@ -23,10 +23,10 @@ module.exports = function createPolicyStatus({ User, mongoose, termsVersion, pri
           ]);
           // An explicit acceptance saved while this read was in flight wins.
           if (cache.get(id) !== previous) return cache.get(id) || null;
-          if (!result) return previous || null;
+          if (!result) return null;
           if (!result.account) return remember(id, { found: false });
           return remember(id, { found: true, current: result.account.termsAcceptance?.version === termsVersion && result.account.privacyAcceptance?.version === privacyVersion });
-        } catch { return cache.get(id) || null; }
+        } catch { return cache.get(id) === previous ? null : cache.get(id) || null; }
         finally { clearTimeout(timer); }
       })();
       pending.set(id, lookup);

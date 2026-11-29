@@ -447,8 +447,13 @@ const authenticateToken = async (req, res, next) => {
     if (!await resourceLimits.verifyAccount(req, res)) return;
     const policy=await policyStatus.check(user.userId);
     if(policy?.found===false)return res.status(401).json({message:'Account not found. Sign in again.'});
-    req.policyCurrent=policy?.current;
-    if(req.policyCurrent===false&&!['/api/account/policies','/api/account/policies/accept','/api/account/policies/contact'].includes(req.originalUrl.split('?')[0]))return res.status(428).json({code:'POLICY_ACCEPTANCE_REQUIRED',message:'Our Terms and Conditions or Privacy Policy have changed. Review and accept both before continuing.'});
+    req.policyCurrent = policy?.current;
+    const policyRoute = ['/api/account/policies', '/api/account/policies/accept', '/api/account/policies/contact']
+      .includes(req.originalUrl.split('?')[0]);
+    if (!policyRoute && req.policyCurrent !== true) {
+      if (req.policyCurrent === false) return res.status(428).json({ code: 'POLICY_ACCEPTANCE_REQUIRED', message: 'Review and accept the current Terms and Conditions and Privacy Policy.' });
+      return res.status(503).json({ code: 'POLICY_VERIFICATION_UNAVAILABLE', message: 'Could not verify policy acceptance. Try again shortly.' });
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const id = String(user.userId);
       if (resettingAccounts.has(id)) return res.status(409).json({ message: 'Account reset is in progress. Try again shortly.' });

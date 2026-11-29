@@ -28,18 +28,17 @@ export default function PolicyGate({token,onSignOut,children}){
         const data=await readApiJson(response)
         if(!response.ok)throw new Error(data.message||'Could not check current policies.')
         if(typeof data.required!=='boolean')throw new Error('Policy verification is temporarily unavailable.')
-        // Keep confirmed results on an unknown response; never turn a failed
-        // lookup into a required agreement or invent an acceptance record.
-        if(active&&acceptedBefore===acceptanceRevision.current&&data.verified!==false){setStatus(data);setError('')}
-      }catch(err){if(active&&acceptedBefore===acceptanceRevision.current)setError(err.name==='AbortError'?'Policy verification is taking longer than expected.':err.message)}finally{clearTimeout(timeout);checking=false}
+        if(data.verified!==true)throw new Error('Policy verification is temporarily unavailable.')
+        if(active&&acceptedBefore===acceptanceRevision.current){setStatus(data);setError('')}
+      }catch(err){if(active&&acceptedBefore===acceptanceRevision.current){setStatus(null);setError(err.name==='AbortError'?'Policy verification is taking longer than expected.':err.message)}}finally{clearTimeout(timeout);checking=false}
     }
     check()
     const interval=setInterval(check,60000)
     window.addEventListener('focus',check)
     return()=>{active=false;controller?.abort();clearInterval(interval);window.removeEventListener('focus',check)}
   },[token,revision])
-  if(status?.required===true&&['terms','privacy'].includes(route.split('/')[1]))return <><div className="policy-reading-bar"><a href="#/home">← Return to policy review</a><a href={route.split('/')[1]==='terms'?'#/privacy':'#/terms'}>{route.split('/')[1]==='terms'?'Read Privacy Policy':'Read Terms and Conditions'} ↗</a></div>{route.split('/')[1]==='terms'?<TermsPage signedIn/>:<PrivacyPage signedIn/>}</>
-  if(status?.required!==true)return children
+  if(status?.required!==false&&['terms','privacy'].includes(route.split('/')[1]))return <><div className="policy-reading-bar"><a href="#/home">← Return to policy review</a><a href={route.split('/')[1]==='terms'?'#/privacy':'#/terms'}>{route.split('/')[1]==='terms'?'Read Privacy Policy':'Read Terms and Conditions'} ↗</a></div>{route.split('/')[1]==='terms'?<TermsPage signedIn/>:<PrivacyPage signedIn/>}</>
+  if(status?.required===false)return children
   const mismatch=status&&(status.termsVersion!==TERMS_VERSION||status.privacyVersion!==PRIVACY_VERSION)
   const accept=async()=>{
     if(busy||!terms||!privacy||mismatch)return
