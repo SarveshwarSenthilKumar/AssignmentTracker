@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 
-module.exports = function registerChangePassword(app, auth, User) {
+module.exports = function registerChangePassword(app, auth, User, accountSessions) {
   const attempts = new Map();
   app.put('/api/account/password', auth, async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -29,9 +29,13 @@ module.exports = function registerChangePassword(app, auth, User) {
         return res.status(400).json({ message: 'Choose a different new password.' });
       }
       const password = await bcrypt.hash(newPassword, 12);
-      const result = await User.updateOne({ _id: id, password: user.password }, { $set: { password } });
+      const result = await User.updateOne({ _id: id, password: user.password }, {
+        $set: { password },
+        $inc: { sessionGeneration: 1 },
+      });
       if (!result.matchedCount) return res.status(409).json({ message: 'Your password changed in another session. Enter the current password and try again.' });
-      res.json({ message: 'Password changed. Use your new password the next time you sign in.' });
+      accountSessions.clear(res);
+      res.json({ message: 'Password changed. Sign in again with your new password.' });
     } catch {
       res.status(503).json({ message: 'Could not change your password. Try again later.' });
     }

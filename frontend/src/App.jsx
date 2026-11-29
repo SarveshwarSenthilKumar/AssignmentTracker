@@ -100,6 +100,7 @@ import './Navigation.css'
 import './components/AccountPage.css'
 import AccountAdminBadge from './components/AccountAdminBadge'
 import ChangePasswordSettings from './components/ChangePasswordSettings'
+import AccountSessionsSettings from './components/AccountSessionsSettings'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AlertCircle, Plus, Trash2, Check, X, Loader2, FolderPlus, Folder, LogOut, Sparkles, Link2, ChevronDown, ChevronUp, Edit2, Copy, Save, User, Trophy, Target, Calendar, ArrowUpDown, RefreshCw, Terminal, ChevronRight, FileText, Keyboard, Star } from 'lucide-react'
 import { cn } from './lib/utils'
@@ -2399,6 +2400,7 @@ function App({onFaviconPage}) {
             <section className="account-settings-group" aria-labelledby="account-security-title">
               <h2 id="account-security-title">Security</h2>
               <ChangePasswordSettings token={token}/>
+              <AccountSessionsSettings/>
             </section>
             <section className="account-settings-group" aria-labelledby="account-preferences-title">
               <h2 id="account-preferences-title">Preferences</h2>

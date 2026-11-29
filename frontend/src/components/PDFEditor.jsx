@@ -677,7 +677,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   },[zenMode])
   useEffect(()=>{try{localStorage.setItem('pdf-editor-visibility',JSON.stringify(editorVisibility))}catch{}},[editorVisibility])
   const [showHistory,setShowHistory]=useState(false)
-  const [shareCredential]=useState(()=>{if(token)return token;try{return localStorage.getItem('token')}catch{return null}})
+  const [shareCredential]=useState(()=>{if(token)return token;try{return localStorage.getItem('sessionId')}catch{return null}})
   const [bookView,setBookView]=useState(false)
   useEffect(() => {
     const key = event => {
@@ -2553,7 +2553,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   const revokeCollaborator=async member=>{
     let credential=token
-    if(!credential){try{credential=localStorage.getItem('token')}catch{}}
+    if(!credential){try{credential=localStorage.getItem('sessionId')}catch{}}
     if(!credential)throw new Error('Sign in as the document owner to revoke access.')
     const response=await fetch(`/api/pdfs/${pdfId}/collaborators/${member.peer}`,{method:'DELETE',headers:{Authorization:`Bearer ${credential}`},cache:'no-store'})
     if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.message||'Could not revoke access.')}

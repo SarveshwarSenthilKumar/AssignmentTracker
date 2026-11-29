@@ -1,7 +1,5 @@
 const { createHash, createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
-const jwt = require('jsonwebtoken');
-
-module.exports = function documentCollaboratorAccess({ User }) {
+module.exports = function documentCollaboratorAccess({ accountSessions }) {
   const secret = process.env.JWT_SECRET || randomBytes(32).toString('hex');
   const sign = id => createHmac('sha256',secret).update(id).digest('base64url');
   const person = (file, identity) => createHash('sha256').update(`${file}:${identity}`).digest('hex').slice(0,24);
@@ -14,12 +12,13 @@ module.exports = function documentCollaboratorAccess({ User }) {
       const secure=req.secure||req.get('x-forwarded-proto')?.split(',')[0].trim()==='https';
       res.append('Set-Cookie',`pdf_collaborator=${browser}.${sign(browser)}; Path=/api; Max-Age=31536000; HttpOnly; SameSite=Lax${secure?'; Secure':''}`);
     }
-    let claims=req.user;
-    if(!claims) { try { const token=/^Bearer (.+)$/.exec(req.get('Authorization')||'')?.[1]; if(token)claims=jwt.verify(token,secret); } catch { /* Anonymous links stay available. */ } }
-    const account=claims?.userId&&/^[a-f\d]{24}$/i.test(String(claims.userId))?await User.findById(claims.userId).select('username deactivatedAt approvalPending').lean():null;
-    const accountId=account&&!account.deactivatedAt&&!account.approvalPending?String(account._id):null;
+    const session = req.accountSession
+      ? { record: req.accountSession, account: { _id: req.user.userId, username: req.user.username } }
+      : await accountSessions.identify(req);
+    const account = session?.account;
+    const accountId = account ? String(account._id) : null;
     const browserPerson=person(file._id,`guest:${browser}`);
-    const identity={file:String(file._id),person:accountId?person(file._id,`account:${accountId}`):browserPerson,browserPerson,browserId:browser,accountId,name:accountId?account.username:null,owner:accountId===String(file.user)};
+    const identity={file:String(file._id),person:accountId?person(file._id,`account:${accountId}`):browserPerson,browserPerson,browserId:browser,accountId,sessionId:session?.record._id,name:accountId?account.username:null,owner:accountId===String(file.user)};
     req.documentCollaborator=identity;
     return identity;
   }

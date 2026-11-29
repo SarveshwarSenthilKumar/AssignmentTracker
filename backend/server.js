@@ -7,9 +7,8 @@ const {extractEditorActions}=require('./assistantEditor');
 require('dotenv').config({path:require('node:path').join(__dirname,'.env')});
 const express = require('express');
 const mongoose = require('mongoose');
-const cors = require('cors');
+const { createAccountSessions, protectSessionWrites } = require('./accountSessions');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const https = require('https');
 const dns = require('node:dns');
@@ -41,7 +40,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
-app.use(cors());
+app.use('/api', protectSessionWrites);
 app.use(express.json({ limit: '25mb' }));
 
 // File upload configuration
@@ -59,6 +58,7 @@ const userSchema = new mongoose.Schema({
   friendInviteExpiresAt: { type: Date, select: false },
   friendInviteMessage: { type: String, maxlength: 300, select: false },
   approvalPending: { type: Boolean, default: false },
+  sessionGeneration: { type: Number, default: 0 },
   deactivatedAt: { type: Date, default: null },
   deactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   approvedAt: Date,
@@ -159,6 +159,7 @@ const userSchema = new mongoose.Schema({
 });
 
 const User = mongoose.model('User', userSchema);
+const accountSessions = createAccountSessions(mongoose, User);
 const assistantCredentials = createAssistantCredentials(User);
 
 // Folder Schema
@@ -431,27 +432,14 @@ const PDFFolder = mongoose.model('PDFFolder', pdfFolderSchema);
 const accountWrites = new Map();
 const resettingAccounts = new Set();
 const policyStatus=require('./policyStatus')({User,mongoose,termsVersion:TERMS_VERSION,privacyVersion:PRIVACY_VERSION});
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ message: 'Access token required' });
-  }
-
-  jwt.verify(token, process.env.JWT_SECRET, async (err, user) => {
-    if (err) {
-      return res.status(403).json({ message: 'Invalid or expired token' });
-    }
+const authenticateToken = async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    const identity = await accountSessions.identify(req, { touch: true, rotateResponse: res });
+    if (!identity) return res.status(401).json({ message: 'Invalid or expired token' });
+    const user = { userId: String(identity.account._id), username: identity.account.username };
     req.user = user;
-    try {
-      const account = await User.findById(user.userId).select('deactivatedAt approvalPending').lean();
-      if (!account) return res.status(401).json({ message: 'Account not found. Sign in again.' });
-      if (account.deactivatedAt) return res.status(403).json({ code: 'ACCOUNT_DEACTIVATED', message: 'This account has been deactivated. Contact the platform operator.' });
-      if (account.approvalPending) return res.status(403).json({ code: 'ACCOUNT_APPROVAL_PENDING', message: 'Your account is awaiting administrator approval.' });
-    } catch {
-      return res.status(503).json({ message: 'Could not verify account access.' });
-    }
+    req.accountSession = identity.record;
     const policy=await policyStatus.check(user.userId);
     if(policy?.found===false)return res.status(401).json({message:'Account not found. Sign in again.'});
     req.policyCurrent=policy?.current;
@@ -472,7 +460,7 @@ const authenticateToken = (req, res, next) => {
       res.end = function (...args) { try { return end.apply(this, args); } finally { finish(); } };
     }
     next();
-  });
+  } catch (error) { next(error); }
 };
 
 app.get('/api/account/policies',authenticateToken,(req,res)=>{
@@ -547,30 +535,23 @@ app.post('/api/auth/register', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = new User({ username, email, password: hashedPassword, approvalPending,termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
     await user.save();
-    if (approvalPending) return res.status(201).json({ approvalPending: true, message: 'Account created. An administrator must approve it before you can sign in.' });
+    return res.status(201).json({ approvalPending: true, message: 'Account created. An administrator must approve it before you can sign in.' });
 
-    const token = jwt.sign(
-      { userId: user._id, username: user.username },
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        username: user.username, createdAt: user.createdAt,
-        email: user.email,
-        timeZone: user.timeZone || '',
-        studyPhoneEnabled: user.studyPhoneEnabled!==false, showSetupBanner:user.showSetupBanner!==false,hiddenFeatures:user.hiddenFeatures||[],navigationPins:user.navigationPins??null,navigationMenus:user.navigationMenus??null,navigationNewTabs:user.navigationNewTabs??null,
-        themeMode: ['light','system'].includes(user.themeMode)?user.themeMode:'dark', appearance:user.appearance??null, taskColumnNames:user.taskColumnNames??null,
-      },
-    });
   } catch (error) {
     if (error.code === 11000) return registrationConflict(res, Object.keys(error.keyPattern || error.keyValue || {}));
     res.status(500).json({ message: 'Error creating user', error: error.message });
   }
 });
+
+const serializeSessionUser = user => ({
+  id: user._id,
+  username: user.username, createdAt: user.createdAt,
+  email: user.email,
+  timeZone: user.timeZone || '',
+  studyPhoneEnabled: user.studyPhoneEnabled!==false, showSetupBanner:user.showSetupBanner!==false,hiddenFeatures:user.hiddenFeatures||[],navigationPins:user.navigationPins??null,navigationMenus:user.navigationMenus??null,navigationNewTabs:user.navigationNewTabs??null,
+  themeMode: ['light','system'].includes(user.themeMode)?user.themeMode:'dark', appearance:user.appearance??null, taskColumnNames:user.taskColumnNames??null,
+});
+accountSessions.register(app, authenticateToken, serializeSessionUser);
 
 // Login
 app.post('/api/auth/login', async (req, res) => {
@@ -596,23 +577,8 @@ app.post('/api/auth/login', async (req, res) => {
     if (user.deactivatedAt) return res.status(403).json({ code: 'ACCOUNT_DEACTIVATED', message: 'This account has been deactivated. Contact the platform operator.' });
     if (user.approvalPending) return res.status(403).json({ code: 'ACCOUNT_APPROVAL_PENDING', message: 'Your account is awaiting administrator approval.' });
 
-    const token = jwt.sign(
-      { userId: user._id, username: user.username },
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    res.json({
-      token,
-      user: {
-        id: user._id,
-        username: user.username, createdAt: user.createdAt,
-        email: user.email,
-        timeZone: user.timeZone || '',
-        studyPhoneEnabled: user.studyPhoneEnabled!==false, showSetupBanner:user.showSetupBanner!==false,hiddenFeatures:user.hiddenFeatures||[],navigationPins:user.navigationPins??null,navigationMenus:user.navigationMenus??null,navigationNewTabs:user.navigationNewTabs??null,
-        themeMode: ['light','system'].includes(user.themeMode)?user.themeMode:'dark', appearance:user.appearance??null, taskColumnNames:user.taskColumnNames??null,
-      },
-    });
+    const sessionId = await accountSessions.create(req, res, user);
+    res.json({ sessionId, user: serializeSessionUser(user) });
   } catch (error) {
     res.status(500).json({ message: 'Error logging in', error: error.message });
   }
@@ -626,7 +592,7 @@ require('./globalSearch')(app,authenticateToken,{mongoose,User,Todo,PDF,Folder,P
 const aiRequests = new Map();
 const aiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 require('./accountConnections')(app,authenticateToken,{User,mongoose});
-require('./changePassword')(app,authenticateToken,User);
+require('./changePassword')(app,authenticateToken,User,accountSessions);
 require('./githubConnection')(app,authenticateToken,{User});
 const requireAIAccess=registerAIAccess(app,authenticateToken,User);
 require('./studyAnswers')(app,authenticateToken,{StudyItem,credentials:assistantCredentials,model:aiModel,requireAIAccess});
@@ -1354,7 +1320,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User});
-require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall});
+require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
 app.get('/api/folders', authenticateToken, async (req, res) => {

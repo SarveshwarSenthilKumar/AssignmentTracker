@@ -262,13 +262,13 @@ export async function syncOfflineWorkspace(token) {
     const jobs = await offlineJobs(token)
     if (!jobs.some(job => !job.error)) return
     const lockResponse = await network('/api/account/section-locks', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-    if (!lockResponse.ok || localStorage.getItem('token') !== token) return
+    if (!lockResponse.ok || localStorage.getItem('sessionId') !== token) return
     const settings = await lockResponse.json()
     if (!Array.isArray(settings.lockedSections)) return
     await saveLockSettings(scope, token, settings)
     const blocked = new Set()
     for (const job of jobs) {
-      if (localStorage.getItem('token') !== token) return
+      if (localStorage.getItem('sessionId') !== token) return
       if (blocked.has(job.path)) continue
       if (job.error) { blocked.add(job.path); continue }
       const document = savePath.exec(job.path)
@@ -293,7 +293,7 @@ export async function syncOfflineWorkspace(token) {
       if (document) {
         const key = snapshotKey(scope, document[1])
         const file = await get(key)
-        if (localStorage.getItem('token') !== token) return
+        if (localStorage.getItem('sessionId') !== token) return
         if (file) await put(key, { ...updateFile(file, job), updatedAt: data.updatedAt || file.updatedAt })
         for (const next of await offlineJobs(token)) {
           if (next.key !== job.key && next.path === job.path && next.base === job.base && !next.error && data.updatedAt) {
@@ -306,7 +306,7 @@ export async function syncOfflineWorkspace(token) {
           }
         }
       } else {
-        if (localStorage.getItem('token') !== token) return
+        if (localStorage.getItem('sessionId') !== token) return
         const key = snapshotKey(scope, '/api/todos')
         const tasks = await get(key) || []
         await put(key, [...tasks.filter(task => task._id !== data._id), data])

@@ -5,6 +5,9 @@ import PolicyGate from '../components/PolicyGate'
 import { clearOfflineWorkspace } from '../lib/offlineWorkspace'
 
 const AuthContext = createContext(null)
+const sessionIdPattern = /^[a-f\d]{24}$/i
+const sessionPath = '/api/auth/session'
+const sessionHeaders = id => ({ Authorization: 'Bearer ' + id })
 
 // Public editors need preference defaults, without restoring an account session
 // or passing through the signed-in account's policy gate.
@@ -60,7 +63,7 @@ function usePlatformAppearance(user, token, loading = false) {
 
 function cachedAppearance() {
   try {
-    if (!localStorage.getItem('token')) return null
+    if (!sessionIdPattern.test(localStorage.getItem('sessionId') || '')) return null
     return JSON.parse(localStorage.getItem('user') || 'null')
   } catch { return null }
 }
@@ -69,7 +72,7 @@ export function GuestAuthProvider({ children }) {
   const [preferences, setPreferences] = useState(cachedAppearance)
   usePlatformAppearance(preferences, Boolean(preferences))
   useEffect(() => {
-    const changed = event => { if (event.key === 'user' || event.key === 'token' || event.key === null) setPreferences(cachedAppearance()) }
+    const changed = event => { if (event.key === 'user' || event.key === 'sessionId' || event.key === null) setPreferences(cachedAppearance()) }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
   }, [])
@@ -125,34 +128,105 @@ export const AuthProvider = ({ children }) => {
     return()=>controller.abort()
   },[token])
 
-  useEffect(() => {
-    // Check for stored token on mount
-    const storedToken = localStorage.getItem('token')
-    const storedUser = localStorage.getItem('user')
-    
-    if (storedToken && storedUser) {
-      try{
-        const restored=JSON.parse(storedUser)
-        if(!restored||typeof restored.id!=='string')throw new Error('Invalid stored session')
-        setToken(storedToken);setUser(restored)
-      }catch{localStorage.removeItem('token');localStorage.removeItem('user')}
-    }
-    setLoading(false)
-  }, [])
+  const currentSession = useRef(null)
+  const signingOut = useRef(null)
 
-  const login = (token, user) => {
-    setToken(token)
-    setUser(user)
-    localStorage.setItem('token', token)
-    localStorage.setItem('user', JSON.stringify(user))
+  function adoptSession(id, account) {
+    const previous = currentSession.current
+    currentSession.current = id
+    if (previous && previous !== id) clearOfflineWorkspace(previous).catch(() => {})
+    setToken(id)
+    setUser(account)
   }
 
-  const logout = () => {
-    clearOfflineWorkspace(token).catch(() => {})
-    setToken(null)
-    setUser(null)
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+  function clearSession(id) {
+    if (currentSession.current !== id) return
+    if (localStorage.getItem('sessionId') === id) {
+      localStorage.removeItem('user')
+      localStorage.removeItem('sessionId')
+    }
+    adoptSession(null, null)
+  }
+
+  useEffect(() => {
+    let controller
+    async function restore() {
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      const previous = currentSession.current
+      const cachedId = localStorage.getItem('sessionId')
+      try {
+        const response = await fetch(sessionPath, { signal, cache: 'no-store' })
+        if (signal.aborted || currentSession.current !== previous) return
+        if (response.status === 401) {
+          if (cachedId && localStorage.getItem('sessionId') === cachedId) {
+            localStorage.removeItem('user')
+            localStorage.removeItem('sessionId')
+            clearOfflineWorkspace(cachedId).catch(() => {})
+          }
+          clearSession(previous)
+          return
+        }
+        if (!response.ok) throw new Error('Session status unavailable')
+        const { sessionId, user } = await response.json()
+        if (signal.aborted || currentSession.current !== previous) return
+        if (!sessionIdPattern.test(sessionId) || typeof user?.id !== 'string') return
+        if (sessionId !== previous) adoptSession(sessionId, user)
+        if (localStorage.getItem('sessionId') !== sessionId) {
+          localStorage.setItem('user', JSON.stringify(user))
+          localStorage.setItem('sessionId', sessionId)
+        }
+      } catch {
+        if (!signal.aborted && !previous && navigator.onLine === false && sessionIdPattern.test(cachedId || '')) {
+          const cached = cachedAppearance()
+          if (typeof cached?.id === 'string') adoptSession(cachedId, cached)
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+    }
+    const changed = event => {
+      if (event.key === 'sessionId' || event.key === null) restore()
+    }
+    const legacyToken = localStorage.getItem('token')
+    if (legacyToken) {
+      localStorage.removeItem('token')
+      if (!localStorage.getItem('sessionId')) localStorage.removeItem('user')
+      clearOfflineWorkspace(legacyToken).catch(() => {})
+    }
+    restore()
+    window.addEventListener('storage', changed)
+    window.addEventListener('online', restore)
+    window.addEventListener('focus', restore)
+    const timer = setInterval(restore, 60000)
+    return () => {
+      controller?.abort()
+      clearInterval(timer)
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('online', restore)
+      window.removeEventListener('focus', restore)
+    }
+  }, [])
+
+  const login = (id, user) => {
+    adoptSession(id, user)
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('sessionId', id)
+  }
+
+  async function logout() {
+    if (!token || signingOut.current === token) return
+    signingOut.current = token
+    try {
+      const response = await fetch(sessionPath + '/logout', { method: 'POST', headers: sessionHeaders(token) })
+      if (!response.ok) throw new Error('Could not sign out')
+      clearSession(token)
+    } catch {
+      if (currentSession.current === token) window.alert('Could not sign out securely. Check your connection and try again.')
+    } finally {
+      if (signingOut.current === token) signingOut.current = null
+    }
   }
 
   const value = {
@@ -160,6 +234,7 @@ export const AuthProvider = ({ children }) => {
     token,
     login,
     logout,
+    endSession: () => clearSession(token),
     updatePreferences,
     isAuthenticated: !!token,
     loading

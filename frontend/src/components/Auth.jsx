@@ -62,8 +62,8 @@ export default function Auth() {
         throw new Error((typeof data?.message==='string'&&data.message) || 'Authentication failed')
       }
 
-      if(typeof data?.token!=='string'||!data.token||!data.user||typeof data.user.id!=='string')throw new Error('The sign-in service returned an incomplete response. Restart the backend and try again.')
-      login(data.token, data.user)
+      if(typeof data?.sessionId!=='string'||!data.sessionId||!data.user||typeof data.user.id!=='string')throw new Error('The sign-in service returned an incomplete response. Restart the backend and try again.')
+      login(data.sessionId, data.user)
     } catch (err) {
       setError(err.name==='AbortError'?'Sign-in timed out. Check that the backend and database are running, then try again.':err instanceof TypeError?'Could not reach the sign-in service. Check your connection and that the backend is running.':err.message)
     } finally {

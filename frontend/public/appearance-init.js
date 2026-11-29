@@ -7,7 +7,7 @@
   } catch (_) { /* Use the default icon if browser storage is unavailable. */ }
   try {
     var account = JSON.parse(localStorage.getItem('user') || 'null');
-    if (localStorage.getItem('token') && account && typeof account.id === 'string') {
+    if (localStorage.getItem('sessionId') && account && typeof account.id === 'string') {
       if (account.themeMode === 'light') mode = 'light';
       if (account.themeMode === 'system' && typeof window.matchMedia === 'function') mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }

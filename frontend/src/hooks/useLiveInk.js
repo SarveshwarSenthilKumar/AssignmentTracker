@@ -78,7 +78,7 @@ export default function useLiveInk({ url, token, enabled, contentRevision, commi
     const connect = async () => {
       try {
         let identityToken = token
-        if (!identityToken) { try { identityToken = localStorage.getItem('token') } catch { /* Guests can still join. */ } }
+        if (!identityToken) { try { identityToken = localStorage.getItem('sessionId') } catch { /* Guests can still join. */ } }
         const response = await fetch(`${url}/stream`, { cache: 'no-store', signal: controller.signal, headers: { 'X-PDF-Client': browserId.current, ...(identityToken ? { Authorization: `Bearer ${identityToken}` } : {}) } })
         if([403,410].includes(response.status)){const data=await response.json().catch(()=>({}));if(['DOCUMENT_ACCESS_REVOKED','DOCUMENT_LINK_EXPIRED'].includes(data.code)){setAccessRevoked(true);setAccessMessage(data.message);controller.abort();return}}
         if (!response.ok || !response.body) throw new Error('Live preview unavailable')

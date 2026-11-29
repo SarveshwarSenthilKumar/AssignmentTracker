@@ -4,7 +4,7 @@ const { linkFields, findLink, linkFilter, linkExpired } = require('./documentLin
 
 // Pen previews are ephemeral; annotation changes from other tools are merged
 // into the same document before they are pushed to peers.
-module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken, validId, collaboratorAccess, activity }) {
+module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken, validId, collaboratorAccess, activity, accountSessions }) {
   const sessions = new Map(), rooms = new Map();
   const emit = (session, event) => {
     if (session.res.writableEnded) return;
@@ -52,9 +52,11 @@ module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken,
     const expiresFor = file => shared ? findLink(file, linkHash)?.expiresAt : null;
     try {
       const allowed = async () => {
+        if (actor?.sessionId && !await accountSessions.isActive(actor.sessionId)) return null;
         const file = await PDF.findOne(filter()).select('_id user pdfFolder +revokedCollaborators +documentAdmins ' + linkFields).lean();
         if(!file)return null;
         if(!actor)actor=await collaboratorAccess.identify(req,res,file);
+        if (req.get('Authorization') && !actor.sessionId) return null;
         return !collaboratorAccess.blocked(file,actor) && !await isLocked(file) ? file : null;
       };
       const file = await allowed();
@@ -133,6 +135,10 @@ module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken,
     if (!session || session.res.destroyed || session.res.writableEnded) return res.status(404).end();
     if(session.shared&&session.expiresAt&&Date.now()>=new Date(session.expiresAt).getTime()){emit(session,{type:'expired',message:'This document sharing link has expired.'});session.res.end();return res.status(410).json({code:'DOCUMENT_LINK_EXPIRED',message:'This document sharing link has expired.'});}
     try {
+      if (session.actor.sessionId) {
+        const identity = await accountSessions.identify(req, { touch: true });
+        if (!identity || String(identity.record._id) !== String(session.actor.sessionId)) return res.status(401).end();
+      }
       if (Date.now() - session.checkedAt > 10000) {
         session.checking ||= session.allowed().finally(() => { session.checking = null; });
         if (!await session.checking) { session.res.end(); return res.status(404).end(); }

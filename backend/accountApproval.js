@@ -42,7 +42,7 @@ module.exports = function registerAccountApproval(app, auth, mongoose) {
       const account = await User.findByIdAndUpdate(req.params.id, { $set: {
         deactivatedAt: req.body.active ? null : new Date(),
         deactivatedBy: req.body.active ? null : req.user.userId
-      } }, { new: true }).select('username email deactivatedAt approvalPending').lean();
+      }, ...(!req.body.active && { $inc: { sessionGeneration: 1 } }) }, { new: true }).select('username email deactivatedAt approvalPending').lean();
       if (!account) return res.status(404).json({ message: 'Account not found.' });
       res.json(account);
     } catch {
