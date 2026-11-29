@@ -38,6 +38,8 @@ const { registerWorkspaceSettings, NAVIGATION_PAGES } = require('./workspaceSett
 const { AssistantConversation, registerConversationRoutes, prepareConversation, finishConversation } = require('./assistantConversations');
 
 const app = express();
+app.disable('x-powered-by');
+app.use(require('./responseProtection'));
 const PORT = process.env.PORT || 5000;
 
 // Middleware
