@@ -1,4 +1,4 @@
-import { loadPdf } from './pdfRuntime'
+import { pdfjs, loadPdf } from './pdfRuntime'
 import {pdfJobLayout,ocrJobLayout} from './jobDocumentLayout'
 
 const check=signal=>{if(signal?.aborted)throw new DOMException('File import canceled.','AbortError')}
