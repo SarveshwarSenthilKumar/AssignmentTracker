@@ -1,11 +1,11 @@
 const NAVIGATION_PAGES = new Set([
   'home', 'workspace', 'tasks', 'calendar', 'documents', 'prep', 'resumes', 'cover-letters', 'jobs', 'bookmarks',
-  'detective-wall', 'whiteboards', 'tutorial', 'suggest-feature', 'report-bug', 'roadmap', 'analytics', 'study',
+  'detective-wall', 'whiteboards', 'slide-restyler', 'tutorial', 'suggest-feature', 'report-bug', 'roadmap', 'analytics', 'study',
   'assistant', 'visualization', 'canvas', 'shortcuts',
 ]);
 const TYPES = new Set([
   'tasks', 'calendar', 'documents', 'graph', 'notes', 'focus', 'assistant', 'home', 'canvas', 'bookmarks',
-  'detective-wall', 'whiteboards', 'study', 'prep', 'resumes', 'cover-letters', 'jobs', 'analytics',
+  'detective-wall', 'whiteboards', 'slide-restyler', 'study', 'prep', 'resumes', 'cover-letters', 'jobs', 'analytics',
   'tutorial', 'shortcuts', 'account', 'roadmap', 'report-bug', 'suggest-feature', 'handbook', 'logbook',
 ]);
 const id=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(value);

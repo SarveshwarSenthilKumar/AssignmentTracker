@@ -927,7 +927,7 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
   }
   if (hiddenFeatures !== undefined) {
     const allowed = new Set([
-      'home','workspace','tasks','calendar','visualization','canvas','documents','detective-wall','whiteboards','bookmarks',
+      'home','workspace','tasks','calendar','visualization','canvas','documents','detective-wall','whiteboards','slide-restyler','bookmarks',
       'study','assistant','prep','interview-coach','interview-practice','cold-emails','resumes','cover-letters','jobs','tutorial','shortcuts','analytics','roadmap','report-bug',
       'suggest-feature','handbook','logbook','admin','global-search','commands','page-find','calendar-reminders',
       'pdf-quick-actions','workspace-notes','workspace-focus','home-metrics','home-quick-actions','bookmark-suggestions','calendar-sharing',

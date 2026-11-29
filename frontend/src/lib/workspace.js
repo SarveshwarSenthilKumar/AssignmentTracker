@@ -6,6 +6,7 @@ const pageTools = {
   bookmarks: ['Bookmarks', 'Open bookmark folders, suggested links and quick links.'],
   'detective-wall': ['Detective wall', 'Open your pinboards or start from a sample mystery.'],
   whiteboards: ['Team whiteboards', 'Open a shared board to draw and collaborate.'],
+  'slide-restyler': ['Slide Restyler', 'Restyle a PowerPoint deck and download an updated copy.'],
   study: ['Question bank', 'Review saved questions, answers and study topics.'],
   prep: ['Career prep', 'Open interview coaching, practice and cold email drafting.'],
   resumes: ['Resumes', 'Open saved resumes, templates and tailoring tools.'],
