@@ -31,6 +31,10 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
     }catch(err){setError(err.message)}finally{starLock.current=false;setStarBusy(false)}
   }
 
+  const [editorProposal, setEditorProposal] = useState(null)
+  const [applyingEditorProposal, setApplyingEditorProposal] = useState(false)
+  const applyingEditorLock = useRef(false)
+  useEffect(() => { setEditorProposal(null) }, [open, documentId, token])
   const [simplifying, setSimplifying] = useState(false)
   const handledStarter = useRef(null)
   const savingNotes = useRef(false)
@@ -142,7 +146,7 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
       return
     }
     if(!aiAccess?.enabled||accessLoading||(!regenerate&&!question)||lock.current||testLock.current||managementLock.current||uploadLock.current||loading||remoteBusy||chatWait||!status?.configured||chat?.archived)return
-    lock.current=true;setBusy(true);setAtBottom(true);setError('');setFailure(null);setNotice('');let current=active.current
+    lock.current=true;setEditorProposal(null);setBusy(true);setAtBottom(true);setError('');setFailure(null);setNotice('');let current=active.current
     const request=new AbortController();controller.current=request
     try{
       if(!current){current=await api('',{method:'POST',signal:request.signal});if(!mounted.current)return;applyChat(current,false)}
@@ -153,13 +157,39 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
       const shareScreen=screen&&aiAccess.screen&&['profile','tasks','calendar','documentLibrary','resumes','notes','documentFiles','editorRead'].every(key=>aiAccess[key])
       const response=await fetch('/api/assistant/chat',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},signal:request.signal,body:JSON.stringify({editorContext:snapshot,editorEditsAllowed:allowEdits&&aiAccess.editorWrite,conversationId:current._id,revision:current.revision,question,regenerate,section,timeZone:activeTimeZone(),includeWorkspace:workspace,includeScreen:shareScreen,includeDocument:file,fileContext:file,documentIds,responseStyle,documentId:file?documentId||null:null,screen:shareScreen?captureScreen():''})})
       const data=await readAssistantResponse(response);if(!mounted.current)return;remember(data.diagnostics);applyChat(data.conversation)
-      if(data.editorActions?.length&&snapshot){try{const latestResponse=await fetch('/api/account/ai-access',{headers:{Authorization:`Bearer ${token}`}});const latest=await latestResponse.json();if(!latestResponse.ok||!latest.enabled||!latest.editorRead||!latest.editorWrite)throw new Error('Document editing is restricted by your account settings.');const openFile=documents.find(item=>item._id===openEditorId),category=openFile?.tags?.includes('resume')?'resumes':openFile?.tags?.includes('notes')?'notes':'documentFiles';if(!latest[category])throw new Error('Access to this file category is disabled.');await applyEditorActions(openEditorId,snapshot,data.editorActions);setNotice('Document edits applied in the editor. PDF changes autosave; for text notes, use Save. Undo is available in the editor.')}catch(editError){setNotice(`AI edits were not applied: ${editError.message}`)}}
+      if (data.editorProposal?.actions?.length && snapshot) {
+        setEditorProposal({ ...data.editorProposal, snapshot, conversationId: current._id })
+      }
     }catch(error){
       if(!mounted.current)return
       if(error.name==='AbortError'){setError('Request stopped. Your saved conversation is preserved.');setFailure(null)}else fail(error)
       if(!regenerate)editInput(question)
       if(current){try{const saved=await api(`/${current._id}`);if(mounted.current)applyChat(saved)}catch{setError('Could not refresh the saved chat. Reopen it before retrying.')}}
     }finally{lock.current=false;if(mounted.current){setBusy(false);field.current?.focus();check();loadHistory()}}
+  }
+  async function confirmEditorProposal() {
+    const pending = editorProposal
+    if (!pending || applyingEditorLock.current || pending.documentId !== documentId || pending.conversationId !== chat?._id) return
+    applyingEditorLock.current = true
+    setApplyingEditorProposal(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/assistant/editor-proposals/' + pending.id + '/confirm', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentId: pending.documentId }),
+      })
+      const approved = await readAssistantResponse(response)
+      await applyEditorActions(approved.documentId, pending.snapshot, approved.actions)
+      setNotice('Document edits applied. Use Undo to revert them.')
+      setEditorProposal(null)
+    } catch (error) {
+      setNotice(error.message)
+      setEditorProposal(null)
+    } finally {
+      applyingEditorLock.current = false
+      setApplyingEditorProposal(false)
+    }
   }
   const newChat=(simplifyIds = null)=>{
     if(disabled||lock.current)return
@@ -274,8 +304,20 @@ export default function AssistantChat({open,onClose,token,section,documentId,doc
         {notice&&<div className="assistant-notice" role="status">{notice}</div>}
         {chat?.generationError&&!error&&<div className="assistant-error">{chat.generationError}</div>}
         {error&&<div className="assistant-error assistant-error-card" role="alert"><strong>{error}</strong>{failure?.action&&<p>{failure.action}</p>}{failure?.actionUrl&&/^https:\/\/(aistudio\.google\.com|ai\.google\.dev)\//.test(failure.actionUrl)&&<a href={failure.actionUrl} target="_blank" rel="noopener noreferrer">Review Gemini guidance ↗</a>}{failure?.code&&<small>Provider code: {failure.code}</small>}{chatWait>0&&<small>Retry available in {retryLabel(chatWait)}.</small>}</div>}
-        {chat?.archived?<div className="assistant-archived-banner"><span>This conversation is archived.</span><button type="button" disabled={disabled} onClick={()=>updateChat({archived:false})}>Restore to continue</button></div>:<form className="assistant-composer" onSubmit={send}>{documentId&&<label className="assistant-editor-permission"><input type="checkbox" checked={allowEdits&&!!aiAccess?.editorWrite&&!!aiAccess?.editorRead} disabled={disabled||!aiAccess?.editorRead||!aiAccess?.editorWrite} onChange={event=>setAllowEdits(event.target.checked)}/>Allow edits to the open document</label>}<div className="assistant-simplify-action"><button type="button" disabled={disabled} onClick={() => newChat(documentIds)}><FileText size={14}/>Simplify a file</button>
-          {simplifying && <small>Attach a file, edit the prompt for your audience, then send it to Gemini.</small>}</div><AssistantFiles documents={documents} selected={documentIds} onChange={ids=>changeSetting('documentIds',ids)} onUpload={uploadFiles} disabled={disabled} uploading={uploading}/><label className="sr-only" htmlFor="assistant-question">Ask the assistant</label><textarea id="assistant-question" ref={field} value={input} maxLength={4000} rows={3} disabled={disabled} placeholder={status?.configured?(aiAccess?.appOnly!==false?'Ask about Assignment Tracker or your workspace…':'Message the assistant…'):'Connect Gemini to send a message…'} onChange={event=>editInput(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send(event)}}}/><div><small>Enter to send · Shift+Enter for a new line</small><button type="submit" disabled={disabled||chatWait>0||!input.trim()||!status?.configured}><Send size={15}/>{chatWait>0?`Retry in ${retryLabel(chatWait)}`:'Send'}</button></div></form>}
+        {editorProposal && editorProposal.conversationId === chat?._id && editorProposal.documentId === documentId && <section className="assistant-editor-permission" aria-label="Proposed document edits">
+          <strong>Review proposed changes to {documentName || 'the open document'}</strong>
+          <ol>{editorProposal.actions.map((action, index) => <li key={index}>
+            {action.type === 'go_to_page' ? 'Go to page ' + action.page : <>
+              <span>{action.type === 'replace_text' ? 'Replace selected text' : 'Add text on page ' + action.page}</span>
+              {action.type === 'replace_text' && <blockquote>{editorProposal.snapshot.texts.find(item => item.id === action.id)?.text}</blockquote>}
+              <blockquote>{action.text}</blockquote>
+            </>}
+          </li>)}</ol>
+          <button type="button" disabled={applyingEditorProposal || !aiAccess?.editorWrite} onClick={confirmEditorProposal}>{applyingEditorProposal ? 'Verifying…' : 'Apply reviewed changes'}</button>
+          <button type="button" disabled={applyingEditorProposal} onClick={() => setEditorProposal(null)}>Discard</button>
+        </section>}
+        {chat?.archived?<div className="assistant-archived-banner"><span>This conversation is archived.</span><button type="button" disabled={disabled} onClick={()=>updateChat({archived:false})}>Restore to continue</button></div>:<form className="assistant-composer" onSubmit={send}>{documentId&&<label className="assistant-editor-permission"><input type="checkbox" checked={allowEdits&&!!aiAccess?.editorWrite&&!!aiAccess?.editorRead} disabled={disabled||!aiAccess?.editorRead||!aiAccess?.editorWrite} onChange={event=>setAllowEdits(event.target.checked)}/>Allow edit proposals for the open document</label>}<div className="assistant-simplify-action"><button type="button" disabled={disabled} onClick={() => newChat(documentIds)}><FileText size={14}/>Simplify a file</button>
+          {simplifying && <small>Attach a file and write a prompt for your audience. Gemini receives both for safety review and generation.</small>}</div><AssistantFiles documents={documents} selected={documentIds} onChange={ids=>changeSetting('documentIds',ids)} onUpload={uploadFiles} disabled={disabled} uploading={uploading}/><label className="sr-only" htmlFor="assistant-question">Ask the assistant</label><textarea id="assistant-question" ref={field} value={input} maxLength={4000} rows={3} disabled={disabled} placeholder={status?.configured?(aiAccess?.appOnly!==false?'Ask about Assignment Tracker or your workspace…':'Message the assistant…'):'Connect Gemini to send a message…'} onChange={event=>editInput(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send(event)}}}/><div><small>Enter to send · Shift+Enter for a new line</small><button type="submit" disabled={disabled||chatWait>0||!input.trim()||!status?.configured}><Send size={15}/>{chatWait>0?`Retry in ${retryLabel(chatWait)}`:'Send'}</button></div></form>}
       </section>
     </div>
     <span id="assistant-resize-help" className="sr-only">Drag to resize. With a resize handle focused, use arrow keys for 10 pixel steps, Shift and arrow keys for 40 pixel steps, or Home to reset. Escape cancels an active drag. Double-click a handle to reset the size.</span>

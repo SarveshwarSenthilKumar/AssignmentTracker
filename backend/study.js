@@ -3,7 +3,7 @@ const { ratings, nextReview } = require('./studyReview');
 
 module.exports=function(app,authenticateToken,{mongoose,AssistantConversation,PDF}){
   const schema=new mongoose.Schema({user:{type:mongoose.Schema.Types.ObjectId,required:true,index:true},kind:{type:String,enum:['question','topic'],default:'question'},title:{type:String,required:true,maxlength:500},answer:{type:String,default:'',maxlength:24000},answers:{type:[String],default:undefined},notes:{type:String,default:'',maxlength:12000},topic:{type:String,default:'',maxlength:120},studied:{type:Boolean,default:false},reviewedAt:Date,aiGrade: new mongoose.Schema({
-    score: Number, focus: String, at: Date,
+    score: Number, focus: String, at: Date, reviewed: Boolean, confidence: String,
   }, { _id: false }),sources:{type:[mongoose.Schema.Types.Mixed],default:undefined},review: new mongoose.Schema({
     dueAt: Date, intervalMinutes: Number, count: Number, rating: { type: String, enum: ratings }, attemptId: String,
   }, { _id: false }),sourceKey:String,conversationId:String,messageId:String},{timestamps:true});

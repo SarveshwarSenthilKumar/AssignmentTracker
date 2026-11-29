@@ -1,5 +1,6 @@
-const {checkSafety}=require('./assistantSafety');
-const {scopePayload,scopeAllowed,OUT_OF_SCOPE_REPLY}=require('./assistantScope');
+const { callAssistantAPI, assertCurrent } = require('./aiProvider');
+const { createAIApprovals, revision: aiRevision } = require('./aiApprovals');
+const {scopePayload}=require('./assistantScope');
 const taskSchedule=require('./taskSchedule');
 const taskDueDate=require('./taskDueDate');
 const {registerAIAccess,category:aiFileCategory,restrictRequest:restrictAIRequest,restrictContext:restrictAIContext}=require('./aiAccess');
@@ -30,7 +31,7 @@ const { parseCalendarICS } = require('./calendarICS');
 const { canvasIdentity, canvasTaskFields } = require('./canvasTasks');
 const { assignmentDetails, assignmentEstimate } = require('./canvasAssignmentEstimate');
 const { assistantRequest, workspaceContext, responsePayload, responseText, responseSources } = require('./assistant');
-const { diagnostic, callAssistantAPI, AssistantAPIError, safeMessage } = require('./assistantDiagnostics');
+const { diagnostic, AssistantAPIError, safeMessage } = require('./assistantDiagnostics');
 const { randomUUID } = require('node:crypto');
 const { createAssistantCredentials } = require('./assistantCredentials');
 const { registerWorkspaceSettings, NAVIGATION_PAGES } = require('./workspaceSettings');
@@ -596,23 +597,63 @@ const aiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 require('./accountConnections')(app,authenticateToken,{User,mongoose});
 require('./changePassword')(app,authenticateToken,User,accountSessions);
 require('./githubConnection')(app,authenticateToken,{User});
-const requireAIAccess=registerAIAccess(app,authenticateToken,User);
+const requireAIAccess=registerAIAccess(app,authenticateToken,User,accountSessions);
+const aiApprovals = createAIApprovals(mongoose);
 require('./studyAnswers')(app,authenticateToken,{StudyItem,credentials:assistantCredentials,model:aiModel,requireAIAccess});
-require('./studyPractice')(app,authenticateToken,{StudyItem,credentials:assistantCredentials,model:aiModel,requireAIAccess});
+require('./studyPractice')(app,authenticateToken,{StudyItem,credentials:assistantCredentials,model:aiModel,requireAIAccess,aiApprovals});
 require('./jobFileImport')(app,authenticateToken,{credentials:assistantCredentials,model:aiModel,requireAIAccess});
 require('./coverLetterGeneration')(app,authenticateToken,{PDF,SavedJob,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess});
 require('./coverLetterGeneration')(app,authenticateToken,{PDF,SavedJob,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess,documentType:'resume'});
 require('./resumeQuiz')(app,authenticateToken,{PDF,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess});
 require('./coldEmails')(app,authenticateToken,{PDF,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess});
-require('./pdfCleanup')(app,authenticateToken,{PDF,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess});
+require('./pdfCleanup')(app,authenticateToken,{PDF,mongoose,credentials:assistantCredentials,model:aiModel,requireAIAccess,aiApprovals,editableAIDocument});
 app.use('/api/assistant/chat',authenticateToken,requireAIAccess());
 app.use('/api/assistant/test',authenticateToken,requireAIAccess());
-app.use('/api/documents/generate',authenticateToken,requireAIAccess('generation'));
 app.use('/api/calculator/recognize',authenticateToken,requireAIAccess('recognition'));
 registerMathRecognition(app,authenticateToken,assistantCredentials,aiModel);
-require('./classScheduleImport')(app,authenticateToken,upload,assistantCredentials,aiModel);
-registerGeneratedDocuments(app,authenticateToken,{credentials:assistantCredentials,model:aiModel,PDF,PDFFolder,User,mongoose});
+require('./classScheduleImport')(app,authenticateToken,assistantCredentials,aiModel,requireAIAccess);
+registerGeneratedDocuments(app,authenticateToken,{credentials:assistantCredentials,model:aiModel,PDF,PDFFolder,User,mongoose,requireAIAccess,aiApprovals});
 require('./oneNoteImport').registerOneNoteImport(app, authenticateToken, upload);
+async function editableAIDocument(req, id) {
+  if (!/^[a-f\d]{24}$/i.test(id || '') || !req.aiAccess.editorRead || !req.aiAccess.editorWrite) return null;
+  const owner = { user: req.user.userId };
+  const file = await PDF.findOne({ _id: id, ...owner, deletedAt: null }).select('name tags originalName mimeType updatedAt pdfFolder').lean();
+  if (!file || !req.aiAccess[aiFileCategory(file)]) return null;
+  const account = await User.findById(req.user.userId).select('lockedSections').lean();
+  const locks = new Set(account?.lockedSections || []);
+  if (!account || locks.has('documents') || locks.has('file:' + id.toLowerCase())) return null;
+  const seen = new Set();
+  for (let folder = file.pdfFolder; folder;) {
+    const key = String(folder);
+    if (seen.size >= 100 || seen.has(key) || locks.has('documents:' + key)) return null;
+    seen.add(key);
+    const parent = await PDFFolder.findOne({ _id: folder, ...owner }).select('parentId').lean();
+    if (!parent) return null;
+    folder = parent.parentId;
+  }
+  return file;
+}
+
+app.post('/api/assistant/editor-proposals/:id/confirm', authenticateToken, requireAIAccess(), async (req, res) => {
+  try {
+    const file = await editableAIDocument(req, req.body?.documentId);
+    if (!file) return res.status(403).json({ message: 'You cannot apply AI edits to this document.' });
+    const approval = await aiApprovals.consume(req, req.params.id, 'editor', String(file._id));
+    if (!approval || approval.revision !== aiRevision(file.updatedAt)) {
+      return res.status(409).json({ message: 'This proposal expired or the document changed. Ask for a new proposal.' });
+    }
+    await assertCurrent(req);
+    const current = await editableAIDocument(req, req.body.documentId);
+    if (!current || approval.revision !== aiRevision(current.updatedAt)) {
+      return res.status(409).json({ message: 'The document or its access changed. Ask for a new proposal.' });
+    }
+    res.json({ actions: approval.data, documentId: String(file._id) });
+  } catch (error) {
+    res.status(error instanceof AssistantAPIError ? error.status : 503)
+      .json({ message: error instanceof AssistantAPIError ? error.message : 'Could not verify this edit proposal.' });
+  }
+});
+
 function aiState(userId) {
   const now = Date.now();
   for (const [id, state] of aiRequests) if (!state.busy && now - state.start >= 600000) aiRequests.delete(id);
@@ -660,7 +701,7 @@ app.post('/api/assistant/test', authenticateToken, async (req,res) => {
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
   const disconnected=()=>{if(!res.writableEnded)controller.abort()};res.on('close',disconnected);
   try {
-    const result=await callAssistantAPI({model:aiModel(),contents:[{role:'user',parts:[{text:'Reply with OK.'}]}],generationConfig:{maxOutputTokens:1024},store:false},{apiKey:credential.apiKey,signal:controller.signal,traceId,metadata:{kind:'connection_test'}});
+    const result=await callAssistantAPI({model:aiModel(),contents:[{role:'user',parts:[{text:'Reply with OK.'}]}],generationConfig:{maxOutputTokens:1024},store:false},{apiKey:credential.apiKey,signal:controller.signal,traceId,request:req,metadata:{kind:'connection_test'}});
     providerReport=result.diagnostics;
     responseText(result.data);
     state.lastResult={...result.diagnostics,httpStatus:200};res.set('X-Assistant-Trace-Id',traceId);res.json({configured:true,model:result.diagnostics.model,diagnostics:state.lastResult});
@@ -716,29 +757,38 @@ app.post('/api/assistant/chat', authenticateToken, async (req, res) => {
     }
     if (controller.signal.aborted) { if (res.destroyed) return; throw new Error('Request timed out.'); }
     const context = restrictAIContext(workspaceContext({user,tasks,entries,documents:documents.filter(file=>req.aiAccess[aiFileCategory(file)]),folders,documentFolders,totals},request),req.aiAccess);
+    const editTarget = request.editor && !request.editor.readOnly ? await editableAIDocument(req, request.documentId) : null;
+    if (request.editor && !editTarget) request.editor.readOnly = true;
     const payload=await responsePayload(request,context,file,aiModel());stage='gemini';
-    const safetyOptions={apiKey:credential.apiKey,signal:controller.signal,traceId};
-    const inputSafety=await checkSafety(payload.contents,aiModel(),safetyOptions,'input');
-    const scopeResult=inputSafety.safe&&req.aiAccess.appOnly!==false
-      ? await callAssistantAPI(scopePayload(request,context,aiModel()),{apiKey:credential.apiKey,signal:controller.signal,traceId,metadata:{kind:'chat_scope'}})
-      : null;
-    const allowed=inputSafety.safe&&(scopeResult===null||scopeAllowed(scopeResult.data));
-    const result=allowed
-      ? await callAssistantAPI(payload,{apiKey:credential.apiKey,signal:controller.signal,traceId,metadata:{kind:'chat',requestBytes:Buffer.byteLength(JSON.stringify(payload)),workspaceCharacters:JSON.stringify(context).length,screenCharacters:request.screen.length,historyMessages:request.messages.length,fileBytes:file.reduce((total,item)=>total+(item.pdfData?.length||0),0)}})
-      : {data:{candidates:[{content:{parts:[{text:inputSafety.safe?OUT_OF_SCOPE_REPLY:inputSafety.reply}]},finishReason:'STOP'}]},diagnostics:{...(scopeResult?.diagnostics||{traceId,source:'application',category:'success'}),scopeBlocked:inputSafety.safe,safetyBlocked:!inputSafety.safe}};
-    providerReport=result.diagnostics;
-    stage='parse_answer';const data=result.data;
-    let checkedText=responseText(data),outputBlocked=false;
-    if(allowed){
-      const outputSafety=await checkSafety([{role:'user',parts:[{text:checkedText}]}],aiModel(),safetyOptions,'output');
-      if(!outputSafety.safe){checkedText=outputSafety.reply;outputBlocked=true;}
+    let result;
+    try {
+      result = await callAssistantAPI(payload, {
+        request: req, apiKey: credential.apiKey, signal: controller.signal, traceId,
+        scope: req.aiAccess.appOnly ? scopePayload(request, context, aiModel()) : null,
+        metadata: { kind: 'chat' },
+      });
+    } catch (error) {
+      if (!['safety_blocked', 'safety_unavailable'].includes(error.diagnostics?.category)) throw error;
+      result = {
+        data: { candidates: [{ content: { parts: [{ text: error.message }] }, finishReason: 'STOP' }] },
+        diagnostics: { ...error.diagnostics, traceId, safetyBlocked: true },
+      };
     }
+    providerReport = result.diagnostics;
+    stage = 'parse_answer';
+    const data = result.data;
+    const checkedText = responseText(data);
+    const outputBlocked = !!result.diagnostics.safetyBlocked;
     const parsedEditor=extractEditorActions(checkedText,request.editor),text=parsedEditor.text;
-    state.lastResult={...result.diagnostics,safetyBlocked:!inputSafety.safe||outputBlocked,httpStatus:200,totalElapsedMs:Date.now()-started};
+    const editorProposal = editTarget && parsedEditor.actions.length ? {
+      id: await aiApprovals.issue(req, 'editor', String(editTarget._id), aiRevision(editTarget.updatedAt), parsedEditor.actions),
+      documentId: String(editTarget._id), actions: parsedEditor.actions,
+    } : null;
+    state.lastResult={...result.diagnostics,safetyBlocked:outputBlocked,httpStatus:200,totalElapsedMs:Date.now()-started};
     res.set('X-Assistant-Trace-Id',traceId);
     const answer={content:text,sources:responseSources(text,context).slice(0,40),context:{...(context.totals||{}),section:request.section,screenIncluded:request.includeScreen,workspaceIncluded:request.includeWorkspace,document:context.openDocument||null,documents:context.openDocuments||[],historyMessages:request.messages.length},partial:!outputBlocked&&(data.candidates?.[0]?.finishReason==='MAX_TOKENS'||text.length===12000)};
     stage='save_conversation';const conversation=await finishConversation(turn,answer);turnFinished=true;
-    res.json({text,editorActions:parsedEditor.actions,sources:answer.sources,diagnostics:state.lastResult,context:answer.context,partial:answer.partial,conversation});
+    res.json({text,editorProposal,sources:answer.sources,diagnostics:state.lastResult,context:answer.context,partial:answer.partial,conversation});
   } catch (error) {
     if(turn&&!turnFinished){try{await finishConversation(turn,null,controller.signal.aborted?'Request stopped or timed out. Retry your question.':'The reply could not be completed. Retry your question.');turnFinished=true;}catch{}}
     if (!res.destroyed) {
@@ -948,7 +998,7 @@ app.post('/api/user/reset', authenticateToken, async (req, res) => {
     if (!await bcrypt.compare(req.body.password, user.password)) return res.status(401).json({ message: 'The password is incorrect. No data was reset.' });
     if ((accountWrites.get(userId) || 0) !== 1 || resettingAccounts.has(userId)) return res.status(409).json({ message: 'Wait for uploads, saves, and imports to finish, then try the reset again.' });
     resettingAccounts.add(userId); locked = true;
-    const deleted = await resetAccountWorkspace({ userId, models: { Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
+    const deleted = await resetAccountWorkspace({ userId, models: { AIApproval:mongoose.models.AIApproval, Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
     res.json({ message: 'Account workspace reset.', deleted });
   } catch (error) {
     const unsupported = /Transaction numbers|replica set|mongos/i.test(error.message);

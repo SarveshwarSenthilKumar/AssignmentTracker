@@ -1,4 +1,5 @@
-const {callAssistantAPI,AssistantAPIError}=require('./assistantDiagnostics');
+const { callAssistantAPI } = require('./aiProvider');
+const {AssistantAPIError}=require('./assistantDiagnostics');
 const {documentInput,responseText}=require('./assistant');
 const {category}=require('./aiAccess');
 const researchCompany=require('./companyResearch');
@@ -75,7 +76,7 @@ VOICE: Infer communication habits ONLY from the pasted writingSample and/or writ
 DRAFT: Use first person, plain language, varied natural sentences, a specific reason for reaching out grounded in provided context, and one low-pressure call to action. Preserve the sender's degree of confidence without inflating their experience. Avoid stock phrases such as 'I hope this email finds you well', 'I am reaching out to express my keen interest', 'leverage my expertise', 'esteemed organization', generic flattery, and corporate filler unless that wording is clearly characteristic of their sample. Target 100–180 words, or 60–110 for direct tone. Do not claim attachments or sending. Do not create addresses or links. Use a neutral greeting if recipient is absent.
 SELF-CHECK before returning: verify every factual claim against the allowed fact sources, remove invented or inflated details, ensure public company context contributed only relevant employer facts, ensure style sources contributed no personal facts, and ensure the tone and phrasing fit the samples/preferences. Add concise notes for material facts the user should clarify; never fill missing facts with guesses.
 Return JSON only: {"subject":"short subject without line breaks, at most 200 characters","body":"plain-text email including greeting and signoff, at most 12000 characters","voiceSummary":"brief description of which supplied style evidence shaped the voice, or that no writing sample was provided; at most 1500 characters","notes":["up to 4 factual gaps or personalization suggestions, at most 1000 characters each"]}. No markdown or Subject line inside body.`;
-      const result=await callAssistantAPI({model:model(),systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:4000,temperature:0.3}},{apiKey:credential.apiKey,signal:controller.signal,metadata:{kind:'cold_email_generation'}});
+      const result=await callAssistantAPI({model:model(),systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:4000,temperature:0.3}},{request:req,apiKey:credential.apiKey,signal:controller.signal,metadata:{kind:'cold_email_generation'}});
       const data=JSON.parse(responseText(result.data));
       const valid=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
       if(!valid(data.subject,200)||/[\r\n]/.test(data.subject)||!valid(data.body,12000)||!valid(data.voiceSummary,1500)||!Array.isArray(data.notes)||data.notes.length>4||data.notes.some(note=>!valid(note,1000)))throw new Error('Invalid generated email');

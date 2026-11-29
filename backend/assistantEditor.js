@@ -29,6 +29,12 @@ function extractEditorActions(text,context){
       if(!Number.isInteger(action.page)||action.page<1||action.page>context.pageCount)throw new Error('Invalid destination page.');
     }else throw new Error('The assistant requested an unsupported editor action.');
   }
-  return {text:text.replace(blocks[0][0],'').trim()||'Document edits prepared.',actions};
+  const approved = actions.map(action => {
+    if (action.type === 'replace_text') return { type: action.type, id: action.id, text: action.text };
+    if (action.type === 'go_to_page') return { type: action.type, page: action.page };
+    const { type, page, x, y, text, fontSize, color } = action;
+    return { type, page, x, y, text, fontSize, color };
+  });
+  return {text:text.replace(blocks[0][0],'').trim()||'Document edits prepared.',actions:approved};
 }
 module.exports={editorContext,editorInstructions,extractEditorActions};

@@ -32,17 +32,44 @@ export function AIStudyGrade({ questionId, token, onGraded, disabled }) {
     }
   }
 
+  async function saveGrade() {
+    if (!result?.proposalId || pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      await studyRequest(token, '/' + questionId + '/confirm-grade', {
+        method: 'POST', body: JSON.stringify({ proposalId: result.proposalId }), signal: controller.signal,
+      })
+      if (!controller.signal.aborted) setResult(previous => ({ ...previous, proposalId: null, saved: true }))
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message)
+    } finally {
+      pending.current = null
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
   return <div className="study-ai-grade">
     <form onSubmit={submit}>
       <label>Write your answer<textarea rows={4} maxLength={6000} required value={answer} disabled={busy || disabled}
         onChange={event => { setAnswer(event.target.value); setResult(null) }}/></label>
+      <small>Gemini receives your answer, the saved question, and its rubric for safety review and grading.</small>
       <button type="submit" disabled={busy || disabled || !answer.trim()}>{busy ? 'Grading…' : 'Grade with AI'}</button>
     </form>
     {error && <p role="alert">{error}</p>}
     {result && <div className="study-grade-result" role="status">
       <strong>{result.score === null ? 'Could not grade this answer' : 'AI score ' + result.score + '/100'}</strong>
+      <p>AI confidence: {result.confidence}. Check the feedback against your rubric before relying on it.</p>
       <AssistantMarkdown content={result.feedback}/>
       {result.focus && <p>Practice next: {result.focus}</p>}
+      {result.saved && <p>Reviewed grade saved for practice suggestions.</p>}
+      {result.proposalId && <>
+        <button type="button" disabled={busy || disabled} onClick={saveGrade}>Save reviewed grade</button>
+        <button type="button" disabled={busy} onClick={() => setResult(null)}>Discard grade</button>
+        <small>Revise your answer or update the saved rubric to request a new grade.</small>
+      </>}
     </div>}
   </div>
 }
@@ -51,6 +78,7 @@ export default function StudyAIPractice({ token, items, documents, notes, onClos
   const [selected, setSelected] = useState([])
   const [focus, setFocus] = useState('')
   const [count, setCount] = useState(3)
+  const [practiceDraft, setPracticeDraft] = useState(null)
   const [generated, setGenerated] = useState([])
   const [index, setIndex] = useState(0)
   const [graded, setGraded] = useState(null)
@@ -59,7 +87,7 @@ export default function StudyAIPractice({ token, items, documents, notes, onClos
   const [error, setError] = useState('')
   const pending = useRef(null)
   useEffect(() => () => pending.current?.abort(), [])
-  const weak = item => ['again', 'hard'].includes(item.review?.rating) || (Number.isFinite(item.aiGrade?.score) && item.aiGrade.score < 70)
+  const weak = item => ['again', 'hard'].includes(item.review?.rating) || (item.aiGrade?.reviewed && Number.isFinite(item.aiGrade.score) && item.aiGrade.score < 70)
   const questions = items.filter(item => item.kind === 'question').sort((a, b) => Number(weak(b)) - Number(weak(a)))
   const suggested = questions.filter(weak).slice(0, 5)
   const current = generated[index]
@@ -76,6 +104,28 @@ export default function StudyAIPractice({ token, items, documents, notes, onClos
         method: 'POST', body: JSON.stringify({ focus, count, referenceIds: selected }), signal: controller.signal,
       })
       if (!controller.signal.aborted) {
+        setPracticeDraft(data)
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message)
+    } finally {
+      pending.current = null
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
+  async function savePractice() {
+    if (!practiceDraft?.proposalId || pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const data = await studyRequest(token, '/practice/confirm', {
+        method: 'POST', body: JSON.stringify({ proposalId: practiceDraft.proposalId }), signal: controller.signal,
+      })
+      if (!controller.signal.aborted) {
+        setPracticeDraft(null)
         setGenerated(data.questions)
         select(0)
       }
@@ -107,15 +157,24 @@ export default function StudyAIPractice({ token, items, documents, notes, onClos
         <div className="study-reference-list">{questions.map(item => <label className="study-reference-choice" key={item._id}>
           <input type="checkbox" checked={selected.includes(item._id)} disabled={!selected.includes(item._id) && selected.length >= 5}
             onChange={event => setSelected(previous => event.target.checked ? [...previous, item._id] : previous.filter(id => id !== item._id))}/>
-          <span>{item.title}{weak(item) && <small> · Needs practice{item.aiGrade?.focus ? ' · ' + item.aiGrade.focus : ''}</small>}</span>
+          <span>{item.title}{weak(item) && <small> · Needs practice{item.aiGrade?.reviewed && item.aiGrade?.focus ? ' · ' + item.aiGrade.focus : ''}</small>}</span>
         </label>)}</div>
       </fieldset>}
       <label>Number of questions<select value={count} disabled={busy} onChange={event => setCount(Number(event.target.value))}>
         {[1, 2, 3, 4, 5].map(value => <option key={value}>{value}</option>)}</select></label>
-      <p>Gemini receives your focus and the selected questions and answers. New questions are saved to your bank.</p>
-      <button type="submit" disabled={busy || (!focus.trim() && !selected.length)}>{busy ? 'Generating…' : 'Generate and save questions'}</button>
+      <p>Gemini receives your focus and selected questions and answers. Review the generated questions before saving them to your bank.</p>
+      <button type="submit" disabled={busy || (!focus.trim() && !selected.length)}>{busy ? 'Generating…' : 'Generate questions'}</button>
       {error && <p role="alert">{error}</p>}
     </form>
+    {practiceDraft && <article>
+      <h3>Review draft questions</h3>
+      {practiceDraft.questions.map((question, index) => <div key={index}>
+        <h4>{question.title}</h4>
+        <AssistantMarkdown content={question.answer}/>
+      </div>)}
+      <button type="button" disabled={busy} onClick={savePractice}>Save reviewed questions</button>
+      <button type="button" disabled={busy} onClick={() => setPracticeDraft(null)}>Discard draft</button>
+    </article>}
     {current && <article>
       <p className="study-review-meta">Question {index + 1} of {generated.length} · {current.topic}</p>
       <h3>{current.title}</h3>

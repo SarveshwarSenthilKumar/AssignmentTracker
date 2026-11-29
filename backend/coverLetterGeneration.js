@@ -2,7 +2,8 @@ const {randomUUID}=require('node:crypto');
 const JSZip=require('jszip');
 const cheerio=require('cheerio');
 const {documentInput}=require('./assistant');
-const {callAssistantAPI,AssistantAPIError,diagnostic,safeMessage}=require('./assistantDiagnostics');
+const { callAssistantAPI, assertCurrent, reviewCareerEdits } = require('./aiProvider');
+const {AssistantAPIError,diagnostic,safeMessage}=require('./assistantDiagnostics');
 const {instruction,cleanupInstruction,compactText,generationConfig}=require('./coverLetterPrompt');
 const resumeInstruction=require('./resumePrompt');
 const researchCompany=require('./companyResearch');
@@ -122,7 +123,7 @@ module.exports=function registerCoverLetterGeneration(app,auth,{PDF,SavedJob,mon
       }
       const selectedModel=(isResume?process.env.RESUME_MODEL:process.env.COVER_LETTER_MODEL)?.trim()||model();
       stage='Generating with Gemini';
-      const result=await callAssistantAPI({model:selectedModel,systemInstruction:{parts:[{text:isResume?resumeInstruction:cleanup?cleanupInstruction:instruction}]},contents:[{role:'user',parts}],generationConfig:generationConfig(selectedModel,slots.reduce((n,slot)=>n+slot.text.length,0))},{apiKey:credential.apiKey,signal:controller.signal,metadata:{kind:isResume?'resume_tailoring':cleanup?'cover_letter_cleanup':'cover_letter_tailoring',referenceCount:references.length,visualReferenceCount:visualCount}});
+      const result=await callAssistantAPI({model:selectedModel,systemInstruction:{parts:[{text:isResume?resumeInstruction:cleanup?cleanupInstruction:instruction}]},contents:[{role:'user',parts}],generationConfig:generationConfig(selectedModel,slots.reduce((n,slot)=>n+slot.text.length,0))},{request:req,apiKey:credential.apiKey,signal:controller.signal,metadata:{kind:isResume?'resume_tailoring':cleanup?'cover_letter_cleanup':'cover_letter_tailoring',referenceCount:references.length,visualReferenceCount:visualCount}});
       apiDiagnostics=result.diagnostics;stage='Reading and validating generated draft';
       const response=(result.data.candidates?.[0]?.content?.parts||[]).filter(part=>!part.thought&&typeof part.text==='string').map(part=>part.text).join('');
       if(!response||response.length>100000||result.data.candidates?.[0]?.finishReason==='MAX_TOKENS')throw new Error('The AI draft was incomplete. Try a shorter template or fewer references.');
@@ -142,7 +143,7 @@ module.exports=function registerCoverLetterGeneration(app,auth,{PDF,SavedJob,mon
       const warnings=[...contextWarnings,...(Array.isArray(draft.warnings)?draft.warnings.filter(s=>typeof s==='string').slice(0,isResume?6:4).map(s=>s.slice(0,1000)):[])];
       if(!cleanup&&!phraseReuse.length)warnings.push(`No reused phrase could be verified against the template or supplied reference text. Compare the proposed wording with your previous ${isResume?'resumes':'letters'} before saving.`);
       if(references.some(file=>file.tags.includes('cover-letter')&&!phraseSources.has(String(file._id))))warnings.push('Additional PDF letters are provided to AI as wording references. Verified phrase notes below cover the template and readable text references only.');
-      const storedDraft={user,expires:Date.now()+3600000,templateId:String(template._id),updatedAt:String(template.updatedAt),slots,replacements,isWord,companyResearch};
+      const storedDraft={user,sessionId:String(req.accountSession._id),references:references.map(file=>({id:String(file._id),version:String(file.updatedAt)})),expires:Date.now()+3600000,templateId:String(template._id),updatedAt:String(template.updatedAt),slots,replacements,isWord,companyResearch};
       await Draft.create({_id:draftId,user,expiresAt:new Date(storedDraft.expires),payload:storedDraft});
       drafts.set(draftId,storedDraft);
       res.json({draftId,documentType,mode,slots,replacements,isWord,evidence:Array.isArray(draft.evidence)?draft.evidence.filter(s=>typeof s==='string').slice(0,30).map(s=>s.slice(0,1000)):[],warnings,phraseReuse,companyResearch});
@@ -165,7 +166,7 @@ module.exports=function registerCoverLetterGeneration(app,auth,{PDF,SavedJob,mon
       draft=drafts.get(req.body.draftId);
       if(!draft){const stored=await Draft.findOne({_id:req.body.draftId,user:req.user.userId,expiresAt:{$gt:new Date()}}).lean();if(stored){draft=stored.payload;drafts.set(req.body.draftId,draft)}}
     }catch(error){return res.status(503).json({message:'Could not load the saved draft. Keep this page open and retry saving.'})}
-    if(!draft||draft.user!==String(req.user.userId)||draft.expires<Date.now())return res.status(410).json({message:'This draft expired. Generate it again.'});
+    if(!draft||draft.user!==String(req.user.userId)||draft.sessionId!==String(req.accountSession._id)||draft.expires<Date.now())return res.status(410).json({message:'This draft expired. Generate it again.'});
     if(draft.saving)return res.status(409).json({message:'This draft is being saved.'});
     draft.saving=true;
     try{
@@ -174,6 +175,20 @@ module.exports=function registerCoverLetterGeneration(app,auth,{PDF,SavedJob,mon
       const name=typeof req.body.name==='string'?req.body.name.trim():'';if(!name||name.length>120)throw new Error('Enter a document name up to 120 characters.');
       const changes=req.body.replacements,allowed=new Map(draft.slots.map(s=>[s.id,s.text]));
       if(req.body.reviewed!==true||!Array.isArray(changes)||changes.length>600||new Set(changes.map(s=>s.id)).size!==changes.length||changes.some(s=>!allowed.has(s.id)||typeof s.text!=='string'||s.text.length>30000))throw new Error('Review the draft and use only the original template text regions.');
+      const references = await PDF.find({ user: draft.user, deletedAt: null, _id: { $in: draft.references.map(file => file.id) } }).select('tags updatedAt').lean();
+      const currentSources = new Map(references.map(file => [String(file._id), file]));
+      if (draft.references.some(ref => {
+        const file = currentSources.get(ref.id);
+        return !file || !file.tags?.some(tag => ['resume', 'cover-letter'].includes(tag)) || String(file.updatedAt) !== ref.version;
+      })) throw new Error('A selected reference changed or is unavailable. Generate a new draft.');
+      const reviewedDraft = new Map(draft.replacements.map(item => [item.id, item.text]));
+      const changed = changes.filter(item => item.text !== (reviewedDraft.get(item.id) ?? allowed.get(item.id)));
+      if (changed.length) {
+        if (Buffer.byteLength(JSON.stringify(changed)) > 180000) throw new Error('Review a shorter set of edits before saving.');
+        const credential = await credentials.resolve(draft.user);
+        if (!credential.apiKey) throw new Error('Connect Gemini to review the revised wording.');
+        await reviewCareerEdits(req, model(), { apiKey: credential.apiKey, signal: AbortSignal.timeout(25000) }, changed);
+      }
       let bytes=template.pdfData,annotations=[];
       if(draft.isWord){
         if(changes.some(item=>/[\r\n]/.test(item.text)))throw new Error('Keep the original Word paragraph breaks. Edit wording within its existing paragraphs to retain the template formatting.');
@@ -203,10 +218,13 @@ module.exports=function registerCoverLetterGeneration(app,auth,{PDF,SavedJob,mon
         for(const [index,lines]of editedLines)inherited[index]={...inherited[index],text:lines.join('\n')};
         annotations=[...inherited,...additions];
       }
+      await assertCurrent(req, 'generation');
+      const latestTemplate = await PDF.findOne({ _id: draft.templateId, user: draft.user, deletedAt: null }).select('updatedAt').lean();
+      if (!latestTemplate || String(latestTemplate.updatedAt) !== draft.updatedAt) throw new Error('The template changed before saving. Generate a new draft.');
       const file=await PDF.create({user:draft.user,name,originalName:name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-')+(draft.isWord?'.docx':'.pdf'),mimeType:draft.isWord?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf',pdfData:bytes,annotations,tags:[documentType,'ai-tailored']});
       draft.savedId=String(file._id);
       await Draft.updateOne({_id:req.body.draftId,user:req.user.userId},{$set:{'payload.savedId':draft.savedId}});
       const metadata=file.toObject();delete metadata.pdfData;delete metadata.originalBackup;res.status(201).json(metadata);
-    }catch(error){const message=safeMessage(error.message)||'Could not save this draft.';const details=diagnostic('save_failed',message,'Your reviewed draft is retained. Correct the issue and retry saving.',{stage:`Saving ${label}`,httpStatus:422});res.status(422).json({message,diagnostics:details})}finally{draft.saving=false}
+    }catch(error){if(error instanceof AssistantAPIError)return res.status(error.status).json({message:error.message,diagnostics:error.diagnostics});const message=safeMessage(error.message)||'Could not save this draft.';const details=diagnostic('save_failed',message,'Your reviewed draft is retained. Correct the issue and retry saving.',{stage:`Saving ${label}`,httpStatus:422});res.status(422).json({message,diagnostics:details})}finally{draft.saving=false}
   });
 };

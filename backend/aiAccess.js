@@ -22,14 +22,24 @@ function restrictContext(context,access){
   if(!access.documentLibrary||!access.resumes||!access.notes||!access.documentFiles){for(const entry of context.calendar||[])delete entry.documentIds;}
   return context;
 }
-function registerAIAccess(app,auth,User){
+function registerAIAccess(app,auth,User,accountSessions){
   app.get('/api/account/ai-access',auth,async(req,res)=>{try{const user=await User.findById(req.user.userId).select('aiAccess').lean();if(!user)return res.status(404).json({message:'Account not found.'});res.json(normalize(user.aiAccess));}catch{res.status(500).json({message:'Could not load AI access settings.'});}});
   app.put('/api/account/ai-access',auth,async(req,res)=>{
     if(!req.body||Array.isArray(req.body)||!Object.keys(req.body).length||Object.entries(req.body).some(([key,value])=>!keys.includes(key)||typeof value!=='boolean'))return res.status(400).json({message:'Choose valid AI access settings.'});
     try{const update=Object.fromEntries(Object.entries(req.body).map(([key,value])=>[`aiAccess.${key}`,value]));const user=await User.findByIdAndUpdate(req.user.userId,{$set:update},{new:true}).select('aiAccess').lean();if(!user)return res.status(404).json({message:'Account not found.'});res.json(normalize(user.aiAccess));}catch{res.status(500).json({message:'Could not save AI access settings.'});}
   });
   return feature=>async(req,res,next)=>{
-    try{const user=await User.findById(req.user.userId).select('aiAccess').lean();if(!user)return res.status(404).json({message:'Account not found.'});const access=normalize(user.aiAccess);if(!access.enabled||(feature&&!access[feature]))return res.status(403).json({message:'This AI feature is disabled in Account → AI access.'});req.aiAccess=access;next();}catch{res.status(503).json({message:'Could not verify AI access settings. No AI request was sent.'});}
+    req.refreshAIAccess = async () => {
+      if (!req.accountSession || !await accountSessions.isActive(req.accountSession._id)) return null;
+      const user = await User.findById(req.user.userId).select('aiAccess deactivatedAt approvalPending').lean();
+      return user && !user.deactivatedAt && !user.approvalPending ? normalize(user.aiAccess) : null;
+    };
+    try {
+      const access = await req.refreshAIAccess();
+      if (!access?.enabled || (feature && !access[feature])) return res.status(403).json({ message: 'This AI feature is disabled in Account → AI access.' });
+      req.aiAccess = access;
+      next();
+    } catch { res.status(503).json({ message: 'Could not verify AI access settings. No AI request was sent.' }); }
   };
 }
 module.exports={normalize,category,restrictRequest,restrictContext,registerAIAccess};

@@ -1,4 +1,6 @@
-const { callAssistantAPI, AssistantAPIError, safeMessage } = require('./assistantDiagnostics');
+const { callAssistantAPI } = require('./aiProvider');
+const { AssistantAPIError, safeMessage } = require('./assistantDiagnostics');
+const multer = require('multer');
 const { validDay } = require('./calendarEntries');
 const { generationConfig } = require('./coverLetterPrompt');
 
@@ -30,12 +32,15 @@ const responseSchema = {
   }
 };
 
-module.exports = function registerClassScheduleImport(app, auth, upload, credentials, model) {
+module.exports = function registerClassScheduleImport(app, auth, credentials, model, requireAIAccess) {
   const active = new Set();
-  app.get('/api/calendar/class-schedule/import', auth, (_req, res) => {
+  const upload = multer({ storage: multer.memoryStorage(), limits: {
+    fileSize: 10 * 1024 * 1024, files: 1, fields: 1, fieldSize: 240000, parts: 3, headerPairs: 32,
+  } }).single('schedule');
+  app.get('/api/calendar/class-schedule/import', auth, requireAIAccess('recognition'), (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ version: 2, acceptsExtractedText: true });
   });
-  app.post('/api/calendar/class-schedule/import', auth, upload.single('schedule'), async (req, res) => {
+  app.post('/api/calendar/class-schedule/import', auth, requireAIAccess('recognition'), upload, async (req, res) => {
     const userId = String(req.user.userId);
     const file = req.file?.buffer;
     const scheduleText = typeof req.body?.scheduleText === 'string' ? req.body.scheduleText.trim() : '';
@@ -62,7 +67,7 @@ module.exports = function registerClassScheduleImport(app, auth, upload, credent
           ? [{ text: `Schedule text extracted from the uploaded file. Tabs may separate columns.\n\n${scheduleText}` }]
           : [{ text: 'Extract the class meetings for review.' }, { inlineData: { mimeType, data: file.toString('base64') } }] }],
         generationConfig: { ...generationConfig(modelName, 12000), maxOutputTokens: 8192, responseSchema }
-      }, { apiKey: credential.apiKey, signal: controller.signal, metadata: { kind: 'class_schedule_import' } });
+      }, { request: req, apiKey: credential.apiKey, signal: controller.signal, metadata: { kind: 'class_schedule_import' } });
       const candidate = result.data.candidates?.[0];
       const finishReason = safeMessage(candidate?.finishReason, [credential.apiKey]);
       const responseDetails = { ...result.diagnostics, category: 'invalid_response', code: finishReason };

@@ -76,7 +76,7 @@ export default function ClassScheduleImport({ token, disabled, onReview }) {
 
   return <details className="calendar-repeat">
     <summary>Import class schedule from PDF or screenshot</summary>
-    <p>Text is extracted on this device when possible. Gemini receives the extracted text or the original file if local reading is unavailable. Review and save each class separately.</p>
+    <p>Text is extracted on this device when possible. Gemini receives the extracted text or original file for safety review and schedule extraction. Review and save each class separately.</p>
     <label>Schedule file <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" disabled={busy || disabled} onChange={event => {
       const file = event.currentTarget.files[0]
       if (!file) return

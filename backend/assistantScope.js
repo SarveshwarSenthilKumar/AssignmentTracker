@@ -14,7 +14,7 @@ function scopePayload(request, context, model) {
 function scopeAllowed(data) {
   if(data.candidates?.[0]?.finishReason!=='STOP')return false;
   const text=(data.candidates?.[0]?.content?.parts||[]).filter(part=>!part.thought&&typeof part.text==='string').map(part=>part.text).join('').trim();
-  try { return JSON.parse(text).allowed===true; } catch { return false; }
+  try { const result=JSON.parse(text);return result.allowed===true&&Object.keys(result).length===1; } catch { return false; }
 }
 
 module.exports={APP_SCOPE,OUT_OF_SCOPE_REPLY,scopePayload,scopeAllowed};

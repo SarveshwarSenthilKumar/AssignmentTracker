@@ -25,9 +25,19 @@ export default function PDFCleanup({open,onClose,pdfId,token,page,onPrepare,onAp
       setDraft({...data,snapshot,replacements:data.replacements.map(item=>({...item,selected:true}))});setNotice(data.replacements.length?'Review the proposed changes before applying.':'No text changes were suggested.')
     }catch(error){if(!request.signal.aborted)setError({message:error.message,diagnostics:{source:'browser',stage:'PDF cleanup',timestamp:new Date().toISOString(),...error.diagnostics}})}finally{if(controller.current===request){setBusy(false);setNotice(previous=>request.signal.aborted?'Cleanup canceled.':previous)}}
   }
-  const apply=()=>{
-    try{onApply(draft.snapshot,draft.replacements.filter(item=>item.selected));setDraft(null);setError(null);setNotice('Cleanup applied. Use Undo or Ctrl+Z to revert; changes use the editor’s usual save flow.')}
-    catch(error){setError({message:error.message,diagnostics:{source:'browser',stage:'Applying PDF cleanup',timestamp:new Date().toISOString()}})}
+  const apply=async()=>{
+    if(busy||!draft?.proposalId)return
+    const request=new AbortController();controller.current=request;setBusy(true);setError(null)
+    try{
+      const response=await fetch(`/api/pdfs/${pdfId}/cleanup/confirm`,{method:'POST',signal:request.signal,
+        headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+        body:JSON.stringify({proposalId:draft.proposalId,selected:draft.replacements.filter(item=>item.selected).map(item=>item.id)})})
+      const data=await readApiJson(response)
+      if(!response.ok)throw new Error(data.message||'Could not verify these edits.')
+      if(request.signal.aborted)return
+      onApply(draft.snapshot,data.replacements);setDraft(null);setNotice('Cleanup applied. Use Undo or Ctrl+Z to revert.')
+    }catch(error){if(!request.signal.aborted)setError({message:error.message,diagnostics:{source:'browser',stage:'Applying PDF cleanup',timestamp:new Date().toISOString()}})}
+    finally{if(controller.current===request)setBusy(false)}
   }
   if(!open)return null
   return <aside className="pdf-cleanup" aria-label="Clean up PDF" data-keep-text-active>
@@ -35,12 +45,12 @@ export default function PDFCleanup({open,onClose,pdfId,token,page,onPrepare,onAp
     <p>Describe what to fix. AI proposes text corrections while keeping the original fonts, sizes and positions. Ink, drawings and images stay unchanged.</p>
     <form onSubmit={generate}><label>Scope<select value={scope} disabled={busy} onChange={event=>{reset();setScope(event.target.value)}}><option value="page">Current page ({page})</option><option value="document">Whole PDF (up to 20 pages)</option></select></label>
       <label>Your comments<textarea ref={input} rows={5} value={comments} maxLength={6000} required disabled={busy} onChange={event=>{reset();setComments(event.target.value)}} placeholder="Fix typos, tidy punctuation, and clarify the second paragraph. Keep my wording and all equations."/></label>
-      <p>Only editable text from this scope and your comments are sent to your configured AI.</p><button type="submit" disabled={busy||!comments.trim()}>{busy?'Preparing cleanup…':'Prepare cleanup'}</button>{busy&&<button type="button" onClick={()=>controller.current?.abort()}>Cancel</button>}
+      <p>Editable text from this scope and your comments go to Gemini for safety review and cleanup.</p><button type="submit" disabled={busy||!comments.trim()}>{busy?'Preparing cleanup…':'Prepare cleanup'}</button>{busy&&<button type="button" onClick={()=>controller.current?.abort()}>Cancel</button>}
     </form>
     {notice&&<p role="status">{notice}</p>}{error&&<CoverLetterError error={error}/>}
     {draft&&<section><h3>Review changes</h3>{draft.warnings?.map((warning,index)=><p key={index}>{warning}</p>)}
-      {draft.replacements.map((item,index)=><div className="pdf-cleanup-change" key={item.id}><label className="pdf-cleanup-check"><input type="checkbox" checked={item.selected} onChange={event=>setDraft(previous=>({...previous,replacements:previous.replacements.map((value,n)=>n===index?{...value,selected:event.target.checked}:value)}))}/>Page {draft.snapshot.texts.find(text=>text.id===item.id)?.page} · Include change</label><blockquote>{draft.snapshot.texts.find(text=>text.id===item.id)?.text}</blockquote><textarea aria-label={`Replacement ${index+1}`} rows={3} maxLength={6000} value={item.text} onChange={event=>setDraft(previous=>({...previous,replacements:previous.replacements.map((value,n)=>n===index?{...value,text:event.target.value}:value)}))}/>{item.reason&&<p>{item.reason}</p>}</div>)}
-      {!!draft.replacements.length&&<button type="button" disabled={!draft.replacements.some(item=>item.selected)} onClick={apply}>Apply selected changes</button>}
+      {draft.replacements.map((item,index)=><div className="pdf-cleanup-change" key={item.id}><label className="pdf-cleanup-check"><input type="checkbox" checked={item.selected} disabled={busy} onChange={event=>setDraft(previous=>({...previous,replacements:previous.replacements.map((value,n)=>n===index?{...value,selected:event.target.checked}:value)}))}/>Page {draft.snapshot.texts.find(text=>text.id===item.id)?.page} · Include change</label><blockquote>{draft.snapshot.texts.find(text=>text.id===item.id)?.text}</blockquote><textarea aria-label={`Replacement ${index+1}`} rows={3} value={item.text} readOnly/>{item.reason&&<p>{item.reason}</p>}</div>)}
+      {!!draft.replacements.length&&<button type="button" disabled={busy||!draft.replacements.some(item=>item.selected)} onClick={apply}>Apply selected changes</button>}
     </section>}
   </aside>
 }

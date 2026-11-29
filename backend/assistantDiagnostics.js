@@ -51,13 +51,14 @@ async function callAssistantAPI(payload,{apiKey,signal,fetcher=fetch,traceId=ran
   const started=Date.now(),base={traceId,model:safeMessage(model,[apiKey]),stage:'gemini',...metadata};
   const body = {
     ...requestBody,
+    store: false,
     systemInstruction: {
       ...systemInstruction,
       parts: [{ text: SAFETY_INSTRUCTIONS }, ...(systemInstruction?.parts ?? [])]
     }
   };
   const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.replace(/^models\//,''))}:generateContent`;
-  const request={method:'POST',headers:{'x-goog-api-key':apiKey.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal};
+  const request={method:'POST',redirect:'error',headers:{'x-goog-api-key':apiKey.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal};
   let response;
   let data;
   let attempts=0;
