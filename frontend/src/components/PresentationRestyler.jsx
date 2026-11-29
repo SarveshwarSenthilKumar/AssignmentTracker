@@ -5,11 +5,20 @@ import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, 
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
+const recipeFor = style => ({ style, decoration: 'bold', custom: quickMakeover(style) })
+
+function foregroundFor(color) {
+  const [red, green, blue] = color.match(/../g).map(pair => {
+    const channel = Number.parseInt(pair, 16) / 255
+    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4
+  })
+  return .2126 * red + .7152 * green + .0722 * blue > .179 ? '#000' : '#fff'
+}
+
 export default function PresentationRestyler() {
   const [file, setFile] = useState(null)
-  const [style, setStyle] = useState('neon')
-  const [decoration, setDecoration] = useState('bold')
-  const [custom, setCustom] = useState(() => quickMakeover('neon'))
+  const [recipe, setRecipe] = useState(() => recipeFor('neon'))
+  const { style, decoration, custom } = recipe
   const [progress, setProgress] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -18,18 +27,14 @@ export default function PresentationRestyler() {
   const sampleAccents = slideAccents(decoration, custom.pattern, custom.wash, true)
   const busy = progress !== null
 
-  function customize(changes) {
-    setCustom(previous => ({ ...previous, ...changes }))
+  function changeRecipe(update) {
+    setRecipe(update)
     setResult(null)
     setError('')
   }
 
-  function choosePreset(value) {
-    setStyle(value)
-    setDecoration('bold')
-    setCustom(quickMakeover(value))
-    setResult(null)
-    setError('')
+  function customize(changes) {
+    changeRecipe(previous => ({ ...previous, custom: { ...previous.custom, ...changes } }))
   }
 
   function chooseFile(value) {
@@ -44,14 +49,15 @@ export default function PresentationRestyler() {
     setFile(value)
   }
 
-  async function generate(nextStyle = style, nextDecoration = decoration, options = custom) {
+  async function generate(selected = recipe) {
     if (!file || lock.current) return
     lock.current = true
     setError('')
     setResult(null)
     setProgress(0)
     try {
-      setResult(await restylePresentation(file, nextStyle, nextDecoration, setProgress, options))
+      const deck = await restylePresentation(file, selected.style, selected.decoration, setProgress, selected.custom)
+      setResult({ ...deck, designName: slideStyles[selected.style].label })
     } catch (failure) {
       setError(failure.message || 'Could not restyle this presentation.')
     } finally {
@@ -64,8 +70,9 @@ export default function PresentationRestyler() {
     if (lock.current) return
     const choices = Object.keys(slideStyles).filter(value => value !== style)
     const nextStyle = choices[Math.floor(Math.random() * choices.length)]
-    choosePreset(nextStyle)
-    if (file) void generate(nextStyle, 'bold', quickMakeover(nextStyle))
+    const next = recipeFor(nextStyle)
+    changeRecipe(next)
+    if (file) void generate(next)
   }
 
   async function download() {
@@ -85,13 +92,14 @@ export default function PresentationRestyler() {
           disabled={busy} onChange={event => { chooseFile(event.target.files[0]); event.target.value = '' }}/>
       </label>
       <div className="slide-restyler-quick">
-        <label>Ready-made design <select value={style} disabled={busy} onChange={event => choosePreset(event.target.value)}>
+        <label>Ready-made design <select value={style} disabled={busy} onChange={event => changeRecipe(recipeFor(event.target.value))}>
           {Object.entries(slideStyles).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
         </select></label>
         <p>{design.description}</p>
         <div className="slide-restyler-quick-actions">
-          <button className="slide-restyler-primary" type="submit" disabled={!file || busy}>
-            <Sparkles aria-hidden="true" size={18}/>{busy ? 'Restyling…' : 'Make it creative'}
+          <button className="slide-restyler-primary" type="submit" disabled={!file || busy}
+            style={{ '--restyle-button-bg': '#' + design.colors[0], '--restyle-button-text': foregroundFor(design.colors[0]) }}>
+            <Sparkles aria-hidden="true" size={18}/>{busy ? 'Applying ' + design.label + '…' : 'Apply ' + design.label}
           </button>
           <button type="button" disabled={busy} onClick={surprise}><Shuffle size={17} aria-hidden="true"/>Surprise me</button>
         </div>
@@ -102,7 +110,7 @@ export default function PresentationRestyler() {
           <legend>Decoration intensity</legend>
           <div className="slide-restyler-options">{Object.entries(decorationLevels).map(([value, label]) =>
             <label key={value}><input type="radio" name="slide-decoration" value={value} checked={decoration === value}
-              onChange={() => { setDecoration(value); setResult(null); setError('') }}/>{label}</label>
+              onChange={() => changeRecipe(previous => ({ ...previous, decoration: value }))}/>{label}</label>
           )}</div>
         </fieldset>
       <fieldset className="slide-restyler-custom" disabled={busy}>
@@ -134,13 +142,13 @@ export default function PresentationRestyler() {
           onChange={event => customize({ replaceFonts: event.target.checked })}/> Replace fonts set directly on slides</label>
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.vary}
           onChange={event => customize({ vary: event.target.checked })}/> Rotate coordinated accents across slides</label>
-        <button type="button" onClick={() => choosePreset(style)}>Reset to design defaults</button>
+        <button type="button" onClick={() => changeRecipe(recipeFor(style))}>Reset to design defaults</button>
       </fieldset>
       <p>This runs in your browser. Replacing fonts set directly on slides may change line breaks.</p>
       </details>
       {busy && <div role="status">{progress > 0 ? 'Packaging PowerPoint · ' + progress + '%' : 'Reading slides and applying the style…'}</div>}
       {result && <div className="slide-restyler-result" role="status">
-        <span>{result.slideCount} {result.slideCount === 1 ? 'slide' : 'slides'} ready</span>
+        <span>{result.designName} · {result.slideCount} {result.slideCount === 1 ? 'slide' : 'slides'} ready</span>
         <button type="button" onClick={download}><Download size={18} aria-hidden="true"/>Download PPTX</button>
       </div>}
       {error && <p role="alert">{error}</p>}

@@ -8,7 +8,7 @@
 .slide-restyler-options label,.slide-restyler button { display:inline-flex; align-items:center; gap:7px; padding:8px 12px; border:1px solid var(--border,#405166); border-radius:var(--radius-control,8px); cursor:pointer; }
 .slide-restyler-options label:has(input:checked) { border-color:var(--accent,#849eba); }
 .slide-restyler button:disabled { opacity:.56; cursor:default; }
-.slide-restyler-primary { justify-self:start; background:var(--accent-solid,#526c83); color:#fff; }
+.slide-restyler .slide-restyler-primary { justify-self:start; background:var(--restyle-button-bg,var(--accent-solid,#526c83)); color:var(--restyle-button-text,#fff); border-color:var(--restyle-button-bg,transparent); }
 .slide-restyler-preview h2 { margin:0; font-weight:650; }
 .slide-restyler-sample { aspect-ratio:16 / 9; display:grid; align-content:center; gap:12px; padding:8%; border-radius:8px; position:relative; overflow:hidden; background:#f8fafc; color:var(--slide-color); }
 .slide-restyler-sample div { font-size:clamp(1.35rem,3vw,2.4rem); font-weight:700; line-height:1.08; }
