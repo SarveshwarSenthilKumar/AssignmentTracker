@@ -1,20 +1,33 @@
 import { useRef, useState } from 'react'
 import { Download, Presentation, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
-import { decorationLevels, maxDeckMegabytes, restylePresentation, slideStyles } from '../lib/presentationRestyler'
+import { decorationLevels, decorationPatterns, maxDeckMegabytes, resolveSlideStyle, restylePresentation, slideAccents, slideFonts, slideStyles } from '../lib/presentationRestyler'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
 export default function PresentationRestyler() {
   const [file, setFile] = useState(null)
   const [style, setStyle] = useState('polished')
-  const [decoration, setDecoration] = useState('subtle')
+  const [decoration, setDecoration] = useState('accented')
+  const [custom, setCustom] = useState({ pattern: 'bands', wash: false, replaceFonts: false })
   const [progress, setProgress] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const lock = useRef(false)
-  const design = slideStyles[style]
+  const design = resolveSlideStyle(style, custom)
+  const sampleAccents = slideAccents(decoration, custom.pattern, custom.wash, true)
   const busy = progress !== null
+
+  function customize(changes) {
+    setCustom(previous => ({ ...previous, ...changes }))
+    setResult(null)
+    setError('')
+  }
+
+  function choosePreset(value) {
+    setStyle(value)
+    customize({ colors: undefined, title: undefined, body: undefined })
+  }
 
   function chooseFile(value) {
     if (lock.current || !value) return
@@ -36,7 +49,7 @@ export default function PresentationRestyler() {
     setResult(null)
     setProgress(0)
     try {
-      setResult(await restylePresentation(file, style, decoration, setProgress))
+      setResult(await restylePresentation(file, style, decoration, setProgress, custom))
     } catch (failure) {
       setError(failure.message || 'Could not restyle this presentation.')
     } finally {
@@ -62,10 +75,10 @@ export default function PresentationRestyler() {
           disabled={busy} onChange={event => { chooseFile(event.target.files[0]); event.target.value = '' }}/>
       </label>
       <fieldset disabled={busy}>
-        <legend>Professionalism</legend>
+        <legend>Professionalism and style</legend>
         <div className="slide-restyler-options">{Object.entries(slideStyles).map(([value, option]) =>
           <label key={value}><input type="radio" name="slide-professionalism" value={value} checked={style === value}
-            onChange={() => { setStyle(value); setResult(null); setError('') }}/>{option.label}</label>
+            onChange={() => choosePreset(value)}/>{option.label}</label>
         )}</div>
         <p>{design.description}</p>
       </fieldset>
@@ -75,6 +88,36 @@ export default function PresentationRestyler() {
           <label key={value}><input type="radio" name="slide-decoration" value={value} checked={decoration === value}
             onChange={() => { setDecoration(value); setResult(null); setError('') }}/>{label}</label>
         )}</div>
+      </fieldset>
+      <fieldset className="slide-restyler-custom" disabled={busy}>
+        <legend>Customize</legend>
+        <label>Accent layout <select value={custom.pattern} disabled={decoration === 'none'}
+          onChange={event => customize({ pattern: event.target.value })}>
+          {Object.entries(decorationPatterns).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <div className="slide-restyler-fonts">
+          <label>Heading font <select value={design.title} onChange={event => customize({ title: event.target.value })}>
+            {slideFonts.map(font => <option key={font}>{font}</option>)}
+          </select></label>
+          <label>Body font <select value={design.body} onChange={event => customize({ body: event.target.value })}>
+            {slideFonts.map(font => <option key={font}>{font}</option>)}
+          </select></label>
+        </div>
+        <div className="slide-restyler-palette" role="group" aria-label="Custom accent colors">
+          {design.colors.map((color, index) => <label key={index}>Accent {index + 1}
+            <input type="color" value={'#' + color} onChange={event => {
+              const colors = [...design.colors]
+              colors[index] = event.target.value.slice(1)
+              customize({ colors })
+            }}/>
+          </label>)}
+        </div>
+        <label className="slide-restyler-check"><input type="checkbox" checked={custom.wash}
+          onChange={event => customize({ wash: event.target.checked })}/> Add a soft background tint</label>
+        <label className="slide-restyler-check"><input type="checkbox" checked={custom.replaceFonts}
+          onChange={event => customize({ replaceFonts: event.target.checked })}/> Replace fonts set directly on slides</label>
+        <button type="button" onClick={() => customize({ colors: undefined, title: undefined, body: undefined,
+          pattern: 'bands', wash: false, replaceFonts: false })}>Reset customization</button>
       </fieldset>
       <p>This runs in your browser. Your slide content and layout are carried into a new PowerPoint file.</p>
       <button className="slide-restyler-primary" type="submit" disabled={!file || busy}>
@@ -90,15 +133,18 @@ export default function PresentationRestyler() {
     <div className="slide-restyler-preview">
       {result ? <RestyledSlidePreview deck={result}/> : <>
       <h2>Style preview</h2>
-      <div className={'slide-restyler-sample slide-restyler-sample-' + decoration}
-        style={{ '--slide-color': '#' + design.colors[0], '--slide-accent': '#' + design.colors[1] }}>
+      <div className="slide-restyler-sample" style={{ '--slide-color': '#' + design.colors[0] }}>
+        {sampleAccents.map((accent, index) => <span key={index} className="slide-restyler-sample-accent" aria-hidden="true" style={{
+          left: accent.x * 100 + '%', top: accent.y * 100 + '%', width: accent.w * 100 + '%', height: accent.h * 100 + '%',
+          opacity: accent.opacity, backgroundColor: '#' + design.colors[accent.color], borderRadius: accent.geometry === 'ellipse' ? '50%' : undefined,
+        }}/>)}
         <div style={{ fontFamily: design.title + ', sans-serif' }}>Presentation title</div>
         <p style={{ fontFamily: design.body + ', sans-serif' }}>A sample of the theme’s typography and accents.</p>
       </div>
       <div className="slide-restyler-swatches" aria-hidden="true">{design.colors.map(color =>
         <span key={color} style={{ backgroundColor: '#' + color }}/>
       )}</div>
-      <p>Theme colors and fonts apply to slide elements that use the deck’s theme.</p>
+      <p>Theme colors follow the original slide’s styling. Replacing custom fonts may change line breaks.</p>
       </>}
     </div>
   </section>

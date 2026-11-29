@@ -13,9 +13,6 @@
 .slide-restyler-sample { aspect-ratio:16 / 9; display:grid; align-content:center; gap:12px; padding:8%; border-radius:8px; position:relative; overflow:hidden; background:#f8fafc; color:var(--slide-color); }
 .slide-restyler-sample div { font-size:clamp(1.35rem,3vw,2.4rem); font-weight:700; line-height:1.08; }
 .slide-restyler-sample p { color:#374151; }
-.slide-restyler-sample-subtle::after,.slide-restyler-sample-accented::after { content:''; position:absolute; inset:auto 0 0; height:1.2%; background:var(--slide-color); }
-.slide-restyler-sample-subtle::after { height:.6%; }
-.slide-restyler-sample-accented::before { content:''; position:absolute; inset:0 auto auto 0; height:1.2%; width:22%; background:var(--slide-accent); }
 .slide-restyler-swatches { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
 .slide-restyler-swatches span { height:10px; border-radius:4px; }
 .slide-restyler-result { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
@@ -31,3 +28,14 @@
 .restyled-deck-item { position:absolute; overflow:hidden; color:#171d25; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.12; }
 .restyled-deck-item img { display:block; width:100%; height:100%; object-fit:fill; }
 @media(max-width:760px) { .slide-restyler:has(.restyled-deck-preview) { grid-template-columns:1fr; } }
+
+.slide-restyler-custom { display:grid; gap:10px; }
+.slide-restyler-custom label { display:grid; gap:4px; }
+.slide-restyler-custom select { max-width:100%; padding:6px; border:1px solid var(--border,#405166); border-radius:6px; }
+.slide-restyler-fonts,.slide-restyler-palette { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.slide-restyler-palette { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.slide-restyler-palette input { width:100%; height:32px; cursor:pointer; }
+.slide-restyler-custom .slide-restyler-check { display:flex; align-items:center; gap:8px; }
+.slide-restyler-custom button { justify-self:start; }
+.slide-restyler-sample-accent { position:absolute; pointer-events:none; }
+.slide-restyler-sample div,.slide-restyler-sample p { position:relative; z-index:1; }

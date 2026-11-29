@@ -12,7 +12,12 @@ function fill(node, palette) {
   const color = child(child(node, 'solidFill'), 'srgbClr')
   const system = child(child(node, 'solidFill'), 'sysClr')
   const scheme = child(child(node, 'solidFill'), 'schemeClr')
-  return hex(attr(color, 'val')) || hex(attr(system, 'lastClr')) || palette[attr(scheme, 'val')]
+  const value = hex(attr(color, 'val')) || hex(attr(system, 'lastClr')) || palette[attr(scheme, 'val')]
+  const alpha = attr(child(color || system || scheme, 'alpha'), 'val')
+  if (value && alpha !== null && alpha !== undefined && Number.isFinite(Number(alpha))) {
+    return value + Math.round(Math.max(0, Math.min(100000, Number(alpha))) * 255 / 100000).toString(16).padStart(2, '0')
+  }
+  return value
 }
 
 function rectangle(node) {
@@ -130,7 +135,7 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
         return { align, runs }
       })
       const color = fill(child(node, 'spPr'), palette)
-      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs })
+      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, ellipse: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') === 'ellipse' })
     }
     return { size, background, items }
   }
