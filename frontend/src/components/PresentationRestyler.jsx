@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
 import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideAccents, slideFonts, slideStyles } from '../lib/presentationRestyler'
+import { patternArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
@@ -24,7 +25,10 @@ export default function PresentationRestyler() {
   const [error, setError] = useState('')
   const lock = useRef(false)
   const design = resolveSlideStyle(style, custom)
-  const sampleAccents = slideAccents(decoration, custom.pattern, custom.wash, true)
+  const sampleAccents = [
+    ...slideAccents(decoration, custom.pattern, custom.wash, true),
+    ...patternArtwork(decoration, custom.pattern, [{ x: .07, y: .28, w: .83, h: .44 }], { width: 1, height: 1 }),
+  ]
   const busy = progress !== null
 
   function changeRecipe(update) {
@@ -159,7 +163,9 @@ export default function PresentationRestyler() {
       <div className="slide-restyler-sample" style={{ '--slide-color': '#' + design.colors[0] }}>
         {sampleAccents.map((accent, index) => <span key={index} className="slide-restyler-sample-accent" aria-hidden="true" style={{
           left: accent.x * 100 + '%', top: accent.y * 100 + '%', width: accent.w * 100 + '%', height: accent.h * 100 + '%',
-          opacity: accent.opacity, clipPath: accent.geometry === 'rtTriangle' ? 'polygon(0 0, 0 100%, 100% 100%)' : undefined, backgroundColor: '#' + design.colors[accent.color], borderRadius: accent.geometry === 'ellipse' ? '50%' : undefined,
+          opacity: accent.opacity, clipPath: accent.geometry === 'rtTriangle' ? 'polygon(0 0, 0 100%, 100% 100%)' : undefined, background: accent.blend === undefined ? '#' + design.colors[accent.color]
+            : 'linear-gradient(135deg, #' + design.colors[accent.color] + ', #' + design.colors[accent.blend] + ')',
+          borderRadius: accent.geometry === 'ellipse' ? '50%' : undefined,
         }}/>)}
         <div style={{ fontFamily: design.title + ', sans-serif' }}>Presentation title</div>
         <p style={{ fontFamily: design.body + ', sans-serif' }}>A sample of the theme’s typography and accents.</p>

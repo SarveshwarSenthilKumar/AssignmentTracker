@@ -54,7 +54,7 @@ export default function RestyledSlidePreview({ deck }) {
         left: (bounds.x / slide.size.width) * 100 + '%', top: (bounds.y / slide.size.height) * 100 + '%',
         width: (bounds.width / slide.size.width) * 100 + '%', height: (bounds.height / slide.size.height) * 100 + '%',
         padding: !image && paragraphs?.length ? insets.map(value => 100 * value / slide.size.width + 'cqw').join(' ') : undefined,
-        backgroundColor: color, borderRadius: geometry === 'ellipse' ? '50%' : undefined,
+        background: color, borderRadius: geometry === 'ellipse' ? '50%' : undefined,
         clipPath: geometry === 'rtTriangle' ? 'polygon(0 0, 0 100%, 100% 100%)' : undefined, transform: 'rotate(' + bounds.rotation + 'deg)',
       }}>
         {image ? <SlideImage blob={image} crop={crop}/> : paragraphs.map(({ align, runs }, paragraphIndex) => <div key={paragraphIndex} style={{ textAlign: align }}>

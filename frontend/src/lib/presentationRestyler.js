@@ -1,4 +1,5 @@
 import { avoidContent, improveSlideLayout } from './slideLayout'
+import { patternArtwork } from './slideArtwork'
 
 const MB = 1024 * 1024
 export const maxDeckMegabytes = 32
@@ -241,7 +242,7 @@ function restyleTheme(xml, style) {
   }
 }
 
-function addAccent(tree, id, color, accent, size, anchor) {
+function addAccent(tree, id, colors, accent, size, anchor) {
   const x = Math.round(accent.x * size.width), y = Math.round(accent.y * size.height)
   const width = Math.max(1, Math.round(accent.w * size.width)), height = Math.max(1, Math.round(accent.h * size.height))
   const shape = add(tree, presentation, 'p:sp')
@@ -255,15 +256,24 @@ function addAccent(tree, id, color, accent, size, anchor) {
   add(transform, drawing, 'a:ext', { cx: width, cy: height })
   const geometry = add(properties, drawing, 'a:prstGeom', { prst: accent.geometry })
   add(geometry, drawing, 'a:avLst')
-  const fill = add(properties, drawing, 'a:solidFill')
-  const pigment = add(fill, drawing, 'a:srgbClr', { val: color })
-  if (accent.opacity < 1) add(pigment, drawing, 'a:alpha', { val: Math.round(accent.opacity * 100000) })
+  const paint = (parent, index) => {
+    const pigment = add(parent, drawing, 'a:srgbClr', { val: colors[index] })
+    if (accent.opacity < 1) add(pigment, drawing, 'a:alpha', { val: Math.round(accent.opacity * 100000) })
+  }
+  if (accent.blend === undefined) paint(add(properties, drawing, 'a:solidFill'), accent.color)
+  else {
+    const gradient = add(properties, drawing, 'a:gradFill', { rotWithShape: '1' })
+    const stops = add(gradient, drawing, 'a:gsLst')
+    paint(add(stops, drawing, 'a:gs', { pos: 0 }), accent.color)
+    paint(add(stops, drawing, 'a:gs', { pos: 100000 }), accent.blend)
+    add(gradient, drawing, 'a:lin', { ang: 2700000, scaled: '1' })
+  }
   add(add(properties, drawing, 'a:ln'), drawing, 'a:noFill')
   anchor.after(shape)
   return shape
 }
 
-function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context) {
+function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context, level, pattern) {
   const tree = nodes(xml, presentation, 'spTree')[0]
   if (!tree) return
   if (replaceFonts) {
@@ -276,11 +286,14 @@ function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context)
     }
   }
   const occupied = improveSlideLayout(xml, layouts, size, style, context)
-  accents = accents.filter(accent => avoidContent(accent, occupied, size))
+  accents = [
+    ...accents.filter(accent => avoidContent(accent, occupied, size)),
+    ...patternArtwork(level, pattern, occupied, size),
+  ]
   let anchor = [...tree.children].find(node => node.localName === 'grpSpPr')
   let id = nodes(xml, presentation, 'cNvPr').reduce((max, node) => Math.max(max, Number(node.getAttribute('id')) || 0), 0)
   if (!anchor || id + accents.length >= 4294967295) return
-  for (const accent of accents) anchor = addAccent(tree, ++id, style.colors[accent.color], accent, size, anchor)
+  for (const accent of accents) anchor = addAccent(tree, ++id, style.colors, accent, size, anchor)
 }
 
 export async function restylePresentation(file, styleName, decoration, onProgress = () => {}, options = {}) {
@@ -340,9 +353,10 @@ export async function restylePresentation(file, styleName, decoration, onProgres
   } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
   for (const path of slidePaths) {
     const index = slidePositions.get(path)
-    const accents = slideAccents(decoration, layoutForSlide(pattern, index, options.vary), options.wash, index === 0)
+    const slidePattern = layoutForSlide(pattern, index, options.vary)
+    const accents = slideAccents(decoration, slidePattern, options.wash, index === 0)
     const layouts = await preview.layoutsFor(path).catch(() => [])
-    await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts, layouts, context))
+    await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts, layouts, context, decoration, slidePattern))
   }
   const blob = await zip.generateAsync({
     type: 'blob', compression: 'DEFLATE',

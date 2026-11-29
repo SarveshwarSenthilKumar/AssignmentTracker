@@ -110,9 +110,9 @@ function heightFor(info, width, scale, context) {
 }
 
 function fit(info, box, context, moved = false) {
-  if (box.w < EMU_PER_POINT * 10 || box.h < EMU_PER_POINT * 8) return
+  if (box.w < EMU_PER_POINT * 10 || box.h < EMU_PER_POINT * 8) return box
   const body = child(info.body, 'bodyPr')
-  if (!body) return
+  if (!body) return box
   const inset = (key, fallback) => body.hasAttribute(key) ? number(body, key) : fallback
   const paddingX = moved ? 0 : inset('lIns', 91440) + inset('rIns', 91440)
   const paddingY = moved ? 0 : inset('tIns', 45720) + inset('bIns', 45720)
@@ -128,7 +128,17 @@ function fit(info, box, context, moved = false) {
     }
     scale = lower
   }
-  if (!moved && scale === 1) return
+  const properties = child(info.node, 'spPr')
+  const fill = children(properties).some(node => ['solidFill', 'gradFill', 'blipFill', 'pattFill'].includes(node.localName))
+  const placeholder = descendants(info.node, P, 'ph')[0]
+  const textBox = value(descendants(info.node, P, 'cNvSpPr')[0], 'txBox') === '1'
+  const topAligned = moved || !['ctr', 'b', 'just', 'dist'].includes(value(body, 'anchor'))
+  const cleanText = !number(child(properties, 'xfrm'), 'rot') &&
+    !children(body).some(node => ['scene3d', 'sp3d'].includes(node.localName))
+  const occupied = !fill && topAligned && cleanText && (placeholder || textBox || child(properties, 'noFill'))
+    ? { ...box, h: Math.min(box.h, heightFor(info, width, scale, context) * 1.24 + paddingY) }
+    : box
+  if (!moved && scale === 1) return occupied
   body.setAttribute('wrap', 'square')
   if (moved) {
     setBounds(info.node, box)
@@ -149,6 +159,7 @@ function fit(info, box, context, moved = false) {
       props.setAttribute('sz', String(Math.max(500, Math.round(run.points * scale * 100))))
     }
   }
+  return occupied
 }
 
 const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -186,8 +197,8 @@ export function improveSlideLayout(xml, layouts, size, style, context) {
     [...texts.slice(index + 1), ...pictures].some(other => other.box && intersects(item.box, other.box)))
   const simple = !complex && texts.length <= 5 && pictures.length <= 6 && (texts.length > 1 || pictures.length)
   if (!crowded || !simple) {
-    for (const text of texts) if (text.box) fit(text, text.box, context)
-    return originalBoxes
+    if (texts.some(text => !text.box)) return [{ x: 0, y: 0, w: size.width, h: size.height }]
+    return texts.map(text => fit(text, text.box, context)).concat(pictures.map(item => item.box), otherBoxes)
   }
 
   const { width, height } = size
@@ -195,20 +206,19 @@ export function improveSlideLayout(xml, layouts, size, style, context) {
   const usable = width - margin * 2
   const headingHeight = Math.min(height * .27, Math.max(height * .105, heightFor(title, usable / EMU_PER_POINT * .95, 1, context) * 1.18))
   const titleBox = { x: margin, y: top, w: usable, h: headingHeight }
-  fit(title, titleBox, context, true)
+  const headingInk = fit(title, titleBox, context, true)
   const contentTop = top + headingHeight + gap
   const contentHeight = bottom - contentTop
   const bodyWidth = pictures.length && texts.length > 1 ? usable * .55 : usable
   const body = texts.filter(item => item !== title)
   const weights = body.map(item => Math.max(height * .09, heightFor(item, bodyWidth / EMU_PER_POINT * .95, 1, context)))
   const totalWeight = weights.reduce((sum, value) => sum + value, 0)
-  const occupied = [titleBox]
+  const occupied = [headingInk]
   let y = contentTop
   body.forEach((item, index) => {
     const available = contentHeight - gap * (body.length - 1)
     const box = { x: margin, y, w: bodyWidth, h: available * weights[index] / totalWeight }
-    fit(item, box, context, true)
-    occupied.push(box)
+    occupied.push(fit(item, box, context, true))
     y += box.h + gap
   })
   if (pictures.length) {

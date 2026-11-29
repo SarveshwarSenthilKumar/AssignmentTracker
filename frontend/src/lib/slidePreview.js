@@ -8,16 +8,30 @@ const attr = (node, key) => node?.getAttribute(key)
 const numeric = (node, key) => Number(attr(node, key))
 const hex = value => /^[a-f\d]{6}$/i.test(value || '') ? '#' + value : undefined
 
-function fill(node, palette) {
-  const color = child(child(node, 'solidFill'), 'srgbClr')
-  const system = child(child(node, 'solidFill'), 'sysClr')
-  const scheme = child(child(node, 'solidFill'), 'schemeClr')
-  const value = hex(attr(color, 'val')) || hex(attr(system, 'lastClr')) || palette[attr(scheme, 'val')]
-  const alpha = attr(child(color || system || scheme, 'alpha'), 'val')
-  if (value && alpha !== null && alpha !== undefined && Number.isFinite(Number(alpha))) {
-    return value + Math.round(Math.max(0, Math.min(100000, Number(alpha))) * 255 / 100000).toString(16).padStart(2, '0')
+function colorValue(node, palette) {
+  if (!node) return undefined
+  const color = hex(attr(node, 'val')) || hex(attr(node, 'lastClr')) || palette[attr(node, 'val')]
+  const alpha = attr(child(node, 'alpha'), 'val')
+  if (color && alpha != null && Number.isFinite(Number(alpha))) {
+    return color + Math.round(Math.max(0, Math.min(100000, Number(alpha))) * 255 / 100000).toString(16).padStart(2, '0')
   }
-  return value
+  return color
+}
+
+function fill(node, palette) {
+  return colorValue(child(node, 'solidFill')?.firstElementChild, palette)
+}
+
+function shapeFill(node, palette) {
+  const gradient = child(node, 'gradFill')
+  const stops = [...(child(gradient, 'gsLst')?.children || [])].slice(0, 12).flatMap(stop => {
+    const color = colorValue(stop.firstElementChild, palette)
+    const position = numeric(stop, 'pos')
+    return color && Number.isFinite(position) ? [color + ' ' + Math.max(0, Math.min(100, position / 1000)) + '%'] : []
+  })
+  const angle = numeric(child(gradient, 'lin'), 'ang') / 60000
+  return stops.length >= 2 && Number.isFinite(angle)
+    ? 'linear-gradient(' + (angle + 90) + 'deg, ' + stops.join(', ') + ')' : fill(node, palette)
 }
 
 function rectangle(node) {
@@ -142,7 +156,7 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
       const body = child(child(node, 'txBody'), 'bodyPr')
       const insets = ['tIns', 'rIns', 'bIns', 'lIns'].map((key, index) =>
         body?.hasAttribute(key) ? numeric(body, key) : index % 2 ? 91440 : 45720)
-      const color = fill(child(node, 'spPr'), palette)
+      const color = shapeFill(child(node, 'spPr'), palette)
       if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, insets, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') })
     }
     return { size, background, items }
