@@ -43,6 +43,7 @@ app.use(require('./responseProtection'));
 const PORT = process.env.PORT || 5000;
 
 // Middleware
+app.use('/api', require('./requestDiagnostics'));
 app.use('/api', protectSessionWrites);
 const proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
 if (Number.isInteger(proxyHops) && proxyHops >= 1 && proxyHops <= 5) app.set('trust proxy', proxyHops);
@@ -549,7 +550,7 @@ app.post('/api/auth/register', async (req, res) => {
 
   } catch (error) {
     if (error.code === 11000) return registrationConflict(res, Object.keys(error.keyPattern || error.keyValue || {}));
-    res.status(500).json({ message: 'Error creating user', error: error.message });
+    res.status(500).json({ message: 'Error creating user' });
   }
 });
 
@@ -590,7 +591,7 @@ app.post('/api/auth/login', async (req, res) => {
     const sessionId = await accountSessions.create(req, res, user);
     res.json({ sessionId, user: serializeSessionUser(user) });
   } catch (error) {
-    res.status(500).json({ message: 'Error logging in', error: error.message });
+    res.status(500).json({ message: 'Error logging in' });
   }
 });
 
@@ -1177,7 +1178,7 @@ app.get('/api/todos', authenticateToken, async (req, res) => {
     const todos = await Todo.find({ user: req.user.userId }).sort({ createdAt: -1 });
     res.json(todos);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching todos', error: error.message });
+    res.status(500).json({ message: 'Error fetching todos' });
   }
 });
 
@@ -1208,7 +1209,7 @@ app.post('/api/todos', authenticateToken, async (req, res) => {
       const existing = await Todo.findOne({ _id: req.body.offlineId, user: req.user.userId });
       if (existing) return res.json(existing);
     }
-    res.status(500).json({ message: 'Error creating todo', error: error.message });
+    res.status(500).json({ message: 'Error creating todo' });
   }
 });
 
@@ -1318,7 +1319,7 @@ app.put('/api/todos/:id', authenticateToken, async (req, res) => {
     }
     res.json(todo);
   } catch (error) {
-    res.status(error.status || 500).json({ message: error.status ? error.message : 'Error updating todo', error: error.message });
+    res.status(error.status || 500).json({ message: error.status ? error.message : 'Error updating todo' });
   }
 });
 
@@ -1340,7 +1341,7 @@ app.delete('/api/todos/:id([a-fA-F0-9]{24})', authenticateToken, async (req, res
     if (!result.deletedCount) return res.status(404).json({ message: 'Todo not found' });
     res.json({ message: 'Todo deleted successfully', ...result });
   } catch (error) {
-    res.status(500).json({ message: 'Error deleting todo', error: error.message });
+    res.status(500).json({ message: 'Error deleting todo' });
   }
 });
 
@@ -1357,7 +1358,7 @@ app.delete('/api/todos/folder/:folderId', authenticateToken, async (req, res) =>
     const result = await deleteTasksAndConnections(filter);
     res.json({ message: `Deleted ${result.deletedCount} tasks from folder`, deletedCount: result.deletedCount, undoId: result.undoId });
   } catch (error) {
-    res.status(500).json({ message: 'Error deleting folder tasks', error: error.message });
+    res.status(500).json({ message: 'Error deleting folder tasks' });
   }
 });
 
@@ -1371,7 +1372,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
     const result = await deleteTasksAndConnections(filter);
     res.json({ message: `Cleared ${result.deletedCount} tasks from inbox`, deletedCount: result.deletedCount, undoId: result.undoId });
   } catch (error) {
-    res.status(500).json({ message: 'Error clearing inbox', error: error.message });
+    res.status(500).json({ message: 'Error clearing inbox' });
   }
 });
 
@@ -1387,7 +1388,7 @@ app.get('/api/folders', authenticateToken, async (req, res) => {
     const folders = await Folder.find({ user: req.user.userId }).sort({ createdAt: 1 });
     res.json(folders);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching folders', error: error.message });
+    res.status(500).json({ message: 'Error fetching folders' });
   }
 });
 
@@ -1830,7 +1831,7 @@ app.get('/api/pdfs', authenticateToken, async (req, res) => {
     const pdfs = await PDF.find({ user: req.user.userId, ...(req.query.includeTrash === '1' ? {} : { deletedAt: null }) }).select('-pdfData -originalBackup').sort({ createdAt: -1 });
     res.json(pdfs);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching PDFs', error: error.message });
+    res.status(500).json({ message: 'Error fetching PDFs' });
   }
 });
 
@@ -1850,7 +1851,7 @@ app.get('/api/pdfs/:id', authenticateToken, async (req, res) => {
     };
     res.json(pdfResponse);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching PDF', error: error.message });
+    res.status(500).json({ message: 'Error fetching PDF' });
   }
 });
 
@@ -1977,7 +1978,7 @@ app.post('/api/pdfs/blank-notebook', authenticateToken, async (req, res) => {
     delete metadata.originalBackup;
     res.status(201).json(metadata);
   } catch (error) {
-    console.error('Blank notebook creation failed:', error.name, error.code);
+
     if (error instanceof DuplicateNameError) return res.status(409).json({ message: error.message });
     res.status(500).json({ message: 'The server could not create the blank notebook.' });
   }
@@ -2026,8 +2027,8 @@ app.post('/api/pdfs', authenticateToken, upload.single('pdfFile'), async (req, r
     if (error.name === 'MongooseServerSelectionError' || error.name === 'MongoServerSelectionError' || error.name === 'MongoNetworkError') {
       return res.status(503).json({ message: 'The document database is unavailable. Try again when the backend reconnects.' });
     }
-    console.error('Document upload failed:', error.name, error.code);
-    res.status(500).json({ message: 'The server could not save the document.', error: error.message });
+
+    res.status(500).json({ message: 'The server could not save the document.' });
   }
 });
 
@@ -2127,7 +2128,7 @@ app.put('/api/pdfs/:id/annotations', authenticateToken, async (req, res) => {
     }
     res.json(pdf);
   } catch (error) {
-    res.status(500).json({ message: 'Error updating annotations', error: error.message });
+    res.status(500).json({ message: 'Error updating annotations' });
   }
 });
 
@@ -2207,7 +2208,7 @@ app.put('/api/pdfs/:id', authenticateToken, async (req, res) => {
     res.json(pdf);
   } catch (error) {
     if (error instanceof DuplicateNameError) return res.status(409).json({ message: error.message });
-    res.status(500).json({ message: 'Error updating PDF', error: error.message });
+    res.status(500).json({ message: 'Error updating PDF' });
   }
 });
 
@@ -2222,7 +2223,7 @@ app.get('/api/pdfs/:id/download', authenticateToken, async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(pdf.originalName)}`);
     res.send(pdf.pdfData);
   } catch (error) {
-    res.status(500).json({ message: 'Error downloading PDF', error: error.message });
+    res.status(500).json({ message: 'Error downloading PDF' });
   }
 });
 
@@ -2255,7 +2256,7 @@ app.delete('/api/pdfs/:id', authenticateToken, async (req, res) => {
     }
     res.json({ message: 'Document moved to Trash' });
   } catch (error) {
-    res.status(500).json({ message: 'Error deleting PDF', error: error.message });
+    res.status(500).json({ message: 'Error deleting PDF' });
   }
 });
 
@@ -2266,7 +2267,7 @@ app.get('/api/pdf-folders', authenticateToken, async (req, res) => {
     const folders = await PDFFolder.find({ user: req.user.userId }).sort({ createdAt: 1 });
     res.json(folders);
   } catch (error) {
-    res.status(500).json({ message: 'Error fetching PDF folders', error: error.message });
+    res.status(500).json({ message: 'Error fetching PDF folders' });
   }
 });
 
@@ -2423,7 +2424,7 @@ app.use(express.static(require('node:path').join(__dirname, '..', 'frontend', 'd
 app.use((error,req,res,next)=>{
   if(res.headersSent)return next(error);
   const status=Number(error.status||error.statusCode);
-  res.status(status>=400&&status<=599?status:500).json({message:error.type==='entity.parse.failed'?'The request body is not valid JSON.':'The API could not complete this request. Check the backend logs and try again.'});
+  res.status(status>=400&&status<=599?status:500).json({message:error.type==='entity.parse.failed'?'The request body is not valid JSON.':'The API could not complete this request. Try again.',requestId:res.get('X-Request-Id')});
 });
 
 const server = app.listen(PORT,()=>{
