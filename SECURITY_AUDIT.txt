@@ -1,0 +1,1451 @@
+ASSIGNMENTTRACKER SECURITY AND SAFETY AUDIT
+2026-11-28 | Repository baseline 88d0770 | Maintainer review copy
+
+EXECUTIVE ASSESSMENT
+====================
+Prioritize the affected PDF parsing path, unrevocable browser sessions, plaintext
+Canvas credentials, and resource exhaustion protections. The dependency audit
+also returned critical package classifications. Those classifications are triage
+signals and do not establish a critical remotely reachable application exploit.
+
+This report distinguishes observed code behavior, dependency advisories, and
+open verification items. It does not establish compromise or certify the app.
+Scope covers the Express/MongoDB backend, React/Vite frontend, optional Electron
+host, imports, exports, integrations, sharing and AI, plus the tracked inventory.
+The inventory includes every tracked path. Inspection was targeted to the trust
+boundaries and controls described below. Individual source review and runtime
+coverage remain incomplete. Hosting configuration outside the repository,
+database contents, backups, production logs, real user data and third-party
+accounts were not inspected. No live attack traffic or exploit payloads were used.
+No fixes were applied to application code as part of this report.
+
+FINDINGS AND FIXES
+=================
+
+01 HIGH | Known vulnerable PDF.js configuration in career document generation
+Evidence
+  frontend/src/components/CoverLetterGenerator.jsx:55 calls getDocument with
+  data only for the selected template. The other call at line 67 explicitly
+  disables eval. The frontend lock resolves pdfjs-dist 3.11.174 and react-pdf
+  7.7.1. Backend PDF.js is also 3.11.174, although the search worker explicitly
+  disables eval. PDFEditor has an explicit PDF_OPTIONS mitigation.
+Impact
+  The vulnerable client template path processes stored PDF bytes in the app
+  origin. If a user opens an untrusted PDF through this path, the advisory's
+  conditions are satisfied at configuration level. App-origin execution could
+  expose browser session data and accessible records. No execution was attempted.
+Fix
+  Immediately disable eval on every PDF.js entry point. Centralize secure
+  PDF loading and prohibit unchecked calls. Upgrade both client and server
+  consumers and matching workers, then review new advisory coverage. Verify
+  that every Document/getDocument caller inherits a secure option using
+  benign fixtures and a configuration assertion.
+Source
+  https://github.com/mozilla/pdf.js/security/advisories/GHSA-wgrm-67xf-hhpq
+
+02 HIGH | Password changes and sign-out do not revoke existing bearer tokens
+Evidence
+  backend/server.js:441 verifies signatures and checks current account flags.
+  server.js:554 and :601 issue seven-day tokens. backend/changePassword.js
+  updates only the password hash. frontend/src/contexts/AuthContext.jsx:146-155
+  stores and removes the token in localStorage. No password/session generation
+  comparison is shown in the main verifier.
+Impact
+  A copied bearer token can remain usable after the owner changes their
+  password or signs out locally, until expiration or account deactivation.
+  Any script running in the application origin can read the stored token.
+Fix
+  Prefer short-lived access and rotated revocable sessions, with an HttpOnly,
+  Secure cookie and explicit CSRF defenses for cookie-authenticated writes.
+  Increment a session generation on password changes and offer revoke-all
+  and device-specific revocation. Review alternate verifiers for consistency.
+  Verify expiry, revocation across arbitrary tabs and server instances, and
+  denied reconnects for long-lived streams after account state changes.
+
+03 HIGH | Canvas tokens stored without application-layer encryption
+Evidence
+  backend/server.js:146, :1390-1392 and :1542-1554 define, persist and use the
+  raw Canvas token. The settings read exposes a presence flag. Separate
+  encrypted storage exists for Gemini in backend/assistantCredentials.js.
+Impact
+  Database or application backup access may expose reusable school credentials.
+  The upstream token's permissions determine impact.
+Fix
+  Use versioned authenticated encryption with a dedicated managed key, account
+  and provider binding, projection exclusions, explicit disconnect behavior
+  and rotation. Migrate existing records with a verified rollback plan.
+  Include backups and operational exports in the remediation scope. Confirm
+  no raw credential is emitted in API responses or telemetry.
+
+04 HIGH | Global request and background-work limits are uneven
+Evidence
+  backend/server.js:44-48 applies a 25 MB JSON parser globally ahead of
+  authentication and uses in-memory multipart uploads. The auth middleware at
+  :512 checks readiness and configuration without rate limiting there.
+  backend/oneNoteImport.js:26 starts conversion with a 250 second timeout,
+  26 MB output buffer and inherited environment. Jobs and assistant chat
+  contain feature-specific, process-local controls.
+Impact
+  Concurrent uploads, parsing, document conversions, search, sync and
+  database activity compete with ordinary app use. A per-request size limit
+  does not bound aggregate memory, CPU, child processes or network usage.
+Fix
+  Apply edge limits and distributed velocity controls by route, identity and
+  source, with origin protections for direct traffic. Use small defaults with
+  explicit endpoint overrides. Isolate imports in queued, short-lived workers
+  with restricted credentials, network and filesystem, bounded unzip entries,
+  expansion, page count and process memory. Enforce per-user storage quotas
+  and cleanup on timeout. Establish measured queue, latency and memory budgets.
+
+05 HIGH | AI safety policy enforcement differs across generation surfaces
+Evidence
+  backend/assistantDiagnostics.js uses shared SAFETY_INSTRUCTIONS.
+  Explicit checkSafety callsites were found in backend/server.js:752-764 and
+  backend/studyPractice.js:33-41. Other AI surfaces include answer generation,
+  cleanup, cold emails, quizzes, recognition and career document generation.
+Impact
+  A common model instruction offers weaker assurance than explicit moderation
+  and schema enforcement. User prompts, uploaded text, web research and
+  provider output cross different contexts. Policy coverage across a file,
+  image or secondary response field remains unverified.
+Fix
+  Centralize permission checks and moderation at a single provider boundary
+  with route-disclosed accepted inputs. Gate all outbound content including
+  structured fields and tool actions. On uncertainty, degrade to a safe
+  response or pause the request. Support help-seeking and recovery discussions
+  while blocking harmful instructions. Test safe fallback behavior and
+  benign support examples with a mocked provider. Keep raw sensitive prompts
+  out of routine monitoring and explain what selected files are sent.
+  Tie actor, selected objects and proposed writes to immutable confirmation
+  and recheck authorization at commit. Require human review before using AI
+  grades for decisions, and disclose confidence and correction options.
+
+06 HIGH | Dependency audit requires remediation and reachability triage
+Evidence
+  Production dependency trees were scanned with npm audit --omit=dev.
+  Backend: 2 critical, 6 high, 3 moderate package entries.
+  Frontend: 1 critical, 5 high, 2 moderate, 4 low package entries.
+  Critical entries are backend proxy-addr and tar in both trees. The audit
+  associated tar with optional native PDF.js dependencies. The backend also
+  flagged body-parser, Mongoose, Multer, PDF.js, canvas, node-pre-gyp, qs,
+  ExcelJS and uuid. Frontend also flagged follow-redirects, PDF.js, react-pdf,
+  canvas, node-pre-gyp, ExcelJS, uuid and the KaTeX/remark math chain.
+Impact
+  Runtime, installer and tooling risks differ. Review which artifacts are
+  actually shipped, loaded and exposed. The PDF template issue is a concrete
+  configuration gap, separate from package-count attribution.
+Fix
+  Upgrade supported direct dependencies, rerun both runtime and full-tree
+  advisory checks, then verify nested resolved versions. Review proxy handling,
+  multipart and JSON parsing, Mongoose validation and document parser
+  compatibility. Treat registry-suggested downgrades or major jumps as
+  proposals requiring review. Remove unnecessary parser dependencies and
+  pin reproducible desktop/Python installs.
+Selected advisory references
+  https://github.com/advisories/GHSA-jqcg-44mw-7w3h
+  https://github.com/advisories/GHSA-34x7-hfp2-rc4v
+  https://github.com/advisories/GHSA-q7qp-rjg7-q26m
+  https://github.com/advisories/GHSA-27r3-jxmh-p828
+  https://github.com/advisories/GHSA-87hq-q4gp-9wr4
+
+07 MEDIUM | Response protection is applied piecemeal
+Evidence
+  backend/server.js:44 uses default CORS. No centralized policy for cache,
+  CSP, framing or MIME sniffing appears in server.js. Shared-document handlers
+  set some protections locally. Deployment edge response headers are unknown.
+Impact
+  Exposure varies by route. XSS containment, clickjacking prevention and
+  shared-device cache privacy deserve explicit defaults. A permissive CORS
+  policy alone does not grant access to bearer-protected data.
+Fix
+  Set default private no-store for sensitive API data. Set a restrictive CSP
+  with report-only rollout, no-sniff, frame-ancestors, a strict referrer policy,
+  appropriate Permissions-Policy and HTTPS/HSTS at the edge. Narrow CORS to
+  supported origins and safe local development. Host interactive previews on
+  a separate origin and serve arbitrary uploads as attachments. Assert headers
+  for success, redirects, errors and preflight responses.
+
+08 MEDIUM | Embedded browsing widens desktop trust boundary
+Evidence
+  desktop/main.cjs:5-28 and :40 bind IPC to the main frame and configured
+  origin, sandbox the remote view, deny permissions and downloads, and use
+  persistent partitions selected using an owner value provided by the renderer.
+  desktop/package.json points at Electron latest with no tracked desktop lock.
+Impact
+  IPC identity trusts the app renderer. A compromised renderer gains access
+  to the application's exposed bridge and may affect other local account
+  partitions. Remote browsing shares a desktop process while its page content
+  is renderer-isolated. Runtime reproducibility and patch cadence are unclear.
+Fix
+  Bind partitions to main-process-owned account sessions. Use ephemeral guest
+  sessions where practical, isolate top-level app navigation, check redirects
+  and subresources against intended policies, and clear or compartmentalize
+  site data on account switch. Pin Electron with a lockfile and define a
+  signed installer and update process. Verify unsupported schemes, account
+  switching and credential persistence in a disposable host profile.
+
+09 MEDIUM | Credential encryption couples sharing and AI to JWT secrets
+Evidence
+  backend/shareLinkSecret.js:2 derives its key from JWT_SECRET or random
+  bytes at startup. backend/assistantCredentials.js:16-27 can use JWT_SECRET
+  for stored Gemini keys. The Gemini design applies account-bound AAD and
+  random IVs. Those controls should be preserved.
+Impact
+  Secret compromise broadens blast radius. JWT rotation can disable access
+  to recoverable link secrets or stored AI keys without a migration path.
+Fix
+  Separate signing and per-purpose encryption keys, require them in production
+  and track versioned key IDs. Rewrap old records while rotating and verify
+  restart and rollback semantics. Store share-token digests when recoverability
+  is unnecessary. Audit provider disconnect and deletion lifecycles.
+
+10 MEDIUM | Application policy check accepts unknown results
+Evidence
+  backend/policyStatus.js can return previous or null after timeout or errors.
+  backend/server.js:454-457 blocks an explicit false and permits undefined.
+Impact
+  When the policy check is unavailable but account verification still works,
+  current acceptance cannot be guaranteed. The code records explicit
+  acceptance separately, so the failure does not fabricate an acceptance.
+Fix
+  Map accepted, declined and service-unavailable states explicitly. If current
+  acceptance is mandatory, deny affected operations when unknown and preserve
+  access to policy review and support. Add a failure-mode integration test.
+
+11 MEDIUM | Browser offline cache is scoped by hash, with distinct privacy risks
+Evidence
+  frontend/src/lib/offlineWorkspace.js:13 and :36-41 create IndexedDB
+  storage and derive a SHA-256 namespace from a token. AuthContext launches
+  asynchronous cleanup on sign-out and suppresses cleanup failures.
+Impact
+  Namespacing does not establish encryption or guaranteed erasure. Shared
+  devices, browser profile access and compromised app-origin JavaScript are
+  relevant threats. Queued writes also need checks after access changes.
+Fix
+  Define device-local retention and display cache controls for users.
+  Separate offline data by local account and session with explicit purge
+  status. Consider device-bound encryption for sensitive pinned files.
+  Ensure queued writes reauthorize on replay, clear them on sign-out, and
+  report conflicts without silently overwriting newer changes.
+
+12 MEDIUM | Capability sharing needs a unified lifecycle and data contract
+Evidence
+  backend/documentShareLinks.js and taskFolderShares.js use 32-byte random
+  tokens. Several public responses use private no-store and no-referrer.
+  Document sharing allows optional expiration and edit scopes.
+Impact
+  Link holders can forward links. Copying creates a separate data lifecycle.
+  Alternate paths through live collaboration, snapshots, token-based reads,
+  comments, attachments and version history must enforce the same permissions.
+  Broader exposure through these paths is an open verification item.
+Fix
+  Default to time-limited view sharing. Require explicit confirmation for
+  public editing. Put audience, resource, action, expiration and revocation
+  in a central access policy used by every path. Redact token-bearing API
+  paths in telemetric systems. Show exact preview and distinguish revoke
+  access from deleting content already copied. Rotate or revoke links after
+  audience changes and close existing streams. Verify metadata exposure and
+  revocation consistency separately for each sharing type.
+
+13 MEDIUM | OneNote converter inherits service secrets
+Evidence
+  backend/oneNoteImport.js:26 passes process.env into Python, which may in
+  turn invoke native Office automation or PowerShell on Windows. The main
+  command uses execFile with an argument array, avoiding shell interpolation
+  at that hop. This does not isolate native and downstream parsers.
+Fix
+  Execute with a minimal environment, permissions and clean scratch space.
+  Apply explicit archive-entry allowlists, bounds, and resource limits.
+  Disable network and interactive Office behavior in service environments.
+  Monitor cleanup and test malformed ordinary input without accessing
+  production resources.
+
+14 MEDIUM | Account onboarding and sensitive action assurance need review
+Evidence
+  backend/server.js:520-526 reports separate username and email conflicts.
+  backend/changePassword.js uses current-password verification, compare-
+  and-swap update and a per-account local throttle. Account approval and role
+  logic have separate modules. MFA, verified email ownership, and centralized
+  throttles were not established in reviewed paths.
+Fix
+  Add shared authentication velocity limits, email verification, privileged
+  MFA and step-up for export, account resets and permission changes. Use
+  generic registration responses where account discovery is unacceptable.
+  Validate administrator changes and log privileged activity. Check that
+  registration, approval, deactivation and recovery use the same account
+  identity rules.
+
+15 MEDIUM | Error response and runtime observability need consistency
+Evidence
+  backend/server.js:2162 returns error.message directly on download failure.
+  Other handlers return generic messages or diagnostic wrappers. No staged
+  log retention, telemetry redaction or incident exercise was verified.
+Fix
+  Use stable error codes and trace IDs with generic outward messages.
+  Put detailed diagnostics in structured, access-controlled logs with
+  redaction for authentication headers, cookies, query strings, capability
+  paths, provider keys, student content and AI prompts. Monitor unusual
+  sharing, conversion rates, provider spend, resets and privileged changes.
+  Verify backups restore under a separate credential and exercise containment.
+
+16 REVIEW | URL fetching, redirects and third-party data boundaries
+Evidence
+  backend/jobs.js validates HTTPS, bounds response and decompression sizes,
+  resolves IPv4 and pins the connection to a validated public address.
+  backend/server.js:1458-1536 also validates Canvas destinations and
+  backend/canvasPagination.js constrains follow-up origin. External surfaces
+  include job and company research, Canvas, GitHub, LinkedIn, calendar feeds,
+  phone references, geocoding and native browsing.
+Fix and verification
+  Centralize egress policy. Use vetted routable address checks and enforce at
+  the network layer. Validate each hop before sending credentials, prohibit
+  redirects for credentialed fixed-host APIs where possible, and bound
+  response bytes, time, pages and retries. Use mocked DNS and transport to
+  assert rejected destinations and confirm that secrets are never forwarded
+  across origins. Review permission scopes, OAuth state, callback replay,
+  consent, revocation and storage for every provider.
+
+17 REVIEW | Uploaded and rendered data crosses multiple parser boundaries
+Evidence
+  frontend/src/components/OneNoteImport.jsx inserts HTML after sanitization.
+  frontend/src/lib/bookmarkLibrary.js uses a template element to parse import
+  data. Document, spreadsheet, PDF, SVG, markdown, image and archive handling
+  occurs across app and worker entry points.
+Fix and verification
+  Ban unrestricted HTML insertion and scriptable data formats in the app
+  origin. Inventory all sanitization steps and assert safe protocols and
+  allowed resource hosts. Review Office ZIP expansion, XML parser policy and
+  imported external references. Escape formula-like cells when exporting
+  untrusted string data to spreadsheets, while preserving intentionally
+  authored formulas through a separate typed path. Review calendar text
+  folding/escaping, bookmark import/export protocols, attachment download
+  type and projection of hidden metadata. Use benign fixtures to validate
+  sanitization and resource budgets, and check negative-path results.
+
+18 REVIEW | Privacy, safety and product integrity require explicit release gates
+  Calendar and appointment descriptions can include sensitive meeting notes.
+  Verify that share previews describe included media and copied fields and
+  that recipients choose updates with clear event provenance. Confirm
+  handoffs expose only selected tasks, files and note sections.
+  Validate shared-file activity for recipients losing access. Restrict
+  private activity and chat history to intended accounts. Provide abuse
+  reporting and blocking for friendship messages, comments and public links.
+  For study and tutoring, verify source provenance, opt-out, retention,
+  deletion and guidance on AI uncertainty. Confirm presentation views,
+  whiteboards, Detective Walls and references use accessible focus, readable
+  sizes and safe motion. Fictional-case attribution, misleading naming and
+  asset licensing require a content review. Terms changes cannot enforce
+  technical access controls.
+  Define deletion propagation for snapshots, trash, backups, search index,
+  offline replicas and provider data. Verify reset, deletion and restore
+  against that documented timeline, including concurrent operations.
+
+FEATURE COVERAGE AND OPEN VERIFICATION
+======================================
+Accounts and admin     Review roles, identity proofing, login throttling,
+                       reset races, secrets, policy acceptance and audit trail.
+Tasks and folders      Verify object ownership for every read/write and nested
+                       reference. Include stage completion, drag/reorder,
+                       attachments, dependency graph, trash and bulk actions.
+Calendar               Verify descriptions, media, reminders, history, sync,
+                       calendars/time zones, event copy/updates and source
+                       deletion. Include recurrence and DST boundaries.
+Docs/PDF/whiteboards   Verify content, annotations, kits, revisions, pin
+                       tasks, checkpoints, presentation, searches, printing
+                       and live session authorization under the same rules.
+Sharing and friends    Verify individual membership, audience links, expiry,
+                       role downgrades, pending invitations, file activity,
+                       preview/download and public-folder visibility.
+Workspace/browser      Verify profiles, preferences, hidden sections, offline
+                       queues, local unlock distinctions, route handling,
+                       bookmarks, global search and cross-tab changes.
+AI and study           Verify master toggle at the server for every model-
+                       backed route, least-data uploads, consent, safety
+                       and manual override of grading and scheduling.
+External integrations  Verify credential custody, egress restrictions, callback
+                       state, pagination, scopes, timeout and safe disconnect.
+Desktop                Verify boot origin, preload rules, all IPC methods,
+                       persistent partitions, app/local updates and signing.
+Deployment             Verify hosting headers, secret injection and rotation,
+                       production versus preview separation, database access,
+                       lockfiles, build artifact provenance, restore and logs.
+Static content/assets  Inventory performed. Accessibility, licensing,
+                       embedded binaries, fixtures, generated artifacts
+                       and historical secret scanning remain open.
+
+DEFENSIVE ACCEPTANCE PLAN
+=========================
+1. Create isolated seeded accounts for owner, read-only, editor, unrelated,
+   pending and deactivated states. Assert server-side permission decisions
+   for every action across the route inventory, including missing objects,
+   nested references and revoked capabilities. Assert denied reads have no
+   sensitive metadata and denied writes leave state unchanged.
+2. Verify simultaneous revoke, delete and update with database transactions
+   or version checks, offline replay, SSE reconnect and multiple instances.
+   Confirm data policy after account reset, backups and recipient copy.
+3. Exercise file type policy, parser budgets, timeouts, transaction rollback,
+   header defaults, domain policy and client rendering using ordinary
+   bounded fixtures. For large-load assurance, define resource limits and
+   collect pass/fail metrics on a disposable environment.
+4. Validate provider-specific access in a sandbox with synthetic records and
+   mocked unavailable, stale and unexpected responses. Validate AI moderation
+   coverage, opt-out and review gates without copying real user material.
+5. Require a clean dependency triage and a reproducible release artifact.
+   Record owner, deadline and accepted residual risk for every open item.
+   Verify runtime operations with release-bound header, secret, logging and
+   recovery evidence before an external assurance claim.
+
+VERIFICATION PERFORMED
+======================
+- 71 existing Node tests passed with zero failures or skips. Coverage includes
+  account reset helpers, assistant data projection and safety policy transport,
+  Canvas pagination, calendar normalization, document actions and local logic.
+  These tests are not a route-level cross-account authorization suite.
+- Node syntax checks completed for 116 backend JavaScript files without errors.
+- Frontend and backend production dependency audits completed and returned
+  the findings above. Native/Python/development dependency advisories were
+  not included in those counts.
+- The root .env is ignored and the checked .env paths are not currently tracked.
+  Values were not read. Prior commits and distributed archives were not scanned
+  for secrets in this pass.
+
+- Vite production build completed in 42.83 seconds, transforming 2,351
+  modules. It warned about eval inside the bundled PDF.js and large chunks.
+  Build success confirms compilation, including the previously failing
+  study source import. It does not verify runtime access control.
+- Browser QA, Electron execution, hosted API probes, real integration and
+  live user-data tests were not performed. The negative permission matrix
+  and deployment checks remain release gates.
+
+APPENDIX A | TRACKED PATH INVENTORY
+===================================
+Inventory only. Inclusion does not mean each file was individually reviewed.
+.env.example
+.gitignore
+AGENTS.md
+LOGBOOK.md
+README.md
+SETUP.md
+backend/.env.example
+backend/.gitignore
+backend/Procfile
+backend/TXST_EVENTS.md
+backend/accountAnalytics.js
+backend/accountApproval.js
+backend/accountConnections.js
+backend/accountReset.js
+backend/accountReset.test.js
+backend/adminAccess.js
+backend/adminPortal.js
+backend/adminStats.js
+backend/aiAccess.js
+backend/annotationKits.js
+backend/assignmentHandoff.js
+backend/assistant.js
+backend/assistant.test.js
+backend/assistantConversations.js
+backend/assistantCredentials.js
+backend/assistantDiagnostics.js
+backend/assistantDiagnostics.test.js
+backend/assistantEditor.js
+backend/assistantSafety.js
+backend/assistantSafetyPolicy.js
+backend/assistantScope.js
+backend/boardPinTasks.js
+backend/boardPresentation.js
+backend/bookmarks.js
+backend/bugReports.js
+backend/calendarCategories.js
+backend/calendarColors.js
+backend/calendarEntries.js
+backend/calendarEntries.test.js
+backend/calendarEventSharing.js
+backend/calendarHistory.js
+backend/calendarICS.js
+backend/calendarICS.test.js
+backend/calendarLinks.js
+backend/calendarLinks.test.js
+backend/calendarSeries.js
+backend/canvasAssignmentEstimate.js
+backend/canvasAssignmentEstimate.test.js
+backend/canvasPagination.js
+backend/canvasPagination.test.js
+backend/canvasTasks.js
+backend/canvasTasks.test.js
+backend/changePassword.js
+backend/classScheduleImport.js
+backend/coldEmails.js
+backend/companyResearch.js
+backend/completedTaskCleanup.js
+backend/coverLetterGeneration.js
+backend/coverLetterPrompt.js
+backend/detectiveWalls.js
+backend/documentActions.js
+backend/documentActions.test.js
+backend/documentActivity.js
+backend/documentCollaboratorAccess.js
+backend/documentEditDetails.js
+backend/documentEditHistory.js
+backend/documentLinkAccess.js
+backend/documentRevisionComparison.js
+backend/documentShareLinks.js
+backend/eventAttendance.js
+backend/f1Calendar.js
+backend/featureSuggestions.js
+backend/feedbackContactEmail.js
+backend/folderAttachments.js
+backend/folderHierarchy.js
+backend/friendSharing.js
+backend/generatedDocuments.js
+backend/githubConnection.js
+backend/globalSearch.js
+backend/handshakeJobs.js
+backend/jobExtraction.js
+backend/jobFileImport.js
+backend/jobHeaderFields.js
+backend/jobLayoutParser.js
+backend/jobTextParser.js
+backend/jobs.js
+backend/liveInk.js
+backend/liveText.js
+backend/mathRecognition.js
+backend/numberLineRecognition.js
+backend/oneNoteImport.js
+backend/package-lock.json
+backend/package.json
+backend/pdfCleanup.js
+backend/pdfPages.js
+backend/pdfPages.test.js
+backend/phoneReference.js
+backend/policyStatus.js
+backend/requirements-onenote.txt
+backend/resumePrompt.js
+backend/resumeQuiz.js
+backend/savedSearches.js
+backend/scrapeTxstEvents.js
+backend/scripts/add-admin.js
+backend/scripts/export_onenote.ps1
+backend/scripts/import_onenote.py
+backend/scripts/list-admins.js
+backend/searchTextWorker.js
+backend/server.js
+backend/shareLinkExpiry.js
+backend/shareLinkSecret.js
+backend/sharedFolders.js
+backend/sharedWithMe.js
+backend/siteRoadmap.js
+backend/study.js
+backend/studyAnswers.js
+backend/studyPractice.js
+backend/studyReview.js
+backend/studySources.js
+backend/taskDeletionRecovery.js
+backend/taskDependencies.js
+backend/taskDependencies.test.js
+backend/taskDueDate.js
+backend/taskFolderShares.js
+backend/taskProgress.js
+backend/taskSchedule.js
+backend/taskStages.js
+backend/txstCalendar.js
+backend/uniqueNames.js
+backend/workspaceSettings.js
+backend/workspaceSettings.test.js
+codebase_summary.md
+daily-events/README.md
+daily-events/app.js
+daily-events/events.json
+daily-events/ideas.txt
+daily-events/index.html
+daily-events/polish.css
+daily-events/responsive.css
+daily-events/schemes.css
+daily-events/server.js
+daily-events/styles.css
+daily-events/theme.css
+daily-events/theme.js
+daily-events/vendor/LICENSE-qrcode.txt
+daily-events/vendor/qrcode.js
+desktop/README.md
+desktop/main.cjs
+desktop/package.json
+desktop/preload.cjs
+frontend/.gitignore
+frontend/index.html
+frontend/offline-worker.js
+frontend/package-lock.json
+frontend/package.json
+frontend/postcss.config.js
+frontend/public/appearance-init.js
+frontend/public/favicon-blank.svg
+frontend/public/favicon.svg
+frontend/public/licenses/excalidraw.txt
+frontend/scripts/dev.mjs
+frontend/src/App.jsx
+frontend/src/Navigation.css
+frontend/src/assets/resume-template-licenses.txt
+frontend/src/checkboxes.css
+frontend/src/components/AIDocumentCreator.css
+frontend/src/components/AIDocumentCreator.jsx
+frontend/src/components/AccountAIAccess.css
+frontend/src/components/AccountAIAccess.jsx
+frontend/src/components/AccountAISettings.css
+frontend/src/components/AccountAISettings.jsx
+frontend/src/components/AccountAdminBadge.jsx
+frontend/src/components/AccountApprovals.jsx
+frontend/src/components/AccountConnections.css
+frontend/src/components/AccountConnections.jsx
+frontend/src/components/AccountCustomization.css
+frontend/src/components/AccountCustomization.jsx
+frontend/src/components/AccountFriends.jsx
+frontend/src/components/AccountPage.css
+frontend/src/components/AccountReset.jsx
+frontend/src/components/AdminAccountAccess.jsx
+frontend/src/components/AdminPortal.css
+frontend/src/components/AdminPortal.jsx
+frontend/src/components/AdminStats.jsx
+frontend/src/components/AnalyticsPage.css
+frontend/src/components/AnalyticsPage.jsx
+frontend/src/components/AppNavigation.css
+frontend/src/components/AppNavigation.jsx
+frontend/src/components/AppearanceSettings.jsx
+frontend/src/components/AssignmentHandoff.css
+frontend/src/components/AssignmentHandoff.jsx
+frontend/src/components/AssistantChat.css
+frontend/src/components/AssistantChat.jsx
+frontend/src/components/AssistantDiagnostics.jsx
+frontend/src/components/AssistantFiles.jsx
+frontend/src/components/AssistantMarkdown.jsx
+frontend/src/components/AssistantMath.css
+frontend/src/components/Auth.jsx
+frontend/src/components/BirthdaySettings.jsx
+frontend/src/components/BoardPinTask.jsx
+frontend/src/components/BoardPinWhiteboard.jsx
+frontend/src/components/BoardPresentation.css
+frontend/src/components/BoardPresentation.jsx
+frontend/src/components/BookmarksPage.css
+frontend/src/components/BookmarksPage.jsx
+frontend/src/components/BugReportsPage.css
+frontend/src/components/BugReportsPage.jsx
+frontend/src/components/CalendarAttachments.jsx
+frontend/src/components/CalendarCategories.jsx
+frontend/src/components/CalendarColorPicker.jsx
+frontend/src/components/CalendarDayNote.jsx
+frontend/src/components/CalendarDayTaskInput.jsx
+frontend/src/components/CalendarEventSharing.css
+frontend/src/components/CalendarEventSharing.jsx
+frontend/src/components/CalendarPage.css
+frontend/src/components/CalendarPage.jsx
+frontend/src/components/CalendarRecurrence.jsx
+frontend/src/components/CalendarReminderNotifications.css
+frontend/src/components/CalendarReminderNotifications.jsx
+frontend/src/components/CalendarSharedUpdates.jsx
+frontend/src/components/CalendarUndo.jsx
+frontend/src/components/CanvasWorkload.jsx
+frontend/src/components/ChangePasswordSettings.jsx
+frontend/src/components/ClassScheduleImport.jsx
+frontend/src/components/ColdEmailGenerator.css
+frontend/src/components/ColdEmailGenerator.jsx
+frontend/src/components/ConfirmationSettings.jsx
+frontend/src/components/CopyTaskFolderLink.jsx
+frontend/src/components/CoverLetterError.jsx
+frontend/src/components/CoverLetterGenerator.css
+frontend/src/components/CoverLetterGenerator.jsx
+frontend/src/components/CoverLettersPage.jsx
+frontend/src/components/DetectiveCasePicker.css
+frontend/src/components/DetectiveCasePicker.jsx
+frontend/src/components/DetectiveSelectionSize.jsx
+frontend/src/components/DetectiveStringWidth.jsx
+frontend/src/components/DetectiveWallText.jsx
+frontend/src/components/DetectiveWalls.css
+frontend/src/components/DetectiveWalls.jsx
+frontend/src/components/DocumentAccessNotice.css
+frontend/src/components/DocumentAccessNotice.jsx
+frontend/src/components/DocumentActionsMenu.jsx
+frontend/src/components/DocumentActivity.css
+frontend/src/components/DocumentActivity.jsx
+frontend/src/components/DocumentAudienceLinks.jsx
+frontend/src/components/DocumentCopyNote.css
+frontend/src/components/DocumentCopyNote.jsx
+frontend/src/components/DocumentEditHistory.css
+frontend/src/components/DocumentEditHistory.jsx
+frontend/src/components/DocumentEditor.css
+frontend/src/components/DocumentEditor.jsx
+frontend/src/components/DocumentFileIcon.jsx
+frontend/src/components/DocumentFolderNavigation.css
+frontend/src/components/DocumentFolderNavigation.jsx
+frontend/src/components/DocumentFriendShares.jsx
+frontend/src/components/DocumentLibrary.css
+frontend/src/components/DocumentLibrary.jsx
+frontend/src/components/DocumentRevisionComparison.jsx
+frontend/src/components/DocumentShareLink.jsx
+frontend/src/components/DocumentShareMessage.css
+frontend/src/components/DocumentShareMessage.jsx
+frontend/src/components/EventAttendance.css
+frontend/src/components/EventAttendance.jsx
+frontend/src/components/F1SeasonImport.jsx
+frontend/src/components/FaviconColorDialog.css
+frontend/src/components/FaviconColorDialog.jsx
+frontend/src/components/FeatureSuggestionsPage.jsx
+frontend/src/components/FeatureVisibilitySettings.jsx
+frontend/src/components/FolderAttachments.css
+frontend/src/components/FolderAttachments.jsx
+frontend/src/components/FolderDescription.css
+frontend/src/components/FolderDescription.jsx
+frontend/src/components/FolderHierarchyControls.css
+frontend/src/components/FolderHierarchyControls.jsx
+frontend/src/components/FolderParentSelect.jsx
+frontend/src/components/FriendDocumentDownload.jsx
+frontend/src/components/FriendInvite.jsx
+frontend/src/components/FriendSharing.css
+frontend/src/components/GitHubConnection.jsx
+frontend/src/components/GlobalSearch.css
+frontend/src/components/GlobalSearch.jsx
+frontend/src/components/HandbookPage.css
+frontend/src/components/HandbookPage.jsx
+frontend/src/components/HomePage.css
+frontend/src/components/HomePage.jsx
+frontend/src/components/InlineConfirmation.jsx
+frontend/src/components/InsertHandles.jsx
+frontend/src/components/InterfaceAppearanceSettings.jsx
+frontend/src/components/InterviewCoach.css
+frontend/src/components/InterviewCoach.jsx
+frontend/src/components/JobFileImport.jsx
+frontend/src/components/JobsPage.css
+frontend/src/components/JobsPage.jsx
+frontend/src/components/LinkedInConnection.jsx
+frontend/src/components/MarkdownPDFCreator.css
+frontend/src/components/MarkdownPDFCreator.jsx
+frontend/src/components/NativePhonePage.jsx
+frontend/src/components/NavigationMenuSettings.jsx
+frontend/src/components/NavigationSettings.css
+frontend/src/components/NavigationSettings.jsx
+frontend/src/components/NoteStudio.css
+frontend/src/components/NoteStudio.jsx
+frontend/src/components/OfflineWorkspaceStatus.jsx
+frontend/src/components/OneNoteImport.css
+frontend/src/components/OneNoteImport.jsx
+frontend/src/components/PDFAnnotationKits.css
+frontend/src/components/PDFAnnotationKits.jsx
+frontend/src/components/PDFBookView.css
+frontend/src/components/PDFBookView.jsx
+frontend/src/components/PDFCalculator.css
+frontend/src/components/PDFCalculator.jsx
+frontend/src/components/PDFCleanup.css
+frontend/src/components/PDFCleanup.jsx
+frontend/src/components/PDFCollaborationPresence.css
+frontend/src/components/PDFCollaborationPresence.jsx
+frontend/src/components/PDFCollaborators.css
+frontend/src/components/PDFCollaborators.jsx
+frontend/src/components/PDFContinuousView.jsx
+frontend/src/components/PDFCountdown.jsx
+frontend/src/components/PDFDottedLineHandles.jsx
+frontend/src/components/PDFEditor.css
+frontend/src/components/PDFEditor.jsx
+frontend/src/components/PDFEditorChrome.css
+frontend/src/components/PDFEditorChrome.jsx
+frontend/src/components/PDFEditorClock.jsx
+frontend/src/components/PDFEditorVisibility.css
+frontend/src/components/PDFEditorVisibility.jsx
+frontend/src/components/PDFEraserControls.jsx
+frontend/src/components/PDFFingerMode.jsx
+frontend/src/components/PDFGraph.css
+frontend/src/components/PDFGraph.jsx
+frontend/src/components/PDFInkLayer.jsx
+frontend/src/components/PDFInsertPanel.jsx
+frontend/src/components/PDFNumberLine.jsx
+frontend/src/components/PDFQuickActions.jsx
+frontend/src/components/PDFReferencePane.css
+frontend/src/components/PDFReferencePane.jsx
+frontend/src/components/PDFScrollSettings.css
+frontend/src/components/PDFScrollSettings.jsx
+frontend/src/components/PDFSearch.jsx
+frontend/src/components/PDFSelectableLayer.jsx
+frontend/src/components/PDFStopwatch.jsx
+frontend/src/components/PDFStylusSettings.css
+frontend/src/components/PDFStylusSettings.jsx
+frontend/src/components/PDFUploadModal.jsx
+frontend/src/components/PageFind.css
+frontend/src/components/PageFind.jsx
+frontend/src/components/PhoneBrowser.css
+frontend/src/components/PhoneBrowser.jsx
+frontend/src/components/PhoneToolkit.css
+frontend/src/components/PhoneToolkit.jsx
+frontend/src/components/PlatformTutorial.css
+frontend/src/components/PlatformTutorial.jsx
+frontend/src/components/PolicyGate.jsx
+frontend/src/components/PolicySupport.jsx
+frontend/src/components/PrepPage.css
+frontend/src/components/PrepPage.jsx
+frontend/src/components/PrivacyPage.jsx
+frontend/src/components/PublicDocumentEditor.jsx
+frontend/src/components/PublicTaskFolder.jsx
+frontend/src/components/RecentShareRecipients.jsx
+frontend/src/components/ResumeQuiz.css
+frontend/src/components/ResumeQuiz.jsx
+frontend/src/components/ResumeTemplateGallery.jsx
+frontend/src/components/ResumesPage.css
+frontend/src/components/ResumesPage.jsx
+frontend/src/components/SavedSearchControls.jsx
+frontend/src/components/SectionLock.jsx
+frontend/src/components/SectionNewTabSettings.css
+frontend/src/components/SectionNewTabSettings.jsx
+frontend/src/components/SetupBanner.css
+frontend/src/components/SetupBanner.jsx
+frontend/src/components/SetupBannerSettings.jsx
+frontend/src/components/SharedFolders.jsx
+frontend/src/components/SharedTextEditor.jsx
+frontend/src/components/SharedWithMe.css
+frontend/src/components/SharedWithMe.jsx
+frontend/src/components/ShortcutsPage.jsx
+frontend/src/components/SignupTermsReview.jsx
+frontend/src/components/SimilarEvents.css
+frontend/src/components/SimilarEvents.jsx
+frontend/src/components/SiteRoadmapPage.css
+frontend/src/components/SiteRoadmapPage.jsx
+frontend/src/components/StickyNoteInk.css
+frontend/src/components/StickyNoteInk.jsx
+frontend/src/components/StudyAIPractice.jsx
+frontend/src/components/StudyPage.css
+frontend/src/components/StudyPage.jsx
+frontend/src/components/StudyPhone.css
+frontend/src/components/StudyPhone.jsx
+frontend/src/components/StudyPhoneSettings.jsx
+frontend/src/components/StudyReviewQueue.jsx
+frontend/src/components/StudySources.jsx
+frontend/src/components/SuggestedEvents.css
+frontend/src/components/SuggestedEvents.jsx
+frontend/src/components/TaskAttachments.css
+frontend/src/components/TaskAttachments.jsx
+frontend/src/components/TaskCleanupSettings.jsx
+frontend/src/components/TaskColumnSettings.jsx
+frontend/src/components/TaskContributionGraph.css
+frontend/src/components/TaskContributionGraph.jsx
+frontend/src/components/TaskDeletionUndo.jsx
+frontend/src/components/TaskDependencies.css
+frontend/src/components/TaskDependencies.jsx
+frontend/src/components/TaskDisplaySettings.jsx
+frontend/src/components/TaskDueInput.jsx
+frontend/src/components/TaskFolderSharing.css
+frontend/src/components/TaskFolderSharing.jsx
+frontend/src/components/TaskProgress.css
+frontend/src/components/TaskProgress.jsx
+frontend/src/components/TaskSchedule.css
+frontend/src/components/TaskSchedule.jsx
+frontend/src/components/TaskSearch.css
+frontend/src/components/TaskStageSettings.jsx
+frontend/src/components/TaskStreaks.css
+frontend/src/components/TaskStreaks.jsx
+frontend/src/components/TaskVisualization.css
+frontend/src/components/TaskVisualization.jsx
+frontend/src/components/TermsPage.css
+frontend/src/components/TermsPage.jsx
+frontend/src/components/TimeZoneSettings.jsx
+frontend/src/components/TutorialWelcomeBanner.css
+frontend/src/components/TutorialWelcomeBanner.jsx
+frontend/src/components/UpdateLogbookPage.jsx
+frontend/src/components/UploadFolderPicker.css
+frontend/src/components/UploadFolderPicker.jsx
+frontend/src/components/WhiteboardAppearance.css
+frontend/src/components/WhiteboardAppearance.jsx
+frontend/src/components/Whiteboards.css
+frontend/src/components/Whiteboards.jsx
+frontend/src/components/WorkflowTools.jsx
+frontend/src/components/WorkflowWorkspace.css
+frontend/src/components/WorkflowWorkspace.jsx
+frontend/src/components/WorkspaceProfiles.jsx
+frontend/src/components/WorkspaceWindow.jsx
+frontend/src/contexts/AuthContext.jsx
+frontend/src/hooks/useAccountBookmarks.js
+frontend/src/hooks/useAssistantResize.js
+frontend/src/hooks/useCalendarColors.js
+frontend/src/hooks/useDocumentTabTitle.js
+frontend/src/hooks/useFriends.js
+frontend/src/hooks/useInlineConfirm.js
+frontend/src/hooks/useLiveInk.js
+frontend/src/hooks/useLiveText.js
+frontend/src/hooks/usePDFTouchInput.js
+frontend/src/hooks/usePhoneApps.js
+frontend/src/hooks/useRecentShareRecipients.js
+frontend/src/hooks/useShortcuts.js
+frontend/src/hooks/useTaskDragScroll.js
+frontend/src/hooks/useTaskPointerDrag.js
+frontend/src/hooks/useTxstEvents.js
+frontend/src/hooks/useWorkspaceLayout.js
+frontend/src/index.css
+frontend/src/interface-appearance.css
+frontend/src/lib/annotationSerializer.js
+frontend/src/lib/apiResponse.js
+frontend/src/lib/appearance.js
+frontend/src/lib/arithmeticNotation.js
+frontend/src/lib/assistant.js
+frontend/src/lib/assistant.test.js
+frontend/src/lib/assistantMath.js
+frontend/src/lib/boardPinRoute.js
+frontend/src/lib/bookmarkLibrary.js
+frontend/src/lib/calculator.js
+frontend/src/lib/calendar.js
+frontend/src/lib/calendar.test.js
+frontend/src/lib/calendarRecurrence.js
+frontend/src/lib/classSchedulePdf.js
+frontend/src/lib/classicDetectiveCases.js
+frontend/src/lib/coverLetterPdfLayout.js
+frontend/src/lib/coverLetterText.js
+frontend/src/lib/createDocument.js
+frontend/src/lib/detectiveCaseOptions.js
+frontend/src/lib/detectiveCaseTemplates.js
+frontend/src/lib/detectiveWallDemo.js
+frontend/src/lib/detectiveWallLimits.js
+frontend/src/lib/detectiveWallSpacing.js
+frontend/src/lib/documentFormats.js
+frontend/src/lib/documentFormats.test.js
+frontend/src/lib/download.css
+frontend/src/lib/download.js
+frontend/src/lib/duplicateName.js
+frontend/src/lib/editorBridge.js
+frontend/src/lib/featureVisibility.js
+frontend/src/lib/folderHierarchy.js
+frontend/src/lib/hiddenPages.js
+frontend/src/lib/insertGeometry.js
+frontend/src/lib/insertGeometry.test.js
+frontend/src/lib/jobDocumentLayout.js
+frontend/src/lib/jobParsing/jobHeaderFields.js
+frontend/src/lib/jobParsing/jobLayoutParser.js
+frontend/src/lib/jobParsing/jobTextParser.js
+frontend/src/lib/legalPolicy.js
+frontend/src/lib/legalThirdParties.js
+frontend/src/lib/liveAnnotations.js
+frontend/src/lib/liveText.js
+frontend/src/lib/localJobFile.js
+frontend/src/lib/markdownPdfExport.js
+frontend/src/lib/mathSelectionImage.js
+frontend/src/lib/noteTemplates.js
+frontend/src/lib/offlineWorkspace.js
+frontend/src/lib/openInTab.js
+frontend/src/lib/originalDetectiveCases.js
+frontend/src/lib/pageFavicon.js
+frontend/src/lib/pdfArrowCopy.js
+frontend/src/lib/pdfCalculation.js
+frontend/src/lib/pdfCleanup.js
+frontend/src/lib/pdfCollaborationActivity.js
+frontend/src/lib/pdfCopyText.js
+frontend/src/lib/pdfDottedLine.js
+frontend/src/lib/pdfEraser.js
+frontend/src/lib/pdfExistingText.js
+frontend/src/lib/pdfFingerMode.js
+frontend/src/lib/pdfFontCatalog.js
+frontend/src/lib/pdfGraph.js
+frontend/src/lib/pdfNumberLine.js
+frontend/src/lib/pdfPeerFont.js
+frontend/src/lib/pdfReplacementFonts.js
+frontend/src/lib/pdfScrollSettings.js
+frontend/src/lib/pdfStraightLine.js
+frontend/src/lib/pdfTextBox.js
+frontend/src/lib/pdfTextStyle.js
+frontend/src/lib/pdfTutorialContent.js
+frontend/src/lib/phoneWeb.js
+frontend/src/lib/platformFullscreen.js
+frontend/src/lib/platformTutorialContent.js
+frontend/src/lib/referenceMarkdown.js
+frontend/src/lib/resumeTemplates.js
+frontend/src/lib/sharedDocumentRequest.js
+frontend/src/lib/shortcuts.js
+frontend/src/lib/shortcuts.test.js
+frontend/src/lib/stickyNoteInk.js
+frontend/src/lib/study.js
+frontend/src/lib/studySources.js
+frontend/src/lib/tailoringTemplateRuns.js
+frontend/src/lib/taskAttachments.js
+frontend/src/lib/taskAttachments.test.js
+frontend/src/lib/taskColumnNames.js
+frontend/src/lib/taskDateSuggestions.js
+frontend/src/lib/taskDependencies.js
+frontend/src/lib/taskDependencies.test.js
+frontend/src/lib/taskStages.js
+frontend/src/lib/taskVisualization.js
+frontend/src/lib/taskVisualization.test.js
+frontend/src/lib/timeZone.js
+frontend/src/lib/timeZone.test.js
+frontend/src/lib/timeZoneLookup.js
+frontend/src/lib/timeZoneLookup.test.js
+frontend/src/lib/useSavedDocumentViews.js
+frontend/src/lib/utils.js
+frontend/src/lib/vendor/excalidraw/LICENSE
+frontend/src/lib/vendor/excalidraw/SOURCE.md
+frontend/src/lib/vendor/excalidraw/pointerInput.js
+frontend/src/lib/whiteboardAppearance.js
+frontend/src/lib/wordTemplateEditor.js
+frontend/src/lib/workspace.js
+frontend/src/lib/workspace.test.js
+frontend/src/light-mode.css
+frontend/src/main.jsx
+frontend/src/mobile.css
+frontend/src/responsive.css
+frontend/src/theme.css
+frontend/src/workers/annotationSerializer.js
+frontend/tailwind.config.js
+frontend/vite.config.js
+ideas.txt
+output/pdf/AssignmentTracker-Product-and-Technical-Handbook.md
+render.yaml
+tmp/pdfs/build_handbook.py
+tmp/pdfs/contact-1.png
+tmp/pdfs/contact-2.png
+tmp/pdfs/contact-3.png
+tmp/pdfs/detail.png
+tmp/pdfs/final-01.png
+tmp/pdfs/final-02.png
+tmp/pdfs/final-03.png
+tmp/pdfs/final-04.png
+tmp/pdfs/final-05.png
+tmp/pdfs/final-06.png
+tmp/pdfs/final-07.png
+tmp/pdfs/final-08.png
+tmp/pdfs/final-09.png
+tmp/pdfs/final-10.png
+tmp/pdfs/final-11.png
+tmp/pdfs/final-12.png
+tmp/pdfs/final-13.png
+tmp/pdfs/final-14.png
+tmp/pdfs/final-15.png
+tmp/pdfs/final-16.png
+tmp/pdfs/final-17.png
+tmp/pdfs/final-18.png
+tmp/pdfs/final-19.png
+tmp/pdfs/final-20.png
+tmp/pdfs/final-21.png
+tmp/pdfs/final-22.png
+tmp/pdfs/final-23.png
+tmp/pdfs/final-24.png
+tmp/pdfs/final-25.png
+tmp/pdfs/final-26.png
+tmp/pdfs/final-27.png
+tmp/pdfs/final-28.png
+tmp/pdfs/final-29.png
+tmp/pdfs/final-30.png
+tmp/pdfs/final-31.png
+tmp/pdfs/final-32.png
+tmp/pdfs/final-33.png
+tmp/pdfs/final-34.png
+tmp/pdfs/final-35.png
+tmp/pdfs/final-36.png
+tmp/pdfs/final-37.png
+tmp/pdfs/final-38.png
+tmp/pdfs/final-39.png
+tmp/pdfs/final-40.png
+tmp/pdfs/final-41.png
+tmp/pdfs/final-42.png
+tmp/pdfs/final-43.png
+tmp/pdfs/final-44.png
+tmp/pdfs/final-45.png
+tmp/pdfs/final-46.png
+tmp/pdfs/final-47.png
+tmp/pdfs/final-48.png
+tmp/pdfs/final-49.png
+tmp/pdfs/final-50.png
+tmp/pdfs/final-51.png
+tmp/pdfs/final-52.png
+tmp/pdfs/final-53.png
+tmp/pdfs/final-54.png
+tmp/pdfs/final-55.png
+tmp/pdfs/final-56.png
+tmp/pdfs/final-57.png
+tmp/pdfs/final-contact-1.png
+tmp/pdfs/final-contact-2.png
+tmp/pdfs/final-contact-3.png
+tmp/pdfs/handbook-01.png
+tmp/pdfs/handbook-02.png
+tmp/pdfs/handbook-03.png
+tmp/pdfs/handbook-04.png
+tmp/pdfs/handbook-05.png
+tmp/pdfs/handbook-06.png
+tmp/pdfs/handbook-07.png
+tmp/pdfs/handbook-08.png
+tmp/pdfs/handbook-09.png
+tmp/pdfs/handbook-10.png
+tmp/pdfs/handbook-11.png
+tmp/pdfs/handbook-12.png
+tmp/pdfs/handbook-13.png
+tmp/pdfs/handbook-14.png
+tmp/pdfs/handbook-15.png
+tmp/pdfs/handbook-16.png
+tmp/pdfs/handbook-17.png
+tmp/pdfs/handbook-18.png
+tmp/pdfs/handbook-19.png
+tmp/pdfs/handbook-20.png
+tmp/pdfs/handbook-21.png
+tmp/pdfs/handbook-22.png
+tmp/pdfs/handbook-23.png
+tmp/pdfs/handbook-24.png
+tmp/pdfs/handbook-25.png
+tmp/pdfs/handbook-26.png
+tmp/pdfs/handbook-27.png
+tmp/pdfs/handbook-28.png
+tmp/pdfs/handbook-29.png
+tmp/pdfs/handbook-30.png
+tmp/pdfs/handbook-31.png
+tmp/pdfs/handbook-32.png
+tmp/pdfs/handbook-33.png
+tmp/pdfs/handbook-34.png
+tmp/pdfs/handbook-35.png
+tmp/pdfs/handbook-36.png
+tmp/pdfs/handbook-37.png
+tmp/pdfs/handbook-38.png
+tmp/pdfs/handbook-39.png
+tmp/pdfs/handbook-40.png
+tmp/pdfs/handbook-41.png
+tmp/pdfs/handbook-42.png
+tmp/pdfs/handbook-43.png
+tmp/pdfs/handbook-44.png
+tmp/pdfs/handbook-45.png
+tmp/pdfs/handbook-46.png
+tmp/pdfs/handbook-47.png
+tmp/pdfs/handbook-48.png
+tmp/pdfs/handbook-49.png
+tmp/pdfs/handbook-50.png
+tmp/pdfs/handbook-51.png
+tmp/pdfs/handbook-52.png
+tmp/pdfs/handbook-53.png
+tmp/pdfs/handbook-54.png
+tmp/pdfs/handbook-55.png
+tmp/pdfs/handbook-56.png
+tmp/pdfs/handbook-57.png
+tmp/pdfs/handbook-58.png
+tmp/pdfs/handbook-59.png
+tmp/pdfs/handbook-60.png
+tmp/pdfs/handbook-61.png
+tmp/pdfs/handbook-map.json
+tmp/pdfs/requirements.txt
+tmp/pdfs/review-1.png
+tmp/pdfs/review-2.png
+tmp/pdfs/review-3.png
+tmp/pdfs/revise_handbook.py
+tmp/pdfs/revised-01.png
+tmp/pdfs/revised-02.png
+tmp/pdfs/revised-03.png
+tmp/pdfs/revised-04.png
+tmp/pdfs/revised-05.png
+tmp/pdfs/revised-06.png
+tmp/pdfs/revised-07.png
+tmp/pdfs/revised-08.png
+tmp/pdfs/revised-09.png
+tmp/pdfs/revised-10.png
+tmp/pdfs/revised-11.png
+tmp/pdfs/revised-12.png
+tmp/pdfs/revised-13.png
+tmp/pdfs/revised-14.png
+tmp/pdfs/revised-15.png
+tmp/pdfs/revised-16.png
+tmp/pdfs/revised-17.png
+tmp/pdfs/revised-18.png
+tmp/pdfs/revised-19.png
+tmp/pdfs/revised-20.png
+tmp/pdfs/revised-21.png
+tmp/pdfs/revised-22.png
+tmp/pdfs/revised-23.png
+tmp/pdfs/revised-24.png
+tmp/pdfs/revised-25.png
+tmp/pdfs/revised-26.png
+tmp/pdfs/revised-27.png
+tmp/pdfs/revised-28.png
+tmp/pdfs/revised-29.png
+tmp/pdfs/revised-30.png
+tmp/pdfs/revised-31.png
+tmp/pdfs/revised-32.png
+tmp/pdfs/revised-33.png
+tmp/pdfs/revised-34.png
+tmp/pdfs/revised-35.png
+tmp/pdfs/revised-36.png
+tmp/pdfs/revised-37.png
+tmp/pdfs/revised-38.png
+tmp/pdfs/revised-39.png
+tmp/pdfs/revised-40.png
+tmp/pdfs/revised-41.png
+tmp/pdfs/revised-42.png
+tmp/pdfs/revised-43.png
+tmp/pdfs/revised-44.png
+tmp/pdfs/revised-45.png
+tmp/pdfs/revised-46.png
+tmp/pdfs/revised-47.png
+tmp/pdfs/revised-48.png
+tmp/pdfs/revised-49.png
+tmp/pdfs/revised-50.png
+tmp/pdfs/revised-51.png
+tmp/pdfs/revised-52.png
+tmp/pdfs/revised-53.png
+tmp/pdfs/revised-54.png
+tmp/pdfs/revised-55.png
+tmp/pdfs/revised-56.png
+tmp/pdfs/revised-57.png
+
+APPENDIX B | STATIC ROUTE REGISTRATION INDEX
+============================================
+This is a source-based index of route registrations. Middleware order,
+computed paths and actual runtime authorization require separate review.
+backend/accountAnalytics.js:3  GET  '/api/account/analytics'
+backend/accountApproval.js:17  GET  path
+backend/accountApproval.js:25  GET  '/api/admin/accounts'
+backend/accountApproval.js:36  PUT  '/api/admin/accounts/:id/access'
+backend/accountApproval.js:52  POST  `${path}/:id/approve`
+backend/accountConnections.js:31  GET  '/api/account/connections'
+backend/accountConnections.js:38  PUT  '/api/account/connections/linkedin/token'
+backend/accountConnections.js:63  POST  '/api/account/connections/:provider/start'
+backend/accountConnections.js:80  GET  '/api/account/connections/:provider/callback'
+backend/accountConnections.js:109  DELETE  '/api/account/connections/:provider'
+backend/adminPortal.js:4  GET  '/api/account/admin-status'
+backend/adminPortal.js:22  GET  '/api/admin/overview'
+backend/adminStats.js:8  GET  '/api/admin/stats'
+backend/aiAccess.js:26  GET  '/api/account/ai-access'
+backend/aiAccess.js:27  PUT  '/api/account/ai-access'
+backend/annotationKits.js:42  GET  path
+backend/annotationKits.js:52  PUT  path
+backend/assignmentHandoff.js:14  POST  '/api/assignment-handoffs/preview'
+backend/assistantConversations.js:38  USE  '/api/assistant/conversations'
+backend/assistantConversations.js:39  GET  '/api/assistant/conversations'
+backend/assistantConversations.js:49  POST  '/api/assistant/conversations'
+backend/assistantConversations.js:53  GET  '/api/assistant/conversations/:id'
+backend/assistantConversations.js:58  POST  '/api/assistant/conversations/:id/fork'
+backend/assistantConversations.js:71  PATCH  '/api/assistant/conversations/:id'
+backend/assistantConversations.js:83  DELETE  '/api/assistant/conversations/:id'
+backend/assistantCredentials.js:52  USE  '/api/account/ai-settings'
+backend/assistantCredentials.js:53  GET  '/api/account/ai-settings'
+backend/assistantCredentials.js:57  PUT  '/api/account/ai-settings'
+backend/assistantCredentials.js:68  DELETE  '/api/account/ai-settings'
+backend/boardPinTasks.js:16  GET  '/api/board-pins/whiteboards/:id'
+backend/boardPinTasks.js:28  POST  '/api/todos/from-board-pin'
+backend/bookmarks.js:44  GET  path
+backend/bookmarks.js:55  PUT  path
+backend/bugReports.js:10  GET  '/api/bug-reports'
+backend/bugReports.js:25  POST  '/api/bug-reports'
+backend/bugReports.js:38  PATCH  '/api/bug-reports/:id'
+backend/calendarCategories.js:3  GET  '/api/calendar/categories'
+backend/calendarCategories.js:27  POST  '/api/calendar/categories'
+backend/calendarCategories.js:28  PUT  '/api/calendar/categories/:id'
+backend/calendarCategories.js:29  DELETE  '/api/calendar/categories/:id'
+backend/calendarColors.js:2  GET  '/api/calendar/colors'
+backend/calendarColors.js:10  PUT  '/api/calendar/colors'
+backend/calendarEventSharing.js:86  GET  ownerPath
+backend/calendarEventSharing.js:92  POST  ownerPath
+backend/calendarEventSharing.js:109  DELETE  ownerPath
+backend/calendarEventSharing.js:125  GET  recipientPath
+backend/calendarEventSharing.js:163  POST  updatesPath
+backend/calendarEventSharing.js:167  PUT  updatesPath
+backend/calendarEventSharing.js:191  POST  recipientPath
+backend/calendarHistory.js:42  GET  '/api/calendar/history'
+backend/calendarHistory.js:49  POST  '/api/calendar/undo'
+backend/calendarSeries.js:5  POST  '/api/calendar-series'
+backend/calendarSeries.js:27  PUT  '/api/calendar-series/:id'
+backend/calendarSeries.js:49  DELETE  '/api/calendar-series/:id'
+backend/changePassword.js:5  PUT  '/api/account/password'
+backend/classScheduleImport.js:35  GET  '/api/calendar/class-schedule/import'
+backend/classScheduleImport.js:38  POST  '/api/calendar/class-schedule/import'
+backend/coldEmails.js:9  POST  '/api/cold-emails/generate'
+backend/coverLetterGeneration.js:40  POST  `${base}/generate`
+backend/coverLetterGeneration.js:160  POST  `${base}/save-draft`
+backend/detectiveWalls.js:68  GET  '/api/detective-walls'
+backend/detectiveWalls.js:72  POST  '/api/detective-walls'
+backend/detectiveWalls.js:79  GET  '/api/detective-walls/:id'
+backend/detectiveWalls.js:84  PUT  '/api/detective-walls/:id'
+backend/detectiveWalls.js:95  DELETE  '/api/detective-walls/:id'
+backend/documentActivity.js:62  GET  '/api/document-activity'
+backend/documentActivity.js:71  POST  '/api/document-activity/read'
+backend/documentActivity.js:81  GET  '/api/document-discussion/:id'
+backend/documentActivity.js:96  POST  '/api/document-discussion/:id'
+backend/documentShareLinks.js:35  USE  '/api/shared-document/:token'
+backend/documentShareLinks.js:101  GET  '/api/pdfs/:id/live'
+backend/documentShareLinks.js:102  PUT  '/api/pdfs/:id/live'
+backend/documentShareLinks.js:103  GET  '/api/shared-document/:token/live'
+backend/documentShareLinks.js:104  PUT  '/api/shared-document/:token/live'
+backend/documentShareLinks.js:141  GET  '/api/pdfs/:id/history'
+backend/documentShareLinks.js:147  GET  '/api/shared-document/:token/history'
+backend/documentShareLinks.js:154  GET  adminsPath
+backend/documentShareLinks.js:158  PUT  adminsPath
+backend/documentShareLinks.js:181  GET  path
+backend/documentShareLinks.js:185  POST  path
+backend/documentShareLinks.js:226  DELETE  path
+backend/documentShareLinks.js:244  GET  audiences
+backend/documentShareLinks.js:280  POST  audiences
+backend/documentShareLinks.js:281  PUT  audiences
+backend/documentShareLinks.js:282  DELETE  audiences
+backend/documentShareLinks.js:325  GET  '/api/shared-document/:token/text'
+backend/documentShareLinks.js:326  PUT  '/api/shared-document/:token/text'
+backend/documentShareLinks.js:327  GET  '/api/pdfs/:id/text'
+backend/documentShareLinks.js:328  PUT  '/api/pdfs/:id/text'
+backend/documentShareLinks.js:357  GET  '/api/pdfs/:id/presentation-stops'
+backend/documentShareLinks.js:358  PUT  '/api/pdfs/:id/presentation-stops'
+backend/documentShareLinks.js:359  GET  '/api/shared-document/:token/presentation-stops'
+backend/documentShareLinks.js:360  GET  '/api/pdfs/:id/reading-checkpoints'
+backend/documentShareLinks.js:361  PUT  '/api/pdfs/:id/reading-checkpoints'
+backend/documentShareLinks.js:394  GET  '/api/shared-document/:token/editor'
+backend/documentShareLinks.js:399  GET  '/api/shared-document/:token/document'
+backend/documentShareLinks.js:402  GET  '/api/shared-document/:token/document/download'
+backend/documentShareLinks.js:403  PUT  '/api/shared-document/:token/document/annotations'
+backend/documentShareLinks.js:407  PUT  '/api/shared-document/:token/document/content'
+backend/documentShareLinks.js:428  POST  '/api/shared-document/:token/document/pages'
+backend/documentShareLinks.js:429  DELETE  '/api/shared-document/:token/document/pages/:pageNumber'
+backend/documentShareLinks.js:430  POST  '/api/pdfs/:id/live/pages'
+backend/documentShareLinks.js:431  DELETE  '/api/pdfs/:id/live/pages/:pageNumber'
+backend/documentShareLinks.js:433  GET  '/api/shared-document/:token'
+backend/eventAttendance.js:11  GET  '/api/event-attendance'
+backend/eventAttendance.js:12  POST  '/api/event-attendance'
+backend/eventAttendance.js:13  PUT  '/api/event-attendance/:id'
+backend/eventAttendance.js:14  DELETE  '/api/event-attendance/:id'
+backend/f1Calendar.js:57  GET  '/api/calendar/sports/f1'
+backend/f1Calendar.js:60  POST  '/api/calendar/sports/f1/import'
+backend/featureSuggestions.js:11  GET  '/api/feature-suggestions'
+backend/featureSuggestions.js:25  POST  '/api/feature-suggestions'
+backend/featureSuggestions.js:38  PATCH  '/api/feature-suggestions/:id'
+backend/featureSuggestions.js:46  POST  '/api/feature-suggestions/:id/publish'
+backend/folderAttachments.js:34  PUT  `${base}/:id/attachments`
+backend/folderAttachments.js:35  POST  `${base}/:id/attachments`
+backend/folderHierarchy.js:54  POST  base
+backend/friendSharing.js:35  GET  friendsBase
+backend/friendSharing.js:47  POST  friendsBase
+backend/friendSharing.js:78  GET  inviteBase
+backend/friendSharing.js:85  POST  inviteBase
+backend/friendSharing.js:97  DELETE  inviteBase
+backend/friendSharing.js:102  GET  inviteBase
+backend/friendSharing.js:110  POST  inviteBase
+backend/friendSharing.js:141  POST  friendsBase
+backend/friendSharing.js:147  DELETE  friendsBase
+backend/friendSharing.js:155  GET  sharesBase
+backend/friendSharing.js:162  POST  sharesBase
+backend/friendSharing.js:186  DELETE  sharesBase
+backend/friendSharing.js:194  GET  sharesBase
+backend/generatedDocuments.js:40  POST  '/api/documents/generate'
+backend/generatedDocuments.js:103  POST  '/api/documents/create-generated'
+backend/githubConnection.js:30  USE  root
+backend/githubConnection.js:32  PUT  `${root}/token`
+backend/githubConnection.js:55  GET  `${root}/repos`
+backend/githubConnection.js:64  GET  `${root}/contents`
+backend/globalSearch.js:45  POST  '/api/search/reindex'
+backend/globalSearch.js:48  GET  '/api/search/tasks/:id'
+backend/globalSearch.js:51  GET  '/api/search'
+backend/jobFileImport.js:7  POST  '/api/jobs/extract-file'
+backend/jobs.js:51  POST  '/api/jobs/extract'
+backend/jobs.js:66  GET  '/api/jobs'
+backend/jobs.js:67  GET  '/api/jobs/:id'
+backend/jobs.js:68  POST  '/api/jobs'
+backend/jobs.js:69  DELETE  '/api/jobs/:id'
+backend/liveInk.js:100  GET  '/api/pdfs/:id/live/stream'
+backend/liveInk.js:101  GET  '/api/shared-document/:token/live/stream'
+backend/liveInk.js:102  DELETE  '/api/pdfs/:id/collaborators/:person'
+backend/liveInk.js:130  POST  '/api/document-live-ink/:session'
+backend/mathRecognition.js:21  POST  '/api/calculator/recognize'
+backend/oneNoteImport.js:10  POST  '/api/documents/import-onenote'
+backend/pdfCleanup.js:7  POST  '/api/pdfs/:id/cleanup'
+backend/phoneReference.js:84  POST  '/api/phone/compatibility'
+backend/phoneReference.js:99  POST  '/api/phone/reference'
+backend/resumeQuiz.js:7  POST  '/api/resumes/quiz'
+backend/server.js:44  USE  cors
+backend/server.js:45  USE  express.json
+backend/server.js:477  GET  '/api/account/policies'
+backend/server.js:481  POST  '/api/account/policies/contact'
+backend/server.js:496  POST  '/api/account/policies/accept'
+backend/server.js:526  POST  '/api/auth/register'
+backend/server.js:575  POST  '/api/auth/login'
+backend/server.js:639  USE  '/api/assistant/chat'
+backend/server.js:640  USE  '/api/assistant/test'
+backend/server.js:641  USE  '/api/documents/generate'
+backend/server.js:642  USE  '/api/calculator/recognize'
+backend/server.js:674  GET  '/api/assistant/status'
+backend/server.js:682  POST  '/api/assistant/test'
+backend/server.js:703  POST  '/api/assistant/chat'
+backend/server.js:792  GET  '/api/account/section-locks'
+backend/server.js:803  PUT  '/api/account/section-locks'
+backend/server.js:855  GET  '/api/account/preferences'
+backend/server.js:862  PUT  '/api/account/preferences'
+backend/server.js:972  POST  '/api/user/reset'
+backend/server.js:1004  GET  '/api/logbook'
+backend/server.js:1030  GET  route
+backend/server.js:1036  GET  '/api/calendar-entries'
+backend/server.js:1040  GET  '/api/calendar-day-notes'
+backend/server.js:1047  PUT  '/api/calendar-day-notes/:day'
+backend/server.js:1066  GET  '/api/calendar-interests'
+backend/server.js:1073  PUT  '/api/calendar-interests'
+backend/server.js:1090  GET  '/api/calendar-reminders'
+backend/server.js:1103  POST  '/api/calendar-entries'
+backend/server.js:1116  PUT  '/api/calendar-entries/:id'
+backend/server.js:1134  DELETE  '/api/calendar-entries/:id'
+backend/server.js:1149  GET  '/api/todos'
+backend/server.js:1159  POST  '/api/todos'
+backend/server.js:1190  POST  '/api/task-dependencies'
+backend/server.js:1204  POST  '/api/todos/reorder'
+backend/server.js:1221  PUT  '/api/todos/:id/star'
+backend/server.js:1240  PUT  '/api/todos/:id/attachment-link'
+backend/server.js:1261  PUT  '/api/todos/:id'
+backend/server.js:1303  POST  '/api/todos/bulk-delete'
+backend/server.js:1311  DELETE  '/api/todos/:id([a-fA-F0-9]{24})'
+backend/server.js:1325  DELETE  '/api/todos/folder/:folderId'
+backend/server.js:1339  DELETE  '/api/todos/clear-inbox'
+backend/server.js:1359  GET  '/api/folders'
+backend/server.js:1381  PUT  '/api/user/canvas'
+backend/server.js:1405  GET  '/api/user/canvas'
+backend/server.js:1422  POST  '/api/canvas/test'
+backend/server.js:1539  POST  '/api/canvas/sync'
+backend/server.js:1670  POST  '/api/documents/merge'
+backend/server.js:1736  POST  '/api/documents/actions'
+backend/server.js:1765  GET  '/api/pdfs'
+backend/server.js:1775  GET  '/api/pdfs/:id'
+backend/server.js:1795  POST  '/api/pdfs/:id/copy'
+backend/server.js:1833  POST  '/api/pdfs/:id/clean-copy'
+backend/server.js:1864  PUT  '/api/pdfs/:id/whiteboard-appearance'
+backend/server.js:1881  POST  '/api/pdfs/blank-notebook'
+backend/server.js:1923  POST  '/api/pdfs'
+backend/server.js:1972  PUT  '/api/pdfs/:id/star'
+backend/server.js:1991  PUT  '/api/pdfs/:id/task-link'
+backend/server.js:2006  PUT  '/api/pdfs/:id/content'
+backend/server.js:2038  GET  '/api/pdfs/:id/original'
+backend/server.js:2049  PUT  '/api/pdfs/:id/annotations'
+backend/server.js:2071  POST  '/api/pdfs/:id/pages'
+backend/server.js:2090  DELETE  '/api/pdfs/:id/pages/:pageNumber'
+backend/server.js:2111  PUT  '/api/pdfs/:id'
+backend/server.js:2152  GET  '/api/pdfs/:id/download'
+backend/server.js:2167  DELETE  '/api/pdfs/:id'
+backend/server.js:2181  GET  '/api/pdf-folders'
+backend/server.js:2192  GET  '/api/health'
+backend/server.js:2198  POST  '/api/calendar/import'
+backend/server.js:2338  USE  '/api'
+backend/server.js:2339  USE  express.static
+backend/sharedFolders.js:46  GET  base
+backend/sharedFolders.js:50  GET  `${base}/:id/members`
+backend/sharedFolders.js:57  POST  `${base}/:id/members`
+backend/sharedFolders.js:74  DELETE  `${base}/:id/members/:memberId`
+backend/sharedFolders.js:79  GET  `${base}/:id`
+backend/sharedFolders.js:118  GET  `${base}/:id/files/:fileId/text`
+backend/sharedFolders.js:119  PUT  `${base}/:id/files/:fileId/text`
+backend/sharedFolders.js:120  GET  `${base}/:id/files/:fileId/history`
+backend/sharedFolders.js:127  GET  `${base}/:id/files/:fileId`
+backend/sharedWithMe.js:45  POST  '/api/shared-with-me/documents'
+backend/sharedWithMe.js:59  GET  '/api/shared-with-me/documents'
+backend/siteRoadmap.js:13  GET  '/api/site-roadmap'
+backend/siteRoadmap.js:17  GET  '/api/site-roadmap/access'
+backend/siteRoadmap.js:18  POST  '/api/site-roadmap'
+backend/siteRoadmap.js:22  PUT  '/api/site-roadmap/:id'
+backend/siteRoadmap.js:27  DELETE  '/api/site-roadmap/:id'
+backend/study.js:24  GET  '/api/study'
+backend/study.js:25  POST  '/api/study'
+backend/study.js:44  POST  '/api/study/:id/review'
+backend/study.js:68  PATCH  '/api/study/:id'
+backend/study.js:78  DELETE  '/api/study/:id'
+backend/studyAnswers.js:6  POST  '/api/study/answer'
+backend/studyPractice.js:52  POST  path
+backend/taskDeletionRecovery.js:25  POST  '/api/todos/:id([a-fA-F0-9]{24})/recreate'
+backend/taskDeletionRecovery.js:33  POST  '/api/todos/deletion-history/:id/recreate'
+backend/taskDeletionRecovery.js:68  GET  '/api/todos/deletion-history'
+backend/taskDeletionRecovery.js:74  DELETE  '/api/todos/deletion-history/:id'
+backend/taskDeletionRecovery.js:82  POST  '/api/todos/deletion-history/:id/undo'
+backend/taskFolderShares.js:42  GET  base
+backend/taskFolderShares.js:48  POST  base
+backend/taskFolderShares.js:61  DELETE  base
+backend/taskFolderShares.js:67  GET  '/api/shared-task-folder/:token'
+backend/taskProgress.js:46  PUT  route
+backend/taskProgress.js:61  POST  `${route}/entries`
+backend/taskProgress.js:89  PATCH  `${route}/entries/:entryId`
+backend/taskProgress.js:103  DELETE  `${route}/entries/:entryId`
+backend/taskStages.js:26  PUT  '/api/folders/:id/stages'
+backend/txstCalendar.js:60  GET  '/api/calendar/txst-events'
+backend/txstCalendar.js:61  POST  '/api/calendar/txst-events/refresh'
+backend/txstCalendar.js:62  PUT  '/api/calendar/visibility'
+backend/workspaceSettings.js:59  GET  '/api/account/workspace-layout'
+backend/workspaceSettings.js:71  PUT  '/api/account/workspace-layout'
