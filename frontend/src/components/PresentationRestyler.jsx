@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, Presentation, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
 import { decorationLevels, maxDeckMegabytes, restylePresentation, slideStyles } from '../lib/presentationRestyler'
+import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
 export default function PresentationRestyler() {
@@ -87,6 +88,7 @@ export default function PresentationRestyler() {
       {error && <p role="alert">{error}</p>}
     </form>
     <div className="slide-restyler-preview">
+      {result ? <RestyledSlidePreview deck={result}/> : <>
       <h2>Style preview</h2>
       <div className={'slide-restyler-sample slide-restyler-sample-' + decoration}
         style={{ '--slide-color': '#' + design.colors[0], '--slide-accent': '#' + design.colors[1] }}>
@@ -97,6 +99,7 @@ export default function PresentationRestyler() {
         <span key={color} style={{ backgroundColor: '#' + color }}/>
       )}</div>
       <p>Theme colors and fonts apply to slide elements that use the deck’s theme.</p>
+      </>}
     </div>
   </section>
 }

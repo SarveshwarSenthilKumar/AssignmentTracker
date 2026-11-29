@@ -63,11 +63,11 @@ function validateArchive(bytes) {
   return names
 }
 
-async function readXml(zip, sizes, path) {
+async function readEntry(zip, sizes, path, limit) {
   const file = zip.file(path)
   const size = sizes.get(path)
-  if (!file || !size || size > MAX_XML) fail('A slide or theme is missing or exceeds the size limit.')
-  const bytes = await new Promise((resolve, reject) => {
+  if (!file || !size || size > limit) fail('A slide or theme is missing or exceeds the size limit.')
+  return new Promise((resolve, reject) => {
     const chunks = []
     const stream = file.internalStream('uint8array')
     let total = 0
@@ -85,6 +85,10 @@ async function readXml(zip, sizes, path) {
       resolve(result)
     }).resume()
   })
+}
+
+async function readXml(zip, sizes, path) {
+  const bytes = await readEntry(zip, sizes, path, MAX_XML)
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) fail('This presentation contains unsupported XML declarations.')
   const xml = new DOMParser().parseFromString(text, 'application/xml')
@@ -176,7 +180,9 @@ export async function restylePresentation(file, styleName, decoration, onProgres
   const update = async (path, apply) => {
     const xml = await readXml(zip, sizes, path)
     apply(xml)
-    zip.file(path, writer.serializeToString(xml))
+    const updated = writer.serializeToString(xml)
+    sizes.set(path, new TextEncoder().encode(updated).length)
+    zip.file(path, updated)
   }
   for (const path of themePaths) await update(path, xml => restyleTheme(xml, style))
   if (decoration !== 'none') {
@@ -186,5 +192,11 @@ export async function restylePresentation(file, styleName, decoration, onProgres
     type: 'blob', compression: 'DEFLATE',
     mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   }, ({ percent }) => onProgress(Math.round(percent)))
-  return { blob, slideCount, name: file.name.replace(/\.pptx$/i, '') + ' - restyled.pptx' }
+  const { createSlidePreview } = await import('./slidePreview')
+  const preview = createSlidePreview({
+    readXml: path => readXml(zip, sizes, path),
+    readImage: path => readEntry(zip, sizes, path, 8 * MB),
+    has: path => sizes.has(path), deck, size, style,
+  })
+  return { blob, slideCount, preview, name: file.name.replace(/\.pptx$/i, '') + ' - restyled.pptx' }
 }

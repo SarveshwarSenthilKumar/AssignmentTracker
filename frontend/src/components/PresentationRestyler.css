@@ -21,3 +21,13 @@
 .slide-restyler-result { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .slide-restyler [role=alert] { color:var(--danger,#f3a4a4); }
 @media(max-width:760px) { .slide-restyler { grid-template-columns:1fr; } }
+
+.slide-restyler:has(.restyled-deck-preview) { grid-template-columns:minmax(260px,.8fr) minmax(0,1.2fr); }
+.restyled-deck-preview { display:grid; gap:14px; min-width:0; }
+.restyled-deck-toolbar,.restyled-deck-toolbar [role=group] { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.restyled-deck-toolbar { justify-content:space-between; }
+.restyled-deck-toolbar select { padding:5px; border:1px solid var(--border,#405166); border-radius:6px; }
+.restyled-deck-canvas { position:relative; container-type:inline-size; width:100%; overflow:hidden; border-radius:5px; box-shadow:0 2px 8px #0003; }
+.restyled-deck-item { position:absolute; overflow:hidden; color:#171d25; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.12; }
+.restyled-deck-item img { display:block; width:100%; height:100%; object-fit:fill; }
+@media(max-width:760px) { .slide-restyler:has(.restyled-deck-preview) { grid-template-columns:1fr; } }
