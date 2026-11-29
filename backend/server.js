@@ -569,7 +569,7 @@ app.post('/api/auth/login', async (req, res) => {
     const { identifier, email, password } = req.body || {};
     const login = identifier ?? email;
 
-    if (typeof login !== 'string' || !login.trim() || typeof password !== 'string' || !password) {
+    if (typeof login !== 'string' || !login.trim() || typeof password !== 'string' || !password || password.length > 1024 || login.length > 320) {
       return res.status(400).json({ message: 'Enter your username or email and your password.' });
     }
 
@@ -2416,7 +2416,7 @@ require('./siteRoadmap')(app,authenticateToken,mongoose);
 require('./bugReports')(app,authenticateToken,mongoose);
 require('./featureSuggestions')(app,authenticateToken,mongoose);
 require('./adminPortal')(app,authenticateToken,mongoose);
-require('./accountApproval')(app,authenticateToken,mongoose);
+require('./accountApproval')(app,authenticateToken,mongoose,resourceLimits);
 
 app.use('/api', (req,res)=>res.status(404).json({message:'API endpoint not found. Restart or redeploy the backend after updating the app.'}));
 app.use(express.static(require('node:path').join(__dirname, '..', 'frontend', 'dist')));

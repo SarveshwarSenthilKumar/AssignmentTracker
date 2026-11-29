@@ -5,6 +5,7 @@ import AdminAccountAccess from './AdminAccountAccess'
 const endpoint = '/api/admin/account-approvals'
 
 export default function AccountApprovals({ token, user }) {
+  const [currentPassword, setCurrentPassword] = useState('')
   const [accounts, setAccounts] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -26,13 +27,13 @@ export default function AccountApprovals({ token, user }) {
   }, [token, revision])
 
   async function approve(account) {
-    if (busy) return
+    if (busy || !currentPassword) return
     setBusy(account._id)
     setError('')
     setNotice('')
     try {
       const response = await fetch(`${endpoint}/${account._id}/approve`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` }
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword })
       })
       if (!response.ok) throw new Error((await readApiJson(response)).message || 'Could not approve this account.')
       setAccounts(previous => previous.filter(item => item._id !== account._id))
@@ -40,6 +41,7 @@ export default function AccountApprovals({ token, user }) {
     } catch (error) {
       setError(error.message)
     } finally {
+      setCurrentPassword('')
       setBusy(null)
     }
   }
@@ -47,6 +49,7 @@ export default function AccountApprovals({ token, user }) {
   return <section id="admin-approvals" aria-labelledby="admin-approvals-title">
     <h3 id="admin-approvals-title">Pending accounts</h3>
     <div className="admin-actions"><button type="button" disabled={!!busy} onClick={() => setRevision(value => value + 1)}>Refresh list</button></div>
+    <label>Current password to approve accounts<input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)}/></label>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="admin-feedback">{error}</p>}
     {!accounts && !error && <p role="status">Loading pending accounts…</p>}
@@ -54,7 +57,7 @@ export default function AccountApprovals({ token, user }) {
     {accounts?.length > 0 && <ul className="grid gap-2">{accounts.map(account =>
       <li key={account._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 p-3 break-words">
         <span className="min-w-0">{account.username} · {account.email}</span>
-        <div className="admin-actions"><button type="button" disabled={!!busy} onClick={() => approve(account)}>{busy === account._id ? 'Approving…' : 'Approve'}</button></div>
+        <div className="admin-actions"><button type="button" disabled={!!busy || !currentPassword} onClick={() => approve(account)}>{busy === account._id ? 'Approving…' : 'Approve'}</button></div>
       </li>)}</ul>}
     <AdminAccountAccess token={token} user={user}/>
   </section>

@@ -285,7 +285,7 @@ function createResourceLimits(mongoose, accountSessions) {
     return true;
   }
 
-  return { protect, verifyAccount, verifyStorage, acquire };
+  return { protect, verifyAccount, verifyStorage, acquire, rate };
 }
 
 module.exports = { createResourceLimits };
