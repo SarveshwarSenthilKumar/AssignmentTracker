@@ -1,11 +1,19 @@
 let downloading=false
+const downloadTypes = new Map([
+  ['application/pdf', { extension: '.pdf', description: 'PDF document' }],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation', {
+    extension: '.pptx', description: 'PowerPoint presentation',
+  }],
+])
+
 function filename(value, blob) {
   const name = String(value || 'download').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '') || 'download'
-  if (blob?.type === 'application/pdf') {
-    const base = name.replace(/\.pdf$/i, '').slice(0, 196).replace(/[. ]+$/g, '') || 'download'
-    return `${base}.pdf`
-  }
-  return name.slice(0, 200)
+  const type = downloadTypes.get(blob?.type)
+  if (!type) return name.slice(0, 200)
+  const { extension } = type
+  const stem = name.toLowerCase().endsWith(extension) ? name.slice(0, -extension.length) : name
+  const base = stem.slice(0, 200 - extension.length).replace(/[. ]+$/g, '') || 'download'
+  return base + extension
 }
 const supportsPicker=()=>window.isSecureContext&&typeof window.showSaveFilePicker==='function'
 
@@ -13,12 +21,16 @@ const supportsPicker=()=>window.isSecureContext&&typeof window.showSaveFilePicke
 // have consumed the original click's transient activation.
 async function chooseAndWrite(blob,name){
   let handle
-  const pdfOptions = blob.type === 'application/pdf' ? {
-    types: [{ description: 'PDF document', accept: { 'application/pdf': ['.pdf'] } }],
+  const type = downloadTypes.get(blob.type)
+  const typeOptions = type ? {
+    types: [{ description: type.description, accept: { [blob.type]: [type.extension] } }],
     excludeAcceptAllOption: true
   } : {}
-  try{handle=await window.showSaveFilePicker({id:'platform-downloads',suggestedName:filename(name,blob),startIn:'downloads',...pdfOptions})}
+  try{handle=await window.showSaveFilePicker({id:'platform-downloads',suggestedName:filename(name,blob),startIn:'downloads',...typeOptions})}
   catch(error){if(error.name==='AbortError')return false;throw error}
+  if (type && !handle.name.toLowerCase().endsWith(type.extension)) {
+    throw new Error('Use a filename ending in ' + type.extension + '.')
+  }
   const writable=await handle.createWritable()
   try{await writable.write(blob);await writable.close()}
   catch(error){try{await writable.abort()}catch{}throw error}
