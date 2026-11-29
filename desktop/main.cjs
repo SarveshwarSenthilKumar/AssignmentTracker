@@ -1,12 +1,13 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, session }=require('electron');
 const path=require('node:path');
-const { createHash }=require('node:crypto');
+const { randomUUID }=require('node:crypto');
 
 const configured=process.env.ASSIGNMENT_TRACKER_URL||'http://localhost:3000';
 const appURL=new URL(configured);
 if(appURL.username||appURL.password||!(appURL.protocol==='https:'||appURL.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(appURL.hostname)))throw new Error('Use an HTTPS app URL or a local development server.');
 let window;
-const views=new Map(),accounts=new Map();
+const views=new Map();
+let activeOwner, guestSession;
 const validId=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(value);
 function guestURL(value){
   const url=new URL(value);
@@ -18,13 +19,35 @@ function trusted(event){
   if(new URL(event.senderFrame.url).origin!==appURL.origin)throw new Error('Untrusted application origin.');
 }
 function identity(payload){if(!payload||!validId(payload.id)||!validId(payload.owner))throw new Error('Invalid phone page.');return `${payload.owner}:${payload.id}`;}
-function accountSession(owner){
-  if(accounts.has(owner))return accounts.get(owner);
-  const partition='persist:study-phone-'+createHash('sha256').update(owner).digest('hex').slice(0,32),ses=session.fromPartition(partition);
+async function verifyOwner(event, owner) {
+  trusted(event);
+  if (!validId(owner)) throw new Error('Invalid account.');
+  const response = await event.sender.session.fetch(new URL('/api/auth/session', appURL).href, {
+    credentials: 'include', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000),
+  });
+  const account = response.ok ? (await response.json()).user : null;
+  if (account?.id !== owner) throw new Error('The active account changed. Reopen the phone.');
+  trusted(event);
+  if (activeOwner !== owner) {
+    destroyAll();
+    guestSession = null;
+    activeOwner = owner;
+  }
+}
+function accountSession(){
+  if (guestSession) return guestSession;
+  const ses = session.fromPartition('study-phone-' + randomUUID());
   ses.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
   ses.on('will-download',(event)=>event.preventDefault());
-  accounts.set(owner,ses);return ses;
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    try {
+      const target = new URL(details.url);
+      callback({ cancel: target.origin === appURL.origin || !['https:', 'wss:', 'data:', 'blob:'].includes(target.protocol) });
+    } catch { callback({ cancel: true }); }
+  });
+  guestSession = ses;
+  return ses;
 }
 function emit(entry,extra={}){
   if(!window||window.isDestroyed()||entry.view.webContents.isDestroyed())return;
@@ -54,21 +77,21 @@ function create(payload){
   contents.loadURL(url).catch(error=>emit(entry,{error:'The website could not be loaded. '+error.message.slice(0,150)}));
   return entry;
 }
-ipcMain.handle('phone:create',(event,payload)=>{trusted(event);create(payload);return {ok:true}});
-ipcMain.handle('phone:navigate',(event,payload)=>{
-  trusted(event);const entry=views.get(identity(payload));if(!entry)throw new Error('Native phone page unavailable.');
+ipcMain.handle('phone:create',async(event,payload)=>{await verifyOwner(event,payload?.owner);create(payload);return {ok:true}});
+ipcMain.handle('phone:navigate',async(event,payload)=>{
+  await verifyOwner(event,payload?.owner);const entry=views.get(identity(payload));if(!entry)throw new Error('Native phone page unavailable.');
   const url=guestURL(payload.url);if(payload.reload||entry.lastRequested!==url){entry.lastRequested=url;entry.view.webContents.loadURL(url).catch(error=>emit(entry,{error:'The website could not be loaded. '+error.message.slice(0,150)}))}return {ok:true};
 });
 ipcMain.on('phone:layout',(event,payload)=>{
   try{
-    trusted(event);const entry=views.get(identity(payload));if(!entry)return;
+    trusted(event);if(payload?.owner!==activeOwner)return;const entry=views.get(identity(payload));if(!entry)return;
     const values=['x','y','width','height'].map(key=>payload[key]);if(values.some(value=>typeof value!=='number'||!Number.isFinite(value)))return;
     const zoom=window.webContents.getZoomFactor(),[width,height]=window.getContentSize(),x=Math.max(0,Math.min(width,Math.round(payload.x*zoom))),y=Math.max(0,Math.min(height,Math.round(payload.y*zoom))),w=Math.max(0,Math.min(width-x,Math.round(payload.width*zoom))),h=Math.max(0,Math.min(height-y,Math.round(payload.height*zoom)));
     if(payload.visible&&w>0&&h>0){for(const value of views.values())if(value!==entry)value.view.setVisible(false);entry.view.setBounds({x,y,width:w,height:h});entry.view.webContents.setZoomFactor(Math.max(.5,Math.min(2,Number(payload.zoom)||1)));entry.view.setVisible(true)}else entry.view.setVisible(false);
   }catch{}
 });
-ipcMain.handle('phone:command',(event,payload)=>{
-  trusted(event);const entry=views.get(identity(payload));if(!entry)return {ok:false};const contents=entry.view.webContents;
+ipcMain.handle('phone:command',async(event,payload)=>{
+  await verifyOwner(event,payload?.owner);const entry=views.get(identity(payload));if(!entry)return {ok:false};const contents=entry.view.webContents;
   if(payload.command==='back'&&contents.navigationHistory.canGoBack())contents.navigationHistory.goBack();
   else if(payload.command==='forward'&&contents.navigationHistory.canGoForward())contents.navigationHistory.goForward();
   else if(payload.command==='reload')contents.reload();
@@ -76,14 +99,21 @@ ipcMain.handle('phone:command',(event,payload)=>{
   else if(payload.command==='stop')contents.stop();
   return {ok:true};
 });
-ipcMain.handle('phone:destroy',(event,payload)=>{trusted(event);destroy(identity(payload));return {ok:true}});
-ipcMain.handle('phone:clear-account',async(event,owner)=>{trusted(event);if(!validId(owner))throw new Error('Invalid account.');for(const [key,value]of views)if(value.owner===owner)destroy(key);await accountSession(owner).clearStorageData();await accountSession(owner).clearCache();return {ok:true}});
+ipcMain.handle('phone:destroy',async(event,payload)=>{trusted(event);if(payload?.owner!==activeOwner)return {ok:false};destroy(identity(payload));return {ok:true}});
+ipcMain.handle('phone:clear-account',async(event,owner)=>{
+  await verifyOwner(event, owner);
+  destroyAll();
+  const old = guestSession;
+  guestSession = null;
+  if (old) { await old.clearStorageData(); await old.clearCache(); }
+  return {ok:true};
+});
 app.whenReady().then(()=>{
   window=new BrowserWindow({width:1440,height:950,minWidth:360,minHeight:320,backgroundColor:'#161c24',title:'Assignment Tracker',webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
   window.setMenuBarVisibility(false);window.webContents.setWindowOpenHandler(({url})=>{try{const target=new URL(url);if(target.protocol==='https:'&&!target.username&&!target.password)require('electron').shell.openExternal(target.href).catch(()=>{})}catch{}return {action:'deny'}});
   const protect=(event,url)=>{try{if(new URL(url).origin!==appURL.origin)event.preventDefault()}catch{event.preventDefault()}};
   window.webContents.on('will-navigate',protect);window.webContents.on('will-redirect',protect);
-  window.webContents.on('did-start-navigation',(_event,_url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace)destroyAll()});
+  window.webContents.on('did-start-navigation',(_event,_url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace){destroyAll();guestSession=null;activeOwner=null}});
   window.on('closed',()=>{destroyAll();window=null});
   window.loadURL(appURL.href).catch(()=>{if(window&&!window.isDestroyed())window.setTitle('Start the Assignment Tracker frontend, then restart this desktop app.')});
 });

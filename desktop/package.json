@@ -4,6 +4,10 @@
   "private": true,
   "description": "Optional desktop host for native in-phone web browsing",
   "main": "main.cjs",
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "latest" }
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.5.0"
+  }
 }
