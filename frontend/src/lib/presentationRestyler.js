@@ -1,5 +1,5 @@
 import { avoidContent, improveSlideLayout } from './slideLayout'
-import { layeredBackdrop, patternArtwork } from './slideArtwork'
+import { slideArtwork } from './slideArtwork'
 
 const MB = 1024 * 1024
 export const maxDeckMegabytes = 32
@@ -58,17 +58,6 @@ export function quickMakeover(preset) {
   return { pattern: signaturePatterns[preset] || 'bands', wash: true, replaceFonts: true, vary: true }
 }
 
-export function layoutForSlide(pattern, index, vary) {
-  if (!vary || !index) return pattern
-  const companion = {
-    bands: ['bands', 'ribbons', 'frame'], frame: ['frame', 'bands', 'grid'],
-    orbit: ['orbit', 'confetti', 'ribbons'], mosaic: ['mosaic', 'diagonal', 'bands'],
-    diagonal: ['diagonal', 'mosaic', 'ribbons'], confetti: ['confetti', 'orbit', 'mosaic'],
-    grid: ['grid', 'frame', 'bands'], ribbons: ['ribbons', 'bands', 'diagonal'],
-  }
-  return (companion[pattern] || companion.bands)[(index - 1) % 3]
-}
-
 export const slideFonts = ['Aptos', 'Aptos Display', 'Arial', 'Georgia', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Courier New']
 
 export function resolveSlideStyle(styleName, custom = {}) {
@@ -79,66 +68,6 @@ export function resolveSlideStyle(styleName, custom = {}) {
     body: slideFonts.includes(custom.body) ? custom.body : preset.body,
     colors: preset.colors.map((color, index) => /^[a-f\d]{6}$/i.test(custom.colors?.[index] || '') ? custom.colors[index] : color),
   }
-}
-
-export function slideAccents(level, pattern, wash, cover = false) {
-  const shapes = []
-  const push = (color, x, y, w, h, opacity = 1, geometry = 'rect') => shapes.push({ color, x, y, w, h, opacity, geometry })
-  if (wash) push(0, 0, 0, 1, 1, .09)
-  if (level === 'none') return shapes
-  const bold = level === 'bold'
-  const subtle = level === 'subtle'
-  const thickness = subtle ? .008 : bold ? .037 : .018
-  if (pattern === 'frame') {
-    push(0, .025, .025, .95, thickness)
-    push(0, .025, .975 - thickness, .95, thickness)
-    push(0, .025, .025, thickness * .56, .95)
-    push(0, .975 - thickness * .56, .025, thickness * .56, .95)
-    if (!subtle) push(1, .77, .025, .205, thickness)
-  } else if (pattern === 'orbit') {
-    const scale = cover && bold ? 1.3 : 1
-    push(0, .85, -.08, (.16 + thickness) * scale, .33 * scale, subtle ? .24 : .62, 'ellipse')
-    push(1, -.075, .80, .135 * scale, .27 * scale, subtle ? .24 : .47, 'ellipse')
-    if (!subtle) push(2, .83, .06, .065, .116, .55, 'ellipse')
-  } else if (pattern === 'mosaic') {
-    const tile = subtle ? .035 : bold ? .10 : .068
-    for (let index = 0; index < (subtle ? 3 : bold ? 6 : 4); index++) {
-      push(index, 1 - tile * (index + 1), 1 - tile * 1.45, tile + .0005, tile * 1.45, index % 2 ? .64 : .9)
-    }
-    if (!subtle) push(1, 0, 0, cover ? .27 : .14, thickness)
-  } else if (pattern === 'diagonal') {
-    push(0, .75, -.035, .26, cover ? .36 : .24, subtle ? .18 : .54, 'rtTriangle')
-    push(1, .88, .82, .12, .18, subtle ? .28 : .72, 'rtTriangle')
-    if (!subtle) push(2, 0, .89, bold ? .23 : .13, .11, .56, 'rtTriangle')
-  } else if (pattern === 'confetti') {
-    const dots = [[.91,.06], [.96,.17], [.86,.16], [.94,.28], [.03,.83], [.08,.91], [.15,.94], [.04,.96], [.98,.36], [.18,.87]]
-    dots.slice(0, subtle ? 5 : bold ? 10 : 8).forEach(([x,y], i) => {
-      const diameter = (bold ? .04 : .027) * (i % 3 === 0 ? 1.45 : 1)
-      push(i % 6, x, y, diameter, diameter * 1.55, i % 2 ? .56 : .84, 'ellipse')
-    })
-  } else if (pattern === 'grid') {
-    const count = subtle ? 4 : bold ? 10 : 7
-    for (let i = 0; i < count; i++) {
-      push(0, .74 + i * .025, .78, .002, .22, .28)
-      push(1, .74, .78 + i * .022, .26, .002, .28)
-    }
-    push(0, 0, .988 - thickness / 3, 1, thickness / 3)
-    if (bold) push(2, 0, 0, .009, 1, .75)
-  } else if (pattern === 'ribbons') {
-    const height = subtle ? .01 : bold ? .044 : .026
-    push(0, 0, 1 - height, 1, height)
-    push(1, .49, 1 - height * 1.8, .51, height * .8, .8)
-    if (!subtle) push(2, .76, 1 - height * 2.3, .24, height * .5, .66)
-    if (cover && bold) push(1, 0, 0, .37, .025, .8)
-  } else {
-    push(0, 0, 1 - thickness, 1, thickness)
-    if (!subtle) push(1, 0, 0, cover ? .44 : bold ? .32 : .22, thickness)
-    if (bold) {
-      push(2, .71, 1 - thickness * 2, .29, thickness)
-      if (cover) push(0, 0, 0, .17, 1, .14)
-    }
-  }
-  return shapes
 }
 
 const fail = message => { throw new Error(message) }
@@ -273,10 +202,10 @@ function addAccent(tree, id, colors, accent, size, anchor) {
   return shape
 }
 
-function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context, level, pattern) {
+function restyleSlide(xml, style, size, layouts, context, options) {
   const tree = nodes(xml, presentation, 'spTree')[0]
   if (!tree) return
-  if (replaceFonts) {
+  if (options.replaceFonts) {
     for (const body of nodes(tree, presentation, 'txBody')) {
       const marker = nodes(body.parentNode, presentation, 'ph')[0]
       const title = ['title', 'ctrTitle', 'subTitle'].includes(marker?.getAttribute('type'))
@@ -285,12 +214,9 @@ function restyleSlide(xml, style, accents, size, replaceFonts, layouts, context,
       }
     }
   }
-  const { occupied, backdrop, panel } = improveSlideLayout(xml, layouts, size, style, context, level)
-  accents = [
-    ...layeredBackdrop(level, pattern),
-    ...accents.filter(accent => avoidContent(accent, occupied, size)),
-    ...patternArtwork(level, pattern, occupied, size, panel),
-  ]
+  const { occupied, backdrop, panel } = improveSlideLayout(xml, layouts, size, style, context, options.level)
+  const accents = slideArtwork({ ...options, boxes: occupied, size, panel })
+    .filter(accent => avoidContent(accent, occupied, size))
   let anchor = backdrop || [...tree.children].find(node => node.localName === 'grpSpPr')
   let id = nodes(xml, presentation, 'cNvPr').reduce((max, node) => Math.max(max, Number(node.getAttribute('id')) || 0), 0)
   if (!anchor || id + accents.length >= 4294967295) return
@@ -353,11 +279,10 @@ export async function restylePresentation(file, styleName, decoration, onProgres
     })
   } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
   for (const path of slidePaths) {
-    const index = slidePositions.get(path)
-    const slidePattern = layoutForSlide(pattern, index, options.vary)
-    const accents = slideAccents(decoration, slidePattern, options.wash, index === 0)
     const layouts = await preview.layoutsFor(path).catch(() => [])
-    await update(path, xml => restyleSlide(xml, style, accents, size, options.replaceFonts, layouts, context, decoration, slidePattern))
+    await update(path, xml => restyleSlide(xml, style, size, layouts, context, {
+      ...options, level: decoration, pattern, index: slidePositions.get(path),
+    }))
   }
   const blob = await zip.generateAsync({
     type: 'blob', compression: 'DEFLATE',

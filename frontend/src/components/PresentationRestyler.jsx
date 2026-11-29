@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
-import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideAccents, slideFonts, slideStyles } from '../lib/presentationRestyler'
-import { layeredBackdrop, patternArtwork } from '../lib/slideArtwork'
+import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
+import { slideArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
 
@@ -25,11 +25,12 @@ export default function PresentationRestyler() {
   const [error, setError] = useState('')
   const lock = useRef(false)
   const design = resolveSlideStyle(style, custom)
-  const sampleAccents = [
-    ...layeredBackdrop(decoration, custom.pattern),
-    ...slideAccents(decoration, custom.pattern, custom.wash, true),
-    ...patternArtwork(decoration, custom.pattern, [{ x: .07, y: .28, w: .83, h: .44 }], { width: 1, height: 1 }),
-  ]
+  const sampleSize = { width: 16, height: 9 }
+  const sampleText = { x: 1.12, y: 1.26, w: 8.5, h: 6.4 }
+  const sampleAccents = slideArtwork({
+    ...custom, level: decoration, boxes: [sampleText], size: sampleSize,
+    panel: { x: .66, y: .10, w: .28, h: .80 },
+  })
   const busy = progress !== null
 
   function changeRecipe(update) {
@@ -146,7 +147,7 @@ export default function PresentationRestyler() {
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.replaceFonts}
           onChange={event => customize({ replaceFonts: event.target.checked })}/> Replace fonts set directly on slides</label>
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.vary}
-          onChange={event => customize({ vary: event.target.checked })}/> Rotate coordinated accents across slides</label>
+          onChange={event => customize({ vary: event.target.checked })}/> Mirror the same artwork on alternating slides</label>
         <button type="button" onClick={() => changeRecipe(recipeFor(style))}>Reset to design defaults</button>
       </fieldset>
       <p>This runs in your browser. Replacing fonts set directly on slides may change line breaks.</p>
@@ -160,7 +161,7 @@ export default function PresentationRestyler() {
     </form>
     <div className="slide-restyler-preview">
       {result ? <RestyledSlidePreview deck={result}/> : <>
-      <h2>Style preview</h2>
+      <h2>{design.label} style preview</h2>
       <div className="slide-restyler-sample" style={{ '--slide-color': '#' + design.colors[0] }}>
         {sampleAccents.map((accent, index) => <span key={index} className="slide-restyler-sample-accent" aria-hidden="true" style={{
           left: accent.x * 100 + '%', top: accent.y * 100 + '%', width: accent.w * 100 + '%', height: accent.h * 100 + '%',
@@ -168,13 +169,15 @@ export default function PresentationRestyler() {
             : 'linear-gradient(135deg, #' + design.colors[accent.color] + ', #' + design.colors[accent.blend] + ')',
           borderRadius: accent.geometry === 'ellipse' ? '50%' : undefined,
         }}/>)}
-        <div style={{ fontFamily: design.title + ', sans-serif' }}>Presentation title</div>
-        <p style={{ fontFamily: design.body + ', sans-serif' }}>A sample of the theme’s typography and accents.</p>
+        <div className="slide-restyler-sample-copy">
+          <div style={{ fontFamily: design.title + ', sans-serif' }}>Presentation title</div>
+          <p style={{ fontFamily: design.body + ', sans-serif' }}>A sample of the theme’s typography and accents.</p>
+        </div>
       </div>
       <div className="slide-restyler-swatches" aria-hidden="true">{design.colors.map(color =>
         <span key={color} style={{ backgroundColor: '#' + color }}/>
       )}</div>
-      <p>Theme colors follow the original slide’s styling. Replacing custom fonts may change line breaks.</p>
+      <p>This sample shows the selected design. Apply it to preview your slides. Artwork placement follows each slide’s content.</p>
       </>}
     </div>
   </section>
