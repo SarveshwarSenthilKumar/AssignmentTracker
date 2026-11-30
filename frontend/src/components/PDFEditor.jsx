@@ -2576,19 +2576,6 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     return ['calculate','function','graph','number-line','snippet','arrow-copy'].includes(currentTool)?calculationBox:null
   },[currentTool,arrowDraft.detection,snippet,pageBase,calculationBox])
 
-  if (loading) {
-    return (
-      <div className="fixed inset-0 bg-slate-950 flex items-center justify-center z-50">
-        <div className="bg-slate-900 border border-white/10 rounded-2xl p-8">
-          <div className="animate-spin text-primary-500 mx-auto">
-            <Upload size={40} />
-          </div>
-          <p className="text-white mt-4 text-center">Loading document…</p>
-        </div>
-      </div>
-    )
-  }
-
   const ready = !!pageBase && pageBase.page === pageNumber
   useEffect(() => {
     if (!focusPin) { focusedPin.current = null; return }
@@ -2708,6 +2695,19 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       setPresentationTarget(null)
     }
   }, [savedViewUrl, accessDenied, liveInk.accessRevoked])
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 bg-slate-950 flex items-center justify-center z-50">
+        <div className="bg-slate-900 border border-white/10 rounded-2xl p-8">
+          <div className="animate-spin text-primary-500 mx-auto">
+            <Upload size={40} />
+          </div>
+          <p className="text-white mt-4 text-center">Loading document…</p>
+        </div>
+      </div>
+    )
+  }
 
   const quarterTurn = rotation % 180 !== 0
   const renderW = ready ? (quarterTurn ? pageBase.h : pageBase.w) * scale : 0
