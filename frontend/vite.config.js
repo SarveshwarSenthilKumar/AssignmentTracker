@@ -50,6 +50,12 @@ const offlineShell = {
 
 export default defineConfig({
   plugins: [react(), pdfDecoders, offlineShell],
+  resolve: {
+    alias: [
+      // React-PDF must use the compatibility build on the main thread too.
+      { find: /^pdfjs-dist$/, replacement: require.resolve('pdfjs-dist/legacy/build/pdf.mjs') },
+    ],
+  },
   server: {
     port: 3000,
     proxy: {

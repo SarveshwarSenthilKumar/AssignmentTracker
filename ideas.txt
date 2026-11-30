@@ -26,7 +26,9 @@ update terms and conditions
 update private policy
 optimize for various screens continuously
 
-
+add a customize with AI feature
+add a get the transcript versionadd option to get with and without headings
+find a way to customize without words
 
 add ability to add sports events to calendar including f1
 
