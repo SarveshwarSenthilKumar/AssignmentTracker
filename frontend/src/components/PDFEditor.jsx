@@ -736,6 +736,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [focusMode,setFocusMode]=useState(false)
   const [fingerScroll,setFingerScroll]=useState(()=>readPDFFingerMode()==='scroll')
   const [pageLocked,setPageLocked]=useState(false)
+  const [freeZoom, setFreeZoom] = useState(() => {
+    try { return localStorage.getItem('pdf-free-zoom') !== 'false' } catch { return true }
+  })
+  useEffect(() => {
+    try { localStorage.setItem('pdf-free-zoom', String(freeZoom)) } catch { /* Keep the current session preference. */ }
+  }, [freeZoom])
   const [scrollSettings,setScrollSettings]=useState(readScrollSettings)
   const changeScrollSettings=value=>{const next=normalizeScrollSettings(value);setScrollSettings(next);try{localStorage.setItem(SCROLL_SETTINGS_KEY,JSON.stringify(next))}catch{/* Keep the settings for this editor session. */}}
 
@@ -2028,7 +2034,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   const activateContinuousPage=(n,{automatic=false,page:loadedPage=null}={})=>{
     if(n===pageNumber||deletingPageRef.current||insertingRef.current||isDrawingRef.current||isErasingRef.current||calculationDrag.current||annotationPointerRef.current!==null||dragRef.current)return
-    if(automatic&&(inputActivity!=='idle'||activeTextIdRef.current||presentationTarget))return
+    if(automatic&&(freeZoom||pinchZoomRef.current||inputActivity!=='idle'||activeTextIdRef.current||presentationTarget))return
     handleTextDragEnd();commitText();setSelectedInsertId(null);if(loadedPage)onPageLoadSuccess(loadedPage);setPageNumber(n)
   }
 
@@ -2135,8 +2141,23 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     handleAddPages({mode:'reorder',sourcePage,targetIndex:targetPage-1})
   }
 
-  const handleZoomIn = () => setScale(prev => Math.min(prev + 0.25, 4.0))
-  const handleZoomOut = () => setScale(prev => Math.max(prev - 0.25, 0.5))
+  const clampZoom = value => Math.max(freeZoom ? 0.1 : 0.25, Math.min(4, value))
+  const zoomBy = direction => {
+    const next = clampZoom(freeZoom ? scale * 1.25 ** direction : scale + 0.25 * direction)
+    if (next === scale) return
+    const viewer = viewerRef.current
+    if (freeZoom && viewer) {
+      const bounds = viewer.getBoundingClientRect()
+      pendingPinchAnchor.current = zoomAnchorAt({
+        x: bounds.left + viewer.clientWidth / 2,
+        y: bounds.top + viewer.clientHeight / 2,
+      })
+    }
+    initialFitRef.current = true
+    setScale(next)
+  }
+  const handleZoomIn = () => zoomBy(1)
+  const handleZoomOut = () => zoomBy(-1)
   const handleRotate = () => {
     commitText()
     setRotation(prev => (prev + 90) % 360)
@@ -2342,23 +2363,41 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     savePDFFingerMode(scroll?'scroll':'draw')
   }
 
+  const zoomAnchorAt = center => {
+    const viewer = viewerRef.current
+    if (!viewer) return null
+    const selector = continuousView && !exportImage ? '.pdf-continuous-surface' : '.pdf-page-surface'
+    let anchor = null, nearest = Infinity
+    for (const surface of viewer.querySelectorAll(selector)) {
+      const bounds = surface.getBoundingClientRect()
+      if (!bounds.width || !bounds.height) continue
+      const dx = Math.max(bounds.left - center.x, 0, center.x - bounds.right)
+      const dy = Math.max(bounds.top - center.y, 0, center.y - bounds.bottom)
+      const distance = Math.hypot(dx, dy)
+      if (distance >= nearest) continue
+      nearest = distance
+      // Keep the anchor under the pointer even when it is outside the page.
+      anchor = { surface, center, u: (center.x - bounds.left) / bounds.width, v: (center.y - bounds.top) / bounds.height }
+      if (distance === 0) break
+    }
+    return anchor
+  }
   const pinchHandlers={
     onPinchStart:center=>{
-      const viewer=viewerRef.current,content=pinchContentRef.current
-      if(!viewer||!content)return
+      const content=pinchContentRef.current
+      if(!content||pageLocked)return
+      const anchor=zoomAnchorAt(center)
+      if(!anchor)return
       handleTextDragEnd();commitText()
-      const surfaces=[...viewer.querySelectorAll(continuousView&&!exportImage?'.pdf-continuous-surface':'.pdf-page-surface')]
-      let surface=null,best=Infinity
-      for(const candidate of surfaces){const bounds=candidate.getBoundingClientRect();const distance=Math.hypot(Math.max(bounds.left-center.x,0,center.x-bounds.right),Math.max(bounds.top-center.y,0,center.y-bounds.bottom));if(distance<best){best=distance;surface=candidate}}
-      if(!surface)return
-      const bounds=surface.getBoundingClientRect(),contentBounds=content.getBoundingClientRect()
-      pinchZoomRef.current={scale,center,startCenter:center,surface,u:(center.x-bounds.left)/Math.max(1,bounds.width),v:(center.y-bounds.top)/Math.max(1,bounds.height),nextScale:scale}
+      initialFitRef.current=true
+      const contentBounds=content.getBoundingClientRect()
+      pinchZoomRef.current={...anchor,scale,startCenter:center,nextScale:scale}
       content.style.transformOrigin=`${center.x-contentBounds.left}px ${center.y-contentBounds.top}px`;content.style.willChange='transform'
     },
     onPinchMove:(ratio,center)=>{
       const gesture=pinchZoomRef.current,content=pinchContentRef.current
       if(!gesture||!content||!Number.isFinite(ratio))return
-      gesture.nextScale=Math.max(.25,Math.min(4,gesture.scale*ratio));gesture.center=center
+      gesture.nextScale=clampZoom(gesture.scale*ratio);gesture.center=center
       content.style.transform=`translate(${center.x-gesture.startCenter.x}px,${center.y-gesture.startCenter.y}px) scale(${gesture.nextScale/gesture.scale})`
     },
     onPinchEnd:canceled=>{
@@ -2373,7 +2412,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   readPinch.current=pinchHandlers
   useEffect(()=>{
     const viewer=viewerRef.current
-    if(currentTool!=='read'||!viewer||loading)return
+    if(!viewer||loading||pageLocked)return
     let gesture=null,wheelTimer
     const finish=canceled=>{
       clearTimeout(wheelTimer)
@@ -2382,6 +2421,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       readPinch.current.onPinchEnd(canceled)
     }
     const touch=event=>{
+      if(currentTool!=='read')return
       if(event.touches.length!==2){
         if(gesture?.type==='touch')finish(event.touches.length>2)
         return
@@ -2425,7 +2465,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       viewer.removeEventListener('touchcancel',cancelTouch)
       viewer.removeEventListener('wheel',wheel)
     }
-  },[currentTool,loading,pdfId,pageNumber,continuousView])
+  },[currentTool,loading,pdfId,pageNumber,continuousView,pageLocked,freeZoom])
 
   const {handlers:touchInput,activity:inputActivity}=usePDFTouchInput({
     pageLocked,
@@ -2966,7 +3006,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         doc={{whiteboard:isWhiteboard,name:pdfData?.name,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleCleanCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleCleanCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
-        view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
+        view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
         utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:()=>setShowSettings(previous=>!previous),settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
         input={{scroll:fingerScroll,onChange:setFingerInputMode,pageLocked,onPageLock:locked=>{if(locked)setFingerInputMode(false);setPageLocked(locked)},activity:inputActivity,scrollSettings,onScrollSettings:changeScrollSettings}}
@@ -3041,7 +3081,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         onPointerCancelCapture={event=>{if(currentTool==='read')return;touchInput.onPointerCancelCapture(event);if(!event.isPropagationStopped()&&!noteInkTarget(event))handleStylusButton(event,'end')}}
         onLostPointerCaptureCapture={event=>{if(currentTool==='read')return;touchInput.onLostPointerCaptureCapture(event);if(event.target===viewerRef.current&&stylusGesture.current?.id===event.pointerId){stylusGesture.current=null;isErasingRef.current=false;eraserLast.current=null}}}
         onContextMenuCapture={event=>{if(currentTool==='read')return;if(stylusGesture.current||event.nativeEvent.pointerType==='pen'){event.preventDefault();event.stopPropagation()}else touchInput.onContextMenuCapture(event)}}
-        aria-label={currentTool==='read'?'PDF view; select text and copy':'PDF canvas; paste or drop images here'} onDragOver={e => { e.preventDefault() }} onDrop={e => { e.preventDefault();if(currentTool!=='read')insertFiles(Array.from(e.dataTransfer.files)) }} onPaste={e => { if(currentTool==='read'||e.target.closest('textarea, input'))return; const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); insertFiles(files) } else if(snippet){e.preventDefault();if(pageBase?.page===pageNumber&&!inserting&&!deletingPage){try{addImageInsert(snippet)}catch(error){setActionError(error.message)}}} }} ref={viewerRef} onWheelCapture={event=>{if(pageLocked){event.preventDefault();event.stopPropagation()}}} style={{touchAction:pageLocked?'none':currentTool==='read'?'auto':'none',overflow:pageLocked?'hidden':undefined,overscrollBehavior:'contain'}} className="pdf-editor-canvas flex-1 min-h-0 min-w-0 overflow-auto bg-slate-950">
+        aria-label={currentTool==='read'?'PDF view; select text and copy':'PDF canvas; paste or drop images here'} onDragOver={e => { e.preventDefault() }} onDrop={e => { e.preventDefault();if(currentTool!=='read')insertFiles(Array.from(e.dataTransfer.files)) }} onPaste={e => { if(currentTool==='read'||e.target.closest('textarea, input'))return; const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); insertFiles(files) } else if(snippet){e.preventDefault();if(pageBase?.page===pageNumber&&!inserting&&!deletingPage){try{addImageInsert(snippet)}catch(error){setActionError(error.message)}}} }} ref={viewerRef} onWheelCapture={event=>{if(pageLocked){event.preventDefault();event.stopPropagation()}}} style={{touchAction:pageLocked?'none':currentTool==='read'?'auto':'none',overflow:pageLocked?'hidden':undefined,overflowAnchor:freeZoom?'none':undefined,overscrollBehavior:'contain'}} className="pdf-editor-canvas flex-1 min-h-0 min-w-0 overflow-auto bg-slate-950">
         <div ref={pinchContentRef} className="flex min-h-full w-fit min-w-full items-start justify-center p-8">
           {pdfError ? (
             <div className="text-center py-12">

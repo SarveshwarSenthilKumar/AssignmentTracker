@@ -37,6 +37,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       {label:'Save',run:doc.onSave,disabled:doc.saveStatus==='saving'},
       ...(doc.onHistory?[{label:'Edit history',description:'See who changed the document and when',run:doc.onHistory}]:[]),
       ...(doc.onShare?[{label:'Share document',description:'Create or manage a share link',run:doc.onShare}]:[]),
+      {label:'Free zoom',description:'Zoom around the pointer and select pages manually',active:view.freeZoom,run:view.onFreeZoom},
       {label:'Finger drawing',active:!input.scroll,run:()=>input.onChange(false)},
       {label:'Finger scrolling',active:input.scroll,run:()=>input.onChange(true)},
       {label:'Countdown timer',active:utilities.timer,run:()=>utilities.onTimer(!utilities.timer)},
@@ -112,6 +113,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {!doc.exportImage&&!doc.whiteboard&&action(Files,'Book view',onBookView,{active:bookView,detail:'Read two pages side by side and flip through spreads'})}
     <label className="pc-field">Toolbar position<select value={view.toolbarPosition} onChange={event=>view.onToolbarPosition(event.target.value)}><option value="auto">Automatic</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="left">Left · vertical</option><option value="right">Right · vertical</option></select></label>
     <div className="pc-zoom-controls">{iconButton(ZoomOut,'Zoom out',view.onZoomOut)}<span>{Math.round(view.scale*100)}%</span>{iconButton(ZoomIn,'Zoom in',view.onZoomIn)}</div>
+    {action(ZoomIn,'Free zoom',view.onFreeZoom,{active:view.freeZoom,detail:'Zoom around the pointer or pinch. Select a page when you want to edit it.'})}
     {action(Maximize,'Fit page width',view.onFit)}{action(RotateCw,'Rotate view',view.onRotate)}<hr/>
     {!doc.exportImage&&!doc.whiteboard&&action(Files,'Continuous scrolling',view.onContinuous,{active:view.continuous,disabled:pages.busy})}
     {!doc.exportImage&&<label className="pc-checkbox"><input type="checkbox" checked={doc.copyParagraphs} onChange={event=>doc.onCopyParagraphs(event.target.checked)}/>Join wrapped lines when copying</label>}
