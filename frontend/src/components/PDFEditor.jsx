@@ -925,9 +925,26 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     }
   }, [])
 
+  const rebaseEditHistory = useCallback((base, remote) => {
+    const rebase = items => rebaseAnnotations(base, items, remote)
+    undoStack.current = undoStack.current.map(rebase)
+    redoStack.current = redoStack.current.map(rebase)
+    // A canceled gesture should restore its own edits without dropping changes
+    // that arrived from another tab while the pointer was down.
+    for (const snapshot of [touchAnnotationSnapshot.current, eraserGestureSnapshot.current]) {
+      if (!snapshot) continue
+      snapshot.paths = rebase(snapshot.paths)
+      snapshot.undo = snapshot.undo.map(rebase)
+      snapshot.redo = snapshot.redo.map(rebase)
+    }
+    if (dragRef.current) dragRef.current.snapshot = rebase(dragRef.current.snapshot)
+  }, [])
+
   remoteChangesRef.current = event => {
     if (event.type === 'refresh') { syncNowRef.current?.(); return }
-    if (event.contentRevision !== liveState.current.content || deletingPageRef.current || insertingRef.current) return
+    // The save response and the stream are independent. Let the next poll
+    // reconcile persisted edits received during an in-flight save.
+    if (liveState.current.busy || event.contentRevision !== liveState.current.content || deletingPageRef.current || insertingRef.current) return
     const base = liveState.current.annotations
     const latest = new Map(base.map(item => [item.id, item]))
     for (const change of event.changes) {
@@ -940,8 +957,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     }
     const remote = [...latest.values()]
     const merged = rebaseAnnotations(base, pathsRef.current, remote)
-    undoStack.current = undoStack.current.map(items => rebaseAnnotations(base, items, remote))
-    redoStack.current = redoStack.current.map(items => rebaseAnnotations(base, items, remote))
+    rebaseEditHistory(base, remote)
     liveState.current.annotations = remote
     updatePaths(merged, { silent: true })
     setLiveStatus('Live · changes synchronized')
@@ -1018,13 +1034,13 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const saveAnnotations = useCallback(() => {
     if(liveInk.accessRevoked||accessDenied)return Promise.resolve(false)
     if (deletingPageRef.current) return Promise.resolve(false)
-    const snapshot = cleanForSave(pathsRef.current)
     const revision = revisionRef.current
     setSaveStatus('saving')
     const operation = saveQueueRef.current.then(async () => {
       try {
         // Obsolete queued snapshots must not serialize/upload the whole document.
         if(revision!==revisionRef.current)return false
+        const snapshot = cleanForSave(pathsRef.current)
         if (liveEnabled) {
           if (!liveState.current.ready) throw new Error('Waiting for live synchronization. Your changes are retained.')
           liveState.current.busy = true
@@ -1034,8 +1050,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           if([401,403,404,410].includes(response.status))setAccessDenied(data.message||'Your document access is no longer available.')
           if (!response.ok) throw new Error(data.message || 'Could not synchronize changes.')
           const merged = rebaseAnnotations(snapshot, pathsRef.current, data.annotations)
-          undoStack.current = undoStack.current.map(items => rebaseAnnotations(snapshot, items, data.annotations))
-          redoStack.current = redoStack.current.map(items => rebaseAnnotations(snapshot, items, data.annotations))
+          rebaseEditHistory(snapshot, data.annotations)
           liveState.current.annotations = data.annotations
           sharedRevision.current = data.revision
           mergeWhiteboardAppearance(data.whiteboardAppearance)
@@ -1073,7 +1088,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     })
     saveQueueRef.current = operation
     return operation
-  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths,liveInk.accessRevoked,accessDenied])
+  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths,rebaseEditHistory,liveInk.accessRevoked,accessDenied])
   flushEditsRef.current = liveEnabled ? saveAnnotations : null
 
   // Autosave 1s after the last change (including deletions)
@@ -1215,8 +1230,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           liveState.current.content = data.contentRevision
         } else {
           const merged = rebaseAnnotations(baseline, pathsRef.current, data.annotations)
-          undoStack.current = undoStack.current.map(items => rebaseAnnotations(baseline, items, data.annotations))
-          redoStack.current = redoStack.current.map(items => rebaseAnnotations(baseline, items, data.annotations))
+          rebaseEditHistory(baseline, data.annotations)
           updatePaths(merged, { silent: true })
         }
         liveState.current.annotations = data.annotations
@@ -1233,7 +1247,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     syncNowRef.current = sync
     sync()
     return () => { controller.abort(); clearTimeout(timer); syncNowRef.current = null }
-  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths, bumpHistory, saveAnnotations,liveInk.accessRevoked,accessDenied])
+  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths, bumpHistory, rebaseEditHistory, saveAnnotations,liveInk.accessRevoked,accessDenied])
 
   const fetchPDFFolders = async () => {
     try {
@@ -2282,6 +2296,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     const secondary=(event.buttons&4)!==0||event.button===1&&phase==='down'
     const mapped=eraser?stylusExtra.tip:barrel?stylusBarrel:secondary?stylusExtra.secondary:'none'
     const action=mapped==='none'?null:mapped
+    const buttonPressed = event.button === (eraser ? 5 : barrel ? 2 : 1)
     if(phase==='end'){
       const latched=stylusButtonLatch.current;stylusButtonLatch.current=false
       if(!gesture&&latched){block();return}
@@ -2292,6 +2307,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     }
     if(!action&&!gesture)stylusButtonLatch.current=false
     if(!gesture&&action&&stylusButtonLatch.current){block();return}
+    if(!gesture&&(action==='undo'||action==='redo')&&!buttonPressed)return
     if(!gesture&&action){
       stylusButtonLatch.current=true
       if(isDrawingRef.current||isErasingRef.current)handlePointerUp(event)
