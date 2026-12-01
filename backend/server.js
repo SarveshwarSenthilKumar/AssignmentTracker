@@ -191,6 +191,8 @@ const folderSchema = new mongoose.Schema({
   stages: { type: [new mongoose.Schema({ id: String, name: String, complete: Boolean }, { _id: false })], default: [] },
   stageRevision: { type: Number, default: 0 },
   taskShareHash: { type:String,select:false,index:{sparse:true} },
+  taskShareExpiresAt: { type:Date,select:false },
+  taskShareRecipient: { type:mongoose.Schema.Types.ObjectId,select:false },
   taskShareSecret: { type:String,select:false },
   attachmentIds:[{type:mongoose.Schema.Types.ObjectId,ref:'PDF'}],
   description:{type:String,default:'',maxlength:2000},
@@ -1396,7 +1398,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 // Folder Routes
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
-require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User});
+require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User,accountSessions,policyStatus});
 require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,resourceLimits});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
