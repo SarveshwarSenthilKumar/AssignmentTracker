@@ -1,3 +1,4 @@
+const { fetchProvider, readProviderJson, discardProviderBody } = require('./providerHttp');
 const {calendarEntry,validDay}=require('./calendarEntries');
 const {espnTeams,espnSeason}=require('./espnSeasonCalendar');
 const SOURCE='https://api.jolpi.ca';
@@ -10,12 +11,12 @@ async function fetchSeason(year){
   if(previous&&Date.now()-previous.at<15*60000)return previous.value;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   try{
-    const response=await fetch(`${SOURCE}/ergast/f1/${year}/races/?limit=100`,{headers:{Accept:'application/json','User-Agent':'AssignmentTracker/1.0'},signal:controller.signal,redirect:'error'});
-    if(!response.ok)throw new Error(response.status===429?'The F1 schedule provider is busy. Wait a minute and try again.':'The F1 schedule provider is unavailable. Try again later.');
-    const reader=response.body.getReader();let size=0;const chunks=[];
-    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2000000)throw new Error('The F1 schedule response was too large.');chunks.push(Buffer.from(value))}}finally{await reader.cancel().catch(()=>{})}
-    let data;
-    try{data=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new Error('The F1 provider returned an unreadable schedule. Please retry later.')}
+    const response=await fetchProvider('f1', `${SOURCE}/ergast/f1/${year}/races/?limit=100`,{headers:{Accept:'application/json','User-Agent':'AssignmentTracker/1.0'},signal:controller.signal,redirect:'error'});
+    if (!response.ok) {
+      await discardProviderBody(response);
+      throw new Error(response.status === 429 ? 'The F1 schedule provider is busy. Wait a minute and try again.' : 'The F1 schedule provider is unavailable. Try again later.');
+    }
+    const data = await readProviderJson(response, 2000000, 'The F1 schedule response was too large.');
     const races=data.MRData?.RaceTable?.Races;
     if(!Array.isArray(races)||races.length>100||Number(data.MRData.total)!==races.length)throw new Error('The provider returned an incomplete F1 season. Please retry later.');
     if(!races.length)throw new Error(`No F1 schedule is available for ${year} yet.`);

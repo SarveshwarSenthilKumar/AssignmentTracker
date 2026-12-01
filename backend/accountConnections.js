@@ -1,3 +1,4 @@
+const { fetchProvider, readProviderJson, discardProviderBody } = require('./providerHttp');
 const {randomBytes,createHash}=require('node:crypto');
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const providers=['github','linkedin'];
@@ -11,9 +12,18 @@ function settings(provider){
   if(!clientId||!clientSecret)throw new Error(`Configure ${prefix}_CLIENT_ID and ${prefix}_CLIENT_SECRET on the backend.`);
   return {clientId,clientSecret,redirectUri:`${api.origin}/api/account/connections/${provider}/callback`,appOrigin:app.origin,secure:api.protocol==='https:'};
 }
-async function providerJSON(url,options={}){
+async function providerJSON(provider,url,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-  try{const response=await fetch(url,{...options,redirect:'error',signal:controller.signal});const text=await response.text();if(text.length>100000)throw new Error('Provider response too large.');let result;try{result=JSON.parse(text)}catch{throw new Error('Invalid provider response.');}if(!response.ok||result.error)throw new Error('Provider authorization failed.');return result;}finally{clearTimeout(timer);}
+  try {
+    const response = await fetchProvider(provider, url, { ...options, signal: controller.signal });
+    if (!response.ok) {
+      await discardProviderBody(response);
+      throw new Error('Provider authorization failed.');
+    }
+    const result = await readProviderJson(response, 100000);
+    if (!result || result.error) throw new Error('Provider authorization failed.');
+    return result;
+  } finally { clearTimeout(timer); }
 }
 module.exports=function registerAccountConnections(app,auth,{User,mongoose,workspaceFence}){
   const linkingLinkedIn=new Set();
@@ -44,13 +54,13 @@ module.exports=function registerAccountConnections(app,auth,{User,mongoose,works
     try{
       const account=await User.findByIdAndUpdate(user,{$inc:{'socialConnectionVersions.linkedin':1}},{new:true}).select('socialConnectionVersions').lean();
       if(!account)return res.status(404).json({message:'Account not found.'});
-      const response=await fetch('https://api.linkedin.com/v2/userinfo',{redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${token}`,Accept:'application/json','User-Agent':'AssignmentTracker'}});
+      const response=await fetchProvider('linkedin','https://api.linkedin.com/v2/userinfo',{redirect:'error',signal:AbortSignal.timeout(20000),headers:{Authorization:`Bearer ${token}`,Accept:'application/json','User-Agent':'AssignmentTracker'}});
+      if (!response.ok) await discardProviderBody(response);
       if(response.status===401)return res.status(400).json({message:'LinkedIn rejected this access token. Check that it is a valid, unexpired OAuth access token.'});
       if(response.status===403)return res.status(403).json({message:'This token cannot read LinkedIn profile information. Obtain a token with openid and profile through an app with Sign In with LinkedIn using OpenID Connect enabled.'});
       if(response.status===429)return res.status(429).json({message:'LinkedIn is limiting requests. Wait before trying again.'});
       if(!response.ok)throw new Error('LinkedIn unavailable');
-      const text=await response.text();if(text.length>100000)throw new Error('Profile too large');
-      const profile=JSON.parse(text);
+      const profile = await readProviderJson(response, 100000);
       if(typeof profile.sub!=='string'||!profile.sub||profile.sub.length>256)throw new Error('Invalid LinkedIn profile');
       const connection={providerId:profile.sub,username:'',name:String(profile.name||[profile.given_name,profile.family_name].filter(value=>typeof value==='string').join(' ')||'LinkedIn member').slice(0,200),profileUrl:null,connectedAt:new Date(),mode:'manual-token'};
       // This integration links profile fields only. The supplied token is not retained.
@@ -93,9 +103,9 @@ module.exports=function registerAccountConnections(app,auth,{User,mongoose,works
       if(typeof req.query.code!=='string'||req.query.code.length>4096)return finish(res,provider,'failed');
       const body=new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,code:req.query.code,redirect_uri:config.redirectUri,grant_type:'authorization_code'});
       if(provider==='github')body.set('code_verifier',pending.verifier);
-      const token=await providerJSON(provider==='github'?'https://github.com/login/oauth/access_token':'https://www.linkedin.com/oauth/v2/accessToken',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body});
+      const token=await providerJSON(provider,provider==='github'?'https://github.com/login/oauth/access_token':'https://www.linkedin.com/oauth/v2/accessToken',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body});
       if(typeof token.access_token!=='string'||!token.access_token)throw new Error('Missing token.');
-      const profile=await providerJSON(provider==='github'?'https://api.github.com/user':'https://api.linkedin.com/v2/userinfo',{headers:{Authorization:`Bearer ${token.access_token}`,Accept:'application/json','User-Agent':'AssignmentTracker'}});
+      const profile=await providerJSON(provider,provider==='github'?'https://api.github.com/user':'https://api.linkedin.com/v2/userinfo',{headers:{Authorization:`Bearer ${token.access_token}`,Accept:'application/json','User-Agent':'AssignmentTracker'}});
       const providerId=provider==='github'?String(profile.id||''):profile.sub;
       if(typeof providerId!=='string'||!providerId||providerId.length>256)throw new Error('Missing provider identity.');
       const username=provider==='github'?String(profile.login||'').slice(0,100):'';

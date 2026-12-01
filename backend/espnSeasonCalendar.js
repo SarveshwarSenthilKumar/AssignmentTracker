@@ -1,3 +1,4 @@
+const { fetchProvider, readProviderJson, discardProviderBody } = require('./providerHttp');
 const { calendarEntry, validDay } = require('./calendarEntries');
 
 const base = 'https://site.api.espn.com/apis/site/v2/sports/';
@@ -16,27 +17,17 @@ async function lookup(path, parse) {
   if (pending.has(path)) return pending.get(path);
   if (pending.size >= 6) throw new Error('Sports schedules are busy. Try again shortly.');
   const request = (async () => {
-    const response = await fetch(base + path, { signal: AbortSignal.timeout(15000), redirect: 'error' });
-    if (!response.ok || !response.body) throw new Error('ESPN could not provide the schedule. Try again shortly.');
-    const reader = response.body.getReader(), chunks = [];
-    let size = 0;
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > 4 * 1024 * 1024) throw new Error('The schedule exceeded the response limit.');
-        chunks.push(Buffer.from(value));
-      }
-      let data;
-      try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-      catch { throw new Error('ESPN returned unreadable schedule data.'); }
-      const value = parse(data);
-      cache.delete(path);
-      if (cache.size >= 96) cache.delete(cache.keys().next().value);
-      cache.set(path, { value, until: Date.now() + 15 * 60000 });
-      return value;
-    } finally { await reader.cancel().catch(() => {}); }
+    const response = await fetchProvider('espn', base + path, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+    if (!response.ok) {
+      await discardProviderBody(response);
+      throw new Error('ESPN could not provide the schedule. Try again shortly.');
+    }
+    const data = await readProviderJson(response, 4 * 1024 * 1024, 'The schedule exceeded the response limit.');
+    const value = parse(data);
+    cache.delete(path);
+    if (cache.size >= 96) cache.delete(cache.keys().next().value);
+    cache.set(path, { value, until: Date.now() + 15 * 60000 });
+    return value;
   })();
   pending.set(path, request);
   try { return await request; }

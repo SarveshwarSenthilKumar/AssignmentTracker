@@ -40,6 +40,18 @@ Fix and verification
   across origins. Review permission scopes, OAuth state, callback replay,
   consent, revocation and storage for every provider.
 
+Remediation
+  GitHub, LinkedIn, Gemini, ESPN, Jolpica and TXST backend requests now
+  share an HTTPS origin allowlist, refuse redirects and cap decoded response
+  bytes before JSON parsing. TXST listing pagination has a ceiling. Job,
+  phone reference and Canvas fetchers retain public-address validation and
+  DNS pinning.
+  Deployment still needs network-level egress rules. Block private,
+  link-local and cloud metadata destinations, with scoped exceptions for
+  required infrastructure. Client-side services and native browsing need
+  separate controls. Mocked transport checks and the full provider scope,
+  consent, revocation and storage review remain open.
+
 17 REVIEW | Uploaded and rendered data crosses multiple parser boundaries
 Evidence
   frontend/src/components/OneNoteImport.jsx inserts HTML after sanitization.

@@ -1,3 +1,4 @@
+const { fetchProvider, readProviderJson, discardProviderBody } = require('./providerHttp');
 const { randomBytes, createCipheriv, createDecipheriv, hkdfSync } = require('node:crypto');
 function key() {
   if (!process.env.JWT_SECRET) throw new Error('Account encryption is unavailable.');
@@ -15,15 +16,14 @@ function decrypt(value, user) {
   return Buffer.concat([cipher.update(Buffer.from(data, 'base64')), cipher.final()]).toString('utf8');
 }
 async function github(path, token) {
-  const response = await fetch(`https://api.github.com${path}`, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'AssignmentTracker', 'X-GitHub-Api-Version': '2022-11-28' } });
+  const response = await fetchProvider('github', `https://api.github.com${path}`, { redirect: 'error', signal: AbortSignal.timeout(20000), headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'AssignmentTracker', 'X-GitHub-Api-Version': '2022-11-28' } });
   if (!response.ok) {
+    await discardProviderBody(response);
     const error = new Error(response.status === 401 ? 'GitHub rejected the token. Replace an expired or revoked token.' : response.status === 403 || response.status === 429 ? 'GitHub denied access or reached a rate limit. Check token permissions, organization approval, and try again later.' : response.status === 404 ? 'Repository or file not found, or this token cannot access it.' : 'GitHub could not complete this request. Try again.');
     error.status = [401, 403, 404, 429].includes(response.status) ? response.status : 502;
     throw error;
   }
-  const text = await response.text();
-  if (text.length > 4000000) throw new Error('GitHub response is too large to preview. Open it on GitHub instead.');
-  return JSON.parse(text);
+  return readProviderJson(response, 4000000, 'GitHub response is too large to preview. Open it on GitHub instead.');
 }
 module.exports = (app, auth, { User }) => {
   const root = '/api/account/connections/github';

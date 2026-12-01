@@ -1,3 +1,4 @@
+const { fetchProvider, readProviderJson, discardProviderBody } = require('./providerHttp');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -8,11 +9,12 @@ async function requestJson(url, { delay = 500, retries = 3 } = {}) {
   for (let attempt = 0; ; attempt++) {
     await wait(delay);
     try {
-      const response = await fetch(url, {
+      const response = await fetchProvider('txst', url, {
         headers: { Accept: 'application/json', 'User-Agent': 'AssignmentTracker-EventCollector/1.0', 'X-Requested-With': 'XMLHttpRequest', Referer: `${BASE}/engage/events` },
         signal: AbortSignal.timeout(30000),
       });
       if (!response.ok) {
+        await discardProviderBody(response);
         const error = new Error(`HTTP ${response.status} for ${url}`);
         error.retryable = response.status === 429 || response.status >= 500;
         const retryAfter = response.headers.get('retry-after');
@@ -21,11 +23,12 @@ async function requestJson(url, { delay = 500, retries = 3 } = {}) {
         throw error;
       }
       if (!(response.headers.get('content-type') || '').includes('json')) {
+        await discardProviderBody(response);
         const error = new Error(`Expected JSON at ${url}; Engage may have changed its endpoint or require sign-in.`);
         error.retryable = false;
         throw error;
       }
-      return await response.json();
+      return await readProviderJson(response, 4 * 1024 * 1024);
     } catch (error) {
       if (error.retryable === false || attempt >= retries) throw error;
       await wait(Math.min(60000, Math.max(1000 * 2 ** attempt, error.retryAfter || 0)));
@@ -62,7 +65,8 @@ async function scrapeTxstEvents({ from, to, delay = 500, pageSize = 100, onProgr
   let reportedTotal = null;
   const endsAfter = from || new Date().toISOString();
   try {
-    for (let skip = 0; ; ) {
+    for (let skip = 0, pages = 0; ; ) {
+      if (++pages > 51) throw new Error('The event feed exceeded the listing limit. Narrow the date range.');
       const url = new URL('/engage/api/discovery/event/search', BASE);
       url.searchParams.set('skip', skip);
       url.searchParams.set('take', pageSize);
@@ -76,6 +80,7 @@ async function scrapeTxstEvents({ from, to, delay = 500, pageSize = 100, onProgr
       const page = await requestJson(url, { delay });
       const items = page.value ?? page.items;
       if (!Array.isArray(items)) throw new Error('Unrecognized event search response: expected value[] or items[].');
+      if (items.length > pageSize || items.length > 5000 - listings.size) throw new Error('The event feed returned too many listings.');
       const total = page['@odata.count'] ?? page.totalItems ?? page.total;
       if (total != null && Number.isFinite(Number(total))) reportedTotal = Number(total);
       if (items.length === 0) {

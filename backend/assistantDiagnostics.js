@@ -43,10 +43,12 @@ function providerDiagnostic(status,data,headers,extra={},secrets=[]) {
   if(status>=500)return diagnostic('provider_unavailable','Gemini could not process this request.','Wait briefly and retry. Review Gemini troubleshooting if failures continue.',{...common,retryable:true,retryAfterSeconds:wait??15,actionUrl:'https://ai.google.dev/gemini-api/docs/troubleshooting'});
   return diagnostic('invalid_request','Gemini rejected the request or an included file.','Review the provider reason. Try turning off open-file context and check the model’s supported inputs.',common);
 }
+const { fetchProvider, readProviderJson } = require('./providerHttp');
+
 class AssistantAPIError extends Error {
   constructor(diagnostics,status=502){super(diagnostics.message);this.diagnostics=diagnostics;this.status=status;}
 }
-async function callAssistantAPI(payload,{apiKey,signal,fetcher=fetch,traceId=randomUUID(),metadata={}}={}) {
+async function callAssistantAPI(payload,{apiKey,signal,fetcher,traceId=randomUUID(),metadata={}}={}) {
   const { model, systemInstruction, ...requestBody } = payload;
   const started=Date.now(),base={traceId,model:safeMessage(model,[apiKey]),stage:'gemini',...metadata};
   const body = {
@@ -65,8 +67,11 @@ async function callAssistantAPI(payload,{apiKey,signal,fetcher=fetch,traceId=ran
   try {
     for (;;) {
       attempts++;
-      response=await fetcher(url,request);
-      data=await response.json().catch(()=>null);
+      const deadline = AbortSignal.timeout(90000);
+      response = fetcher
+        ? await fetcher(url, request)
+        : await fetchProvider('gemini', url, { ...request, signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
+      data = await (fetcher ? response.json() : readProviderJson(response, 8 * 1024 * 1024)).catch(() => null);
       if(response.status!==503||attempts===2||metadata.kind==='connection_test')break;
       const wait=retrySeconds(response.headers,Date.now(),data)??15;
       if(wait>15)break;
