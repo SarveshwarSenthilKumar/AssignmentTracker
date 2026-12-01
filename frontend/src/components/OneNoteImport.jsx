@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { FileText, X, Upload } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
@@ -8,19 +8,36 @@ import './MarkdownPDFCreator.css'
 import './OneNoteImport.css'
 
 function safePage(html){
-  const clean=DOMPurify.sanitize(html,{USE_PROFILES:{html:true,svg:true},FORBID_TAGS:['style','foreignObject','audio','video','iframe','form','input'],FORBID_ATTR:['style','srcset']})
-  const root=document.createElement('div');root.innerHTML=clean
+  const root=DOMPurify.sanitize(html||'',{
+    RETURN_DOM_FRAGMENT:true,
+    USE_PROFILES:{html:true,svg:true},
+    FORBID_TAGS:['style','foreignObject','audio','video','iframe','form','input','link','object','embed','picture','source'],
+    FORBID_ATTR:['style','srcset','href','xlink:href','background','ping','poster','action','formaction'],
+  })
+  root.querySelectorAll('img').forEach(img=>{
+    if(!/^data:image\/(png|jpeg|gif|webp);base64,[a-z\d+/]+=*$/i.test(img.getAttribute('src')||''))img.remove()
+  })
   root.querySelectorAll('svg').forEach(svg=>{
     svg.querySelectorAll('image,use,animate,animateTransform,set,script,foreignObject,a').forEach(node=>node.remove())
-    svg.querySelectorAll('*').forEach(node=>{for(const attr of [...node.attributes])if(/href/i.test(attr.name)||/url\s*\(/i.test(attr.value))node.removeAttribute(attr.name)})
+    for(const node of [svg,...svg.querySelectorAll('*')]) {
+      for(const attr of [...node.attributes])if(/href/i.test(attr.name)||/url\s*\(/i.test(attr.value))node.removeAttribute(attr.name)
+    }
     svg.setAttribute('xmlns','http://www.w3.org/2000/svg')
     const box=(svg.getAttribute('viewBox')||'').trim().split(/[\s,]+/).map(Number)
     if(box.length===4&&box[2]>0&&box[3]>0){svg.setAttribute('width',String(Math.min(box[2],1200)));svg.setAttribute('height',String(Math.min(box[2],1200)*box[3]/box[2]))}
     const image=document.createElement('img');image.alt='Imported handwriting';image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));svg.replaceWith(image)
   })
-  root.querySelectorAll('img').forEach(img=>{if(!/^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i.test(img.getAttribute('src')||''))img.remove()})
-  root.querySelectorAll('a').forEach(link=>{link.removeAttribute('href');link.removeAttribute('target')})
-  return root.innerHTML
+  return root
+}
+
+function CompatibilityPage({fragment}){
+  const content=useRef(null)
+  useLayoutEffect(()=>{
+    const element=content.current
+    element.replaceChildren(fragment.cloneNode(true))
+    return()=>element.replaceChildren()
+  },[fragment])
+  return <div ref={content}/>
 }
 
 function NativePagePreview({page}){
@@ -117,7 +134,7 @@ export default function OneNoteImport({token,folderId,onClose,onCreated,initialF
     {data&&<>
       <ul className="onenote-warnings">{data.warnings?.map((warning,index)=><li key={index}>{warning}</li>)}</ul>
       <div className="onenote-selection"><strong>{selected.size} of {pages.length} items selected</strong><button disabled={!!busy} onClick={()=>setSelected(new Set(pages.map((_,index)=>index)))}>Select all</button><button disabled={!!busy} onClick={()=>setSelected(new Set())}>Clear selection</button><div>{pages.map((page,index)=><label key={index}><input type="checkbox" checked={selected.has(index)} disabled={!!busy} onChange={()=>setSelected(previous=>{const next=new Set(previous);next.has(index)?next.delete(index):next.add(index);return next})}/><span>{page.title}<small>{page.section}{page.sourceKind==='section'?' · Entire section':''}{page.pdfPageCount?` · ${page.pdfPageCount} PDF ${page.pdfPageCount===1?'sheet':'sheets'}`:''}</small></span></label>)}</div></div>
-      {data.mode==='native'?<div className="markdown-pdf-preview"><label>Preview page or section <select value={previewIndex} onChange={event=>setPreviewIndex(Number(event.target.value))}>{pages.map((page,index)=><option key={index} value={index}>{index+1}. {page.title}</option>)}</select></label><NativePagePreview page={pages[previewIndex]}/><p>Each source page may span multiple PDF sheets. Saving keeps every sheet from each selected page, with OneNote’s rendering intact.</p></div>:<div className="markdown-pdf-preview"><div className="markdown-pdf-preview-label">Compatibility preview · layout and ink may differ</div><article ref={paper} className="markdown-pdf-paper onenote-paper"><div className="assistant-markdown">{pages.map((page,index)=>selected.has(index)&&<section key={index} className="onenote-page"><p className="onenote-section">{page.section}</p><h1>{page.title}</h1><div dangerouslySetInnerHTML={{__html:page.html}}/></section>)}</div></article></div>}
+      {data.mode==='native'?<div className="markdown-pdf-preview"><label>Preview page or section <select value={previewIndex} onChange={event=>setPreviewIndex(Number(event.target.value))}>{pages.map((page,index)=><option key={index} value={index}>{index+1}. {page.title}</option>)}</select></label><NativePagePreview page={pages[previewIndex]}/><p>Each source page may span multiple PDF sheets. Saving keeps every sheet from each selected page, with OneNote’s rendering intact.</p></div>:<div className="markdown-pdf-preview"><div className="markdown-pdf-preview-label">Compatibility preview · layout and ink may differ</div><article ref={paper} className="markdown-pdf-paper onenote-paper"><div className="assistant-markdown">{pages.map((page,index)=>selected.has(index)&&<section key={index} className="onenote-page"><p className="onenote-section">{page.section}</p><h1>{page.title}</h1><CompatibilityPage fragment={page.html}/></section>)}</div></article></div>}
     </>}
     {error&&<p role="alert" className="markdown-pdf-error">{error}</p>}
     <footer><p role="status">{busy||'Up to 10 MB per package and 200 source pages. Larger notebooks can be imported in parts.'}</p><button className="library-primary" disabled={saveDisabled||!!busy||!data||!selected.size||!title.trim()} onClick={save}>Save & open notes</button></footer>

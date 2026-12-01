@@ -30,9 +30,11 @@ export function parseDelimited(text, separator = ',') {
   if (value || row.length || !rows.length) { row.push(value); rows.push(row) }
   return rows
 }
-export function serializeDelimited(rows, separator = ',') {
+export function serializeDelimited(rows, separator = ',', { escapeFormulas = false } = {}) {
   return rows.map(row => row.map(value => {
-    const text = String(value ?? '')
+    let text = String(value ?? '')
+    if (escapeFormulas && /^[\s\uFEFF]*[=+@\-\uFF1D\uFF0B\uFF20\uFF0D]/u.test(text) &&
+        !/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(text)) text = "'" + text
     return /["\r\n]/.test(text) || text.includes(separator) ? `"${text.replace(/"/g, '""')}"` : text
   }).join(separator)).join('\r\n')
 }

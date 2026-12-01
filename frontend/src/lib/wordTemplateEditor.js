@@ -2,13 +2,37 @@ import JSZip from 'jszip'
 
 const WORD='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 const XML='http://www.w3.org/XML/1998/namespace'
+const maxWordXmlBytes=8*1024*1024
+
+function readWordXml(entry){
+  return new Promise((resolve,reject)=>{
+    const stream=entry.internalStream('uint8array')
+    const decoder=new TextDecoder('utf-8',{fatal:true})
+    const chunks=[]
+    let bytes=0
+    stream.on('data',chunk=>{
+      try{
+        bytes+=chunk.byteLength
+        if(bytes>maxWordXmlBytes)throw new Error('The Word document XML exceeds the editor size limit.')
+        chunks.push(decoder.decode(chunk,{stream:true}))
+      }catch(error){stream.pause();reject(error)}
+    }).on('error',reject).on('end',()=>{
+      try{
+        chunks.push(decoder.decode())
+        const text=chunks.join('')
+        if(/<!DOCTYPE|<!ENTITY/i.test(text))throw new Error('This Word document contains unsupported XML declarations.')
+        resolve(text)
+      }catch(error){reject(error)}
+    }).resume()
+  })
+}
 
 // Edit text in the uploaded package, leaving styles, section properties,
 // relationships, headers, footers, images and other ZIP entries in place.
 export async function openWordTemplate(bytes){
   const zip=await JSZip.loadAsync(bytes),entry=zip.file('word/document.xml')
   if(!entry)throw new Error('This Word document has no readable main document.')
-  const xml=new DOMParser().parseFromString(await entry.async('string'),'application/xml')
+  const xml=new DOMParser().parseFromString(await readWordXml(entry),'application/xml')
   if(xml.getElementsByTagName('parsererror').length)throw new Error('The Word document XML could not be read.')
   const paragraphs=Array.from(xml.getElementsByTagNameNS(WORD,'p')).map(paragraph=>{
     const nodes=Array.from(paragraph.getElementsByTagNameNS(WORD,'t')).filter(node=>{
