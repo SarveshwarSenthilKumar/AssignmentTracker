@@ -15,8 +15,8 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'output/pdf'
 SOURCE=OUT/'AssignmentTracker-Product-and-Technical-Handbook.md'
 PDF=OUT/'AssignmentTracker-Product-and-Technical-Handbook.pdf'
-EDITION_DATE='November 13, 2026'
-EDITION_FOOTER='13 NOV 2026'
+EDITION_DATE='November 30, 2026'
+EDITION_FOOTER='30 NOV 2026'
 NAVY=colors.HexColor('#142B45'); ACCENT=colors.HexColor('#247C86'); INK=colors.HexColor('#21364A'); MUTED=colors.HexColor('#647888'); LINE=colors.HexColor('#D9E3E8'); PALE=colors.HexColor('#EFF5F6')
 font_names = ('Body', 'Body-Bold', 'Body-Italic', 'Body-BoldItalic')
 windows_fonts = Path('C:/Windows/Fonts')
@@ -150,7 +150,7 @@ story.extend([p('APPENDIX B','eyebrow'),Paragraph('API implementation inventory'
 api_groups={}
 pattern=re.compile(r'''\b(?:app|router)\.(get|post|put|patch|delete)\(\s*(['"`])(.+?)\2''',re.S)
 for file in sorted((ROOT/'backend').glob('*.js')):
-    if file.name.endswith('.test.js') or file.name in {'adminPortal.js', 'adminStats.js', 'accountApproval.js'}:continue
+    if file.name.endswith('.test.js') or file.name in {'adminPortal.js', 'adminStats.js', 'adminAccountAccess.js'}:continue
     rows=[]
     for method,quote,path in pattern.findall(file.read_text(encoding='utf-8')):
         if '\n' not in path and len(path)<170:rows.append([method.upper(),path])

@@ -1,9 +1,10 @@
 # How to use this handbook
 
-This is a source-based guide to Sarveshwar Senthil Kumar's AssignmentTracker, updated on November 13, 2026. It combines a complete product manual, an architecture reference, guided workflows and engineering notes. It describes the implementation without assuming that every feature has passed runtime testing or works with every external service. This Markdown powers the in-app handbook; the accompanying PDF is the downloadable edition.
+This is a source-based guide to Sarveshwar Senthil Kumar's AssignmentTracker, updated on November 30, 2026. It combines a complete product manual, an architecture reference, guided workflows and engineering notes. It describes the implementation without assuming that every feature has passed runtime testing or works with every external service. This Markdown powers the in-app handbook; the accompanying PDF is the downloadable edition.
 
 ## Three ways to read it
 - Getting started: read Product overview, Architecture and Setup, then follow the guided end-to-end workflow.
+- Looking up a term: start with the Feature glossary chapter or search Feature definitions from Ctrl/Cmd+K.
 - Using a feature: find its chapter in the linked contents or PDF bookmarks for controls, behavior and limitations.
 - Understanding the implementation: use the technical questions, engineering case studies, source map and API inventory.
 
@@ -20,6 +21,126 @@ Each feature chapter separates user-visible behavior from design decisions and e
 Code takes precedence over older documentation. For example, the assistant can edit supported open documents, notes have a Markdown studio, supported DOCX editing preserves the original package, and Ctrl/Cmd+K opens global search.
 
 Sources: README.md; frontend/src/App.jsx; frontend/src/components/DocumentEditor.jsx; backend/assistantEditor.js.
+
+# November 30 edition
+
+This edition covers current behavior through commit 4994696. The Feature glossary contains the same terms as the tutorial lookup. The Recent change history records updates after the November 13 edition, including implementation fixes and documentation changes.
+
+## Tasks and handoffs
+
+- In Tasks, use a folder’s workflow controls to add or rename stages and choose which stages count toward completion. Account task display settings also control the standard column labels.
+- Use Create handoff on Tasks or Documents to select tasks, saved files and notes, and add a message. Preview the exact text and file list, then download the ZIP or save it and open document sharing. Separate PDF annotations are excluded.
+- Share a task folder from its controls. A shared-folder link preserves the owner's access rules when forwarded. Recent document recipients and accepted friends are available in sharing controls.
+
+## Friends, file sharing and collaboration
+
+- In Account → Friends, send requests by username, email or invitation link. Add an optional message to the request or link. Document shares can also include a message.
+- Create separate document links for distinct audiences. Set each link’s access, message and expiration, and revoke links individually. Public editing has additional confirmation and expiry requirements.
+- Shared-file activity groups shares, access changes and comments. Open an item to reach the file or discussion. Shared with me keeps received files together.
+- Use History → Compare revisions to compare two saved versions for supported text, annotation or page changes. Where supported, live editing shows collaborators and synchronizes annotations. A file lock, revoked access or a deactivated account can affect shared access.
+- Make supported PDFs and text files available offline before disconnecting. Device copies are encrypted. Reconnect to sync supported changes. Signing out clears locally cached workspace data, including pending offline edits.
+
+## Calendar and Canvas
+
+- Keep an agenda or follow-up notes on an appointment. Copy a shared event from its preview, which shows the details and any material the recipient can bring over.
+- When an event offers update checks, open your copy and choose Check for updates. Compare the original and your copy, then select which fields to apply. Calendar Undo can reverse supported imports and updates.
+- Import Formula 1 sessions from Jolpica or an NBA or NFL team's regular season from ESPN. Choose the season and preview events before adding them. Duplicate imports are skipped and saved games are snapshots.
+- Canvas assignment workload gathers available assignment details and shows estimated effort. Use estimates for planning and check the original assignment for requirements. For restricted school connections, ICS remains an alternate way to import dates.
+
+## PDF editor and math tools
+
+- Shrink gives the default tools a single row for horizontal placement. Open the gear to tailor the compact toolbar. Additional selections can scroll sideways. Expanded and vertical layouts are available.
+- Free zoom anchors to the pointer or pinch position and lets you pan without automatically changing the active editing page. Select a page to edit it. On touch devices one finger scrolls by default. Switch to drawing or Lock page as needed.
+- Use Annotation kits to save favorite brush, note and insert styles. Use a reading checkpoint to return to a page and position. Sticky notes accept handwriting, and selected objects have movement, resize and rotation handles where supported.
+- Press N in an editable PDF to open Quick actions for a new task or calendar event. Insert contains a unit circle and exact trigonometry and special-triangle references.
+- Graph, calculator, number-line and cleanup panels leave space for the top or bottom toolbar, including fullscreen. The scientific keypad includes sine, cosine, tangent, inverse trig, logarithms, square root, pi and other supported symbols. Trigonometry uses radians.
+- Recent maintenance fixed a document-loading hook-order crash, improved PDF.js compatibility, and protected annotations from accidental stylus undo and stale live-save snapshots.
+
+## Detective Wall and team whiteboards
+
+- Use a Detective Wall for notes, images, pins and strings. Change the board surface, surrounding background and frame separately. Use the resize handles or switch to fullscreen, Zen mode or locked fullscreen.
+- Original and familiar sample mysteries are grouped separately. Change complexity and evidence density before creating a sample. The credits panel describes the inspiration for relevant samples.
+- Create a task from a board sticky note to keep a link to where it came from. Presentation stops save a series of panned and zoomed views for walking through a board.
+- A team whiteboard offers background customization, extendable sections, handwritten notes and supported sharing/editing. Review the access role before inviting collaborators.
+
+## Slides, study and career
+
+- In Tools → Slide Restyler, upload a PPTX, choose a ready-made design, or customize the accent pattern, intensity, type and palette. Apply the design and preview the actual slides before downloading an editable PPTX. The artwork adapts to available space around content.
+- Customize with AI sends a design brief to Gemini and loads the suggested settings into the same preview and controls. The PowerPoint itself stays in the browser. This mode requires permitted AI generation and provider access.
+- Slide transcript extracts text and speaker notes locally. Turn off the labels for plain text while retaining original slide titles and notes. Copy the preview or download TXT.
+- In Question bank, link a question to its PDF page or note section. The Review queue schedules practice using confidence ratings. Weakness practice adds targeted questions and AI feedback. Check generated feedback against the original material.
+- Simplify with AI accepts a prompt and supported selected file. Review the draft against the original. Cold email can use no research or an adjustable amount of company-site research. Drafts need a final read before sending.
+
+## Navigation, appearance and help
+
+- Workspace profiles preserve layouts and pinned pages for different activities. Global Search can save and pin a reusable query and filters. Bookmarks and their folders sync to the account, with import, export and link suggestions.
+- Account customization controls hidden sections, navigation items, Tools and Career placement, and per-page new-tab buttons. Calendar is included in the new-tab controls. Tools also offers platform fullscreen.
+- Personalization shows a sample workspace with task and calendar views. Compare Draft and Saved before saving theme, wallpaper, font, text size, spacing, corners, contrast and motion. Browser tab icon settings and per-page icon colors are stored on the device.
+- The tutorial is scoped to its own page. A welcome banner points new users to it. Browse guided lessons or the Feature glossary. In Global Search, choose Feature definitions to look up jargon such as Handoff, Favicon or Reading checkpoint.
+
+## Operational changes
+
+- npm run dev waits for the API listener and MongoDB. Startup and request logs distinguish missing database availability from request-limit failures without exposing connection secrets.
+- PDF loading uses a hardened shared runtime. Resource budgets and size limits protect uploads and expensive work. OneNote conversion has additional process and archive limits. Optional AI features use the shared permissions and safety boundary.
+- Production deployments need HTTPS for secure session cookies, the relevant encryption keys, and a MongoDB replica set for transaction-backed operations. The Terms and Privacy Policy pages still identify themselves as drafts.
+- The checkout retains the existing signup screens and policy steps. A proposed simplified signup flow was reverted and is outside the current edition’s feature inventory.
+
+Sources: App.jsx; SportsSeasonImport.jsx; PDFEditor.jsx; PDFEditorChrome.jsx; PresentationRestyler.jsx; PlatformTutorial.jsx; featureGlossary.js; backend/accountSessions.js; backend/resourceLimits.js; backend/aiProvider.js; backend/canvasCredentials.js; frontend/scripts/dev.mjs.
+
+# Feature glossary
+
+These definitions match Tutorial → Feature glossary and Global Search → Feature definitions. Each entry identifies the menu or page where you can use the feature.
+
+## Tasks and teamwork
+- **Assignment handoff**. A ZIP you can give someone when they take over or review an assignment. It contains the tasks, saved files and notes you select, plus a message for the recipient. Preview the exact contents before sharing. Separate PDF annotations are excluded. **Find it:** Create handoff on Tasks or Documents.
+- **Task stage**. A column that describes where work stands, such as In Review. Each folder can have its own stages and choose which stages count as finished. **Find it:** Tasks → folder workflow settings.
+- **Prerequisite**. A task that should be finished before another task can move forward. For example, gather sources before writing the report. **Find it:** Open a task → linked prerequisites.
+- **Progress milestone**. A smaller target on the way to finishing a task, such as reaching five pages of a ten-page reading goal. **Find it:** Open a task → progress tracking.
+- **Shared task folder**. A folder someone else can open with the permissions granted by its owner. Copying a link to someone else’s folder preserves its access rules. **Find it:** Tasks → select a folder → Share.
+- **Create task from sticky note**. Turns a board note into a task and adds a link back to the original note, so you can find the context later. **Find it:** Select a sticky note on a Detective Wall or whiteboard → Create task.
+- **Friend invitation**. A request to connect with someone by username, email, or invitation link. You can include a message. Connecting makes the person easier to find when sharing a file. **Find it:** Account → Friends.
+
+## Sharing and calendar
+- **Shared-file activity**. An inbox for new shares, access changes, and comments. Open an item to jump to the relevant file or discussion. **Find it:** Documents → Shared-file activity.
+- **Audience-specific document link**. A separate link for a particular group. It can have its own message, permissions, and expiration. You can revoke it independently of other links. **Find it:** Documents → Share → link options.
+- **Viewer and Editor access**. A Viewer can open the shared item. An Editor can also make supported changes. Pick the role that matches what the recipient needs to do. **Find it:** Document → Share.
+- **Shared calendar event**. A link that lets someone add their own copy of a calendar event, including the details available in the sharing preview. **Find it:** Open a calendar event → sharing controls.
+- **Compare event updates**. Compares your copy with the original shared event. You choose which changes to apply to your copy, such as a revised time or location. **Find it:** Open a copied event → Check for updates.
+- **Recurrence**. How often an event repeats, such as every Monday. When editing a series, check which occurrences your change will affect. **Find it:** Calendar → Appointment.
+- **Meeting notes**. Space on an event for an agenda, decisions, or follow-up items. Use it to keep notes alongside the time and location. **Find it:** Calendar → open an appointment.
+- **ICS file**. A calendar file used to move dates and events between apps. Use a Canvas calendar export to bring in dates when a direct school connection is unavailable. **Find it:** Canvas integration → ICS import.
+- **Sports season import**. A way to preview published Formula 1 sessions or an NBA or NFL team’s regular-season games and add the ones you choose. Schedule changes do not update imported events automatically. **Find it:** Calendar → Import a sports season.
+
+## Documents, boards and slides
+- **Annotation**. Something you add on top of a document, such as ink, highlights, text, or a sticky note. Use Download annotated PDF to include those marks in an exported copy. **Find it:** Open a PDF → annotation toolbar.
+- **Annotation kit**. A named set of favorite pens, highlighters, note styles, and inserts. Switch kits to reuse the same tools across documents. **Find it:** PDF toolbar → Annotation kits.
+- **Shrink and Customize toolbar**. Shrink puts your PDF tools in a compact row. Open the gear to choose which tools stay visible, then use Expand whenever you need the full toolbar. **Find it:** PDF toolbar → Shrink → gear icon.
+- **Free zoom**. Zooms around the pointer or pinch gesture and lets you pan without automatically changing the page you’re editing. Select the page you want to edit. **Find it:** PDF toolbar → View → Free zoom.
+- **Reading checkpoint**. A named bookmark inside a PDF that remembers a page and a position. Save “Resume here” to return to the same spot later. **Find it:** PDF toolbar → Reading checkpoints.
+- **Compare revisions**. Shows two saved versions side by side and highlights supported changes to text, annotations, or pages. **Find it:** Open a document → History → Compare revisions.
+- **PDF quick actions**. A menu for creating a task or calendar event while you work on a PDF. It also offers shortcuts to Tasks, Calendar, and Workspace. **Find it:** Editable PDF → Quick actions, or press N outside a text field.
+- **Generate Graph and scientific keypad**. Plot an equation or calculate a result. Tap the scientific keys for trigonometry, roots, constants, or logarithms. Sine, cosine, and tangent use radians. **Find it:** PDF toolbar → More tools → graph or calculator.
+- **Presentation stop**. A saved view of part of a board, including its position and zoom. Arrange several stops to guide someone through different parts of the board. **Find it:** Open a board → Presentation stops.
+- **Sample Detective Wall case**. A prebuilt mystery you can explore and rearrange. Choose an original case or a familiar mystery, then adjust the amount of evidence and connections. **Find it:** Detective Wall → Sample boards.
+- **Slide Restyler**. Applies a new visual design to an uploaded PowerPoint. Pick a preset, customize it, or use an optional AI design brief. Preview the restyled deck before downloading the editable PPTX. **Find it:** Tools → Slide Restyler.
+- **Slide transcript**. Copies slide text and speaker notes into plain text in slide order. Include or hide the generated slide and note labels, then copy or download the transcript. **Find it:** Slide Restyler → Slide transcript.
+- **Make available offline**. Saves a device copy of a supported file for use without internet. Reconnect to sync supported edits and check the offline panel for conflicts. **Find it:** Documents → More → Make available offline.
+
+## Study and AI
+- **Review queue**. A list of questions ready to practice. Your confidence rating helps set the next review date, so difficult questions can come back sooner. **Find it:** Question bank → Review queue.
+- **Question source**. A link from a study question to the original PDF page or note section. Use it to check the explanation after you try answering. **Find it:** Question bank → edit a question → source.
+- **Practice weaknesses**. Uses review history and weaker areas to suggest targeted questions. AI feedback can help explain mistakes or suggest what to practice next. **Find it:** Question bank → practice tools.
+- **Simplify with AI**. Uses a prompt you write to turn a selected file into something easier to digest, such as a summary or study outline. Review the draft against the original. **Find it:** Documents → More → Simplify with AI.
+- **Gemini key and AI access**. A Gemini key connects the AI provider. AI access settings control which AI features can run and what account content they can use. **Find it:** Account → AI settings and AI access.
+- **Cold email research level**. A cold email introduces you to someone you have not contacted before. The research level controls how many company pages the draft can draw from, including an option to skip research. **Find it:** Prep → Cold email → Company research.
+
+## Workspace and settings
+- **Workspace profile**. A saved workspace setup for a particular kind of work. Switch profiles to return to your layout and pinned pages for class, exam prep, or job applications. **Find it:** Workspace → profile controls.
+- **Saved search**. A named combination of search words and filters, such as “Overdue labs.” Pin it to repeat the same search in one click. **Find it:** Global Search → Save search.
+- **Bookmark and bookmark folder**. A saved link you can organize into folders. Bookmark suggestions surface links from your workspace, and import and export let you bring links in or take them elsewhere. **Find it:** Tools → Bookmarks.
+- **Favicon**. The small picture in a browser tab. Set it to match the current page or change a page’s icon color to tell tabs apart. **Find it:** Personalization → Browser tab icon, or Tools → Tab icon color.
+- **Personalization preview**. A sample workspace that shows your appearance choices before you save. Switch between Draft and Saved to compare colors, fonts, wallpaper, and spacing. **Find it:** Account menu → Personalization.
+- **Zen mode**. Hides most editor controls so the file takes center stage. Use Exit Zen or Escape to bring the controls back. **Find it:** PDF toolbar → View → Zen mode.
 
 # November 13 edition
 
@@ -350,12 +471,12 @@ Sources: backend/server.js; backend/folderAttachments.js; backend/taskDeletionRe
 # Setup, configuration and deployment boundaries
 
 ## Run the main application
-Install dependencies with npm install in backend and frontend. Copy backend/.env.example to backend/.env and configure MONGODB_URI and a strong JWT_SECRET. From frontend, npm run dev starts Vite and launches the backend through the current development helper. Open the URL printed by Vite, normally http://localhost:3000. If running npm run dev separately in backend, use npm run dev:frontend-only in frontend to avoid launching a second backend. Use a runtime supported by the current project; the existing APIs require Node.js 18 or newer. No application startup or live API request was run for this handbook update.
+Install dependencies with npm install in backend and frontend. Copy backend/.env.example to backend/.env and configure MONGODB_URI and a strong JWT_SECRET. From frontend, npm run dev starts the backend and waits for MongoDB and the API listener before starting Vite. Open the URL printed by Vite, normally http://localhost:3000. If running npm run dev separately in backend, use npm run dev:frontend-only in frontend to avoid launching a second backend. Use a runtime supported by the current project; the existing APIs require Node.js 18 or newer. No application startup or live API request was run for this handbook update.
 
 ## Features with extra setup
 - Transactions: use MongoDB Atlas or a replica set for undo, reordering, folder operations, attachments and other transaction-backed writes.
 - AI: save a Gemini key in Account, or configure GEMINI_API_KEY on the backend. GEMINI_MODEL selects the provider model; compatible model availability and quotas must be verified in the provider account.
-- Credential encryption: configure a stable AI_KEY_ENCRYPTION_KEY, or understand the fallback derived from JWT_SECRET. Changing these secrets can invalidate stored encrypted keys.
+- Credential encryption: configure a stable AI_KEY_ENCRYPTION_KEY for account Gemini keys and a separate Canvas key ring. Keep the relevant older keys during migration. Some older encrypted values may still depend on legacy configuration.
 - Connected accounts: GitHub uses per-user personal tokens with no server GitHub app credentials. LinkedIn accepts a supplied OAuth token; only its optional website flow needs app credentials and callback/public URLs. Use HTTPS for a deployed service carrying credentials.
 - OneNote: native preservation needs desktop OneNote on the Windows backend machine; compatibility conversion has its own Python requirements.
 
@@ -499,10 +620,10 @@ CLI examples: npm run scrape:txst in backend; optional --from, --to, --out and -
 
 Sources: backend/scrapeTxstEvents.js; backend/txstCalendar.js; backend/TXST_EVENTS.md; frontend/src/hooks/useTxstEvents.js.
 
-# Sports and F1 season import
+# Sports season imports
 
 ## What the feature does
-Calendar supports manual sports entries with sport, league, team/opponent and normal appointment details. F1 has a dedicated schedule importer, rather than a promise to scrape every sport automatically.
+Calendar supports manual sports entries with sport, league, team/opponent and normal appointment details. Import a sports season supports Formula 1, NBA and NFL. Choose an NBA or NFL team to preview regular-season games. Enter the first calendar year of the season.
 
 Choose a season, preview the returned schedule, and select session types. Controls distinguish free practices, qualifying, sprint qualifying, sprints and Grands Prix. Only buttons make it easy to select one group. Individual rows can also be included or excluded before importing. Choose an optional calendar category for the resulting records.
 
@@ -510,14 +631,14 @@ Choose a season, preview the returned schedule, and select session types. Contro
 The backend normalizes schedule sessions into stable external IDs. Re-import skips already imported sessions rather than creating duplicate appointments. The importer can categorize selected existing entries without overwriting the user's edited times/details. A batch import and its supported changes participate in calendar undo.
 
 ## Data quality
-The F1 schedule comes from Jolpica's public data. Sessions with known start times use those timestamps; finish times may be estimates. Missing times can appear as all-day placeholders. Public data and race schedules can change. Imports are snapshots, not a subscribed live calendar that continuously rewrites the user's events.
+Formula 1 data comes from Jolpica. NBA and NFL team schedules come from ESPN. Sessions with known start times use those timestamps; finish times may be estimates. Missing times can appear as all-day placeholders. Public data and race schedules can change. Imports are snapshots, not a subscribed live calendar that continuously rewrites the user's events.
 
 ## Design rationale
 Schedule import depends on normalization and idempotency: identifying the same session on a later import, separating session types, handling missing timing data and preserving user edits. Uncertainty is visible rather than replaced with an invented exact end time.
 
 Example workflow: preview a season, choose only Grands Prix, assign a Sports category and import. A subsequent import should identify already imported sessions. Check the live source and review timing information before relying on the schedule.
 
-Sources: F1SeasonImport.jsx; backend/f1Calendar.js; CalendarPage.jsx; backend/calendarHistory.js.
+Sources: SportsSeasonImport.jsx; backend/f1Calendar.js; backend/espnSeasonCalendar.js; CalendarPage.jsx; backend/calendarHistory.js.
 
 # Canvas synchronization and ICS import
 
@@ -530,7 +651,7 @@ Pagination is part of correctness. The backend follows same-origin pagination li
 Users can import an exported calendar file. The parser handles folded lines, UID-based updates, UTC and named-zone timestamps, and all-day end dates. Invalid dates are skipped, not replaced by today. Floating times without a zone use the implementation's UTC fallback. Existing ICS recurrence rules are not expanded into every occurrence locally.
 
 ## Limits and privacy
-These are imports/syncs into the application, not two-way editing of Canvas. A status change in the app should not be described as completing an assignment in Canvas. Credentials stay out of AI workspace context, but Canvas credentials and their storage still deserve a separate security review; do not assume they have the same encryption path as saved Gemini keys.
+These are imports/syncs into the application, not two-way editing of Canvas. A status change in the app should not be described as completing an assignment in Canvas. Canvas tokens stay out of AI workspace context and use their own encrypted storage. Configure CANVAS_TOKEN_ENCRYPTION_KEYS and CANVAS_TOKEN_ACTIVE_KEY_ID before connecting Canvas. Retain older keys during rotation until saved tokens are migrated or replaced.
 
 Design rationale: Imports keep source identity separate from local state so updates do not erase user work. Partial retrieval is reported as partial rather than empty. Scheduled queues, monitored retries and broader conflict policies are potential extensions.
 
@@ -863,9 +984,9 @@ Sources: StudyPage.jsx; backend/study.js; AssistantChat.jsx; frontend/src/lib/st
 Account includes profile/activity information, time-zone selection, action-confirmation preferences, task-column visibility, AI credentials and access controls, connected accounts and clean account reset. Time-zone settings can follow the device, select an IANA zone, search cities or request an IP-based suggestion. These optional lookups depend on external services; VPNs can affect IP location.
 
 ## Authentication
-Registration/login use bcrypt password hashing and signed JWTs. The implementation issues seven-day tokens and the frontend persists authentication state in localStorage. Protected routes verify the token and query by user ownership. File IDs alone are not authorization.
+Registration and login use bcrypt password hashing. Sessions are stored server-side and authenticated by an HttpOnly cookie. Production cookies require HTTPS. The browser stores a session ID for account binding, and protected routes verify the cookie and current session before accessing each record. Sessions have a 30-minute idle limit and 12-hour maximum lifetime.
 
-The existing CORS and token-storage choices should not be presented as a completed production security review. localStorage tokens are exposed to successful script injection. Potential improvements include a reviewed cookie/token strategy, tighter origins, stronger upload/content policies, account abuse controls and dependency maintenance.
+Regular accounts can sign in without manual approval, including accounts that previously waited for approval. Signup still asks for a username, email, password and the current Terms review. The account’s first session may require separate Privacy Policy acknowledgment. Sign-out revokes the current session, and password changes invalidate other sessions. Deactivated accounts remain blocked.
 
 ## Connected identities
 GitHub uses an encrypted per-user personal access token for permitted repository/folder/text-file browsing; it does not require server-side GitHub app credentials and does not replace application login. LinkedIn accepts a manually supplied OAuth access token for basic profile linking, then discards it. LinkedIn token issuance still requires an appropriate developer app. An optional configured LinkedIn website flow uses expiring single-use state and a browser cookie. Disconnect invalidates pending attempts and removes the local link and supported saved credential; provider-side revocation is separate. See the current-feature chapter for setup and permission boundaries.
@@ -1091,3 +1212,339 @@ AssistantChat.jsx plus backend/assistant*.js implement chat, context, diagnostic
 server.js defines models and registers routes. Feature modules own transactional behavior, parsing and external calls. Consult the endpoint and shortcut appendices that follow for a source-derived inventory. Filenames in this guide are repository-relative identifiers, not claims that the guide exercised every path.
 
 The separate daily-events project has its own README and script assets. Vendor source notes identify adapted Excalidraw input helpers. Review licenses and attribution for adapted components.
+
+# Recent change history
+
+Git history records 296 commits after the November 13 edition snapshot (f66a7c0) through 4994696. The subjects are historical and may describe changes that were superseded. See the November 30 edition for current behavior and the separate Update logbook for the earlier numbered history. Restricted administrative subjects are summarized.
+
+## 2026-11-30
+- **4994696**. Added more features to the lookup and tutorial
+- **a55d976**. Removed manual approval for accounts
+- **95877c0**. Implemented tappable math keys for functions
+- **a7f1fa0**. Confirmed that fullscreen does not interfere
+- **fa28be9**. Made sure that the side panels do not interfere
+- **dff0843**. Made the default toolbar one line for pdf editor
+- **d759818**. Implemented the NFL for calendar updates
+- **fb2ca6e**. Added more ideas for sports to add
+- **3eeb957**. Added NBA alongside F1 for sports seasons
+- **f52efbf**. Complete redesigm of personalization button
+- **756b074**. Increased the size of the preview for customs
+- **1737482**. Added a toggle for slide numbers and for headings
+- **845c082**. Added a get slides transcript feature
+- **8bc85c4**. Implemented a customize for AI feature
+- **9b1ae2a**. Added a fallback for MongoDB startup
+- **bc23f2d**. Implemented free zoom instead of lock
+- **e931dae**. Fixed error which caused random undos
+- **38aa892**. Fixed error which prevented pdf loading
+- **42bb961**. Fixing issue with loading pdfs
+
+## 2026-11-29
+- **c126d34**. Reworked slide restyler so each slide is worked
+- **56a93a6**. Improved style restyler to be more filling
+- **9b00e9c**. Added more exciting options for theme
+- **81e0a32**. Improved the slide restyler to properly format
+- **df495f9**. Improved the connection of real themes
+- **4eeb794**. Added a single make it creative button
+- **5b0079e**. Improved the level of customization
+- **fe12114**. Added a proper preview for restyling presentations
+- **755cf73**. Fixing the format for the downloads of the pptx
+- **c8d0cb7**. Developing a slide restyler for an assignment
+- **15f3147**. Finished first 15 audits from security logs
+- **29ad085**. Harden audit 16 public network destination checks and DNS deadlines
+- **d2eef17**. Fix audit 15 redact server errors and correlate request failures
+- **5709bfa**. Harden audit 14 administrator account controls
+- **eb764ee**. Fix audit 13 constrain every OneNote subprocess and archive entry
+- **dff1352**. Fix audit 12 require review and expiry for public editing
+- **9e09a52**. Fix audit 11 encrypt and purge offline workspace data
+- **ebc720b**. Fix audit 10 fail closed when policy acceptance is unknown
+- **ff590d6**. Fix audit 09 separate encryption keys for AI and sharing
+- **63b1b20**. Fix audit 08 isolate and pin desktop browsing
+- **e6e7f37**. Fix audit 07 centralized response protection
+- **166e367**. Fix audit 06 npm dependency advisories
+- **65a53f4**. Centralized AI safety checks across chat
+- **82539ee**. Implemented rate limits for sign in and api routes
+- **6e45537**. Canvas tokens are now stored with an encryption
+- **b176d81**. Improved security with better session security
+- **f71aecb**. Fixed error for saving error of customization
+- **1335333**. Fixed PDF vulnerability
+- **373ef3d**. Patching exposed template loader
+
+## 2026-11-28
+- **1ee4070**. Expanded the depth of security audit
+- **a7b638b**. First iteration of a security check
+- **88d0770**. Fixed Vite error for prior update
+- **d2dc0b1**. Added a proper personalization update for platform
+- **c522ad8**. Updated notes with close to final iteration
+- **d976ea5**. Calendar appointments can now have notes or desc
+- **c87b3b6**. Added AI practice for proper question bank
+- **4c6924b**. Proper implementation of simplify with AI
+- **c9de1ac**. First iteration of upload and analyze
+- **75dbbb5**. Implemented all feature ideas
+- **c18062d**. Added add source for questions
+- **232248c**. Added a review queue for question bank
+- **5f59c7e**. Implemented reusable search filters
+- **26704a5**. Implemented multiple workspace profiles
+- **dfd9749**. Allow user to compare event updates
+- **1d71796**. Added audience links for each group
+- **b571074**. Implemented checkpoints in the PDF editor
+- **171013b**. Implemented board presentation steps
+- **bb092ec**. Added ability to create task from detective wall
+- **b9e84eb**. Implemented annotation kits for favorite tools
+- **9759231**. Added history for comparing revisions for docs
+- **ab60d01**. Added manage stages to have up to 12 columns
+- **194521e**. Added a shared file activity inbox
+- **48fc64a**. Implemented a handoff feature for documents
+- **574c40d**. Bookmarks and folders now sync to profile
+- **ab1e5a1**. Created an AI list of features
+- **024806b**. Added messages when inviting someone to a doc
+- **a8d675a**. Added messages to invite by link
+- **ff279d5**. Implemented a message feature for friend requests
+- **f34a21e**. Added a create link for friendship system
+- **b9c57d6**. Added an add by username feature instead of email
+- **99845af**. Updated the nav bar to be better UI designed
+- **405049f**. Updated customization for nav menus
+- **ce7deb4**. Added a welcome banner which shows tutorial
+- **fbb6d8c**. Added ability to rename the folders for tasks
+
+## 2026-11-27
+- **e63bf6e**. Fixing React bug where tutorial stays
+- **ae68b69**. Updated normal setting for open in new tab header
+- **dee001a**. Added open in new tab button outside of nav bar
+- **4302c6d**. Added a toggle for open in new tab buttons
+- **9782a51**. Updated workspace to include new sections
+- **4f92089**. Fixed placement of all sections
+- **12d36e7**. Implemented second phase of bookmark folders
+- **6dc59f9**. Added bookmark folders
+- **437d9bb**. Added ability to turn off sections of the platform
+- **b833226**. Added ability for the user to share calendar event
+- **f55e9b8**. Updated bookmarks section to have suggested links
+- **86aee7c**. Added a separate bookmarks section
+- **f3dc4ae**. Tutorial now stays in tutorial page properly
+- **33732f7**. Sorted events features for notes
+- **96b425b**. Implemented assignment time estimates
+- **d79984b**. Updated tutorial to be more in depth
+
+## 2026-11-26
+- **22a6a01**. Added a shared safety clause for every AI prompt
+- **d55eeb8**. Updating ideas with completed ideas
+- **eff577e**. Added tab icon color to the tools menu with button
+- **9fdd062**. Implemented a hidden feature to change the color
+- **06e99b7**. Added a setting to turn off descriptive favicon
+- **35426c3**. Every page now has a fitting favicon
+- **ad4a7b9**. Added the option to do research for cold emails
+- **57ee60b**. Separated original and famous mysteries
+- **5b1756f**. Updated ideas and got rid of implemented ideas
+- **05d2e4d**. Added more iconic detective cases to app
+- **4b70f57**. Added four more original detective wall mysteries
+- **0f00160**. Added shareable task folders for platform
+- **7a60656**. Added a friends feature for the main platform
+- **d27c07d**. Added recent recipients for sharing docs
+- **7309ff1**. Removed implemented idea from before
+
+## 2026-11-25
+- **fc439fd**. Implemented a lock fullscreen for detective wall
+- **618df85**. Implemented resize handles for board
+- **13ba6a9**. Added proper flexibillty for color for board
+- **58bb7ff**. Added proper credits for fictional scenario
+- **8144d3f**. Updated ToS for fictional scenarios
+- **b287636**. Added a wood frame for detective wall
+- **f25fe65**. Added a full screen button under tools
+- **0344562**. Implemented a fullscreen toggle for platform
+- **78b79bb**. Completed entire idea paragraph
+- **0e89135**. Added ability to change the appearance of wall
+- **720ef6e**. Updated customizability for board background
+- **d041efc**. Added a complexity picker for detective wall
+- **3e1c138**. Minor tweak to UI for creating tasks
+- **7094af4**. Updated so fake wall extend properly
+
+## 2026-11-24
+- **02e399b**. Added mover handles for objects
+- **27c9500**. Added a pivot slider for whiteboards and editors
+- **cdb080d**. Added handwritten sticky notes to pdf editor
+- **6ad0000**. Added ability to have handwritten sticky notes
+- **406bc54**. Updated so one finger scroll was the standard
+- **2927934**. Added a one finger draw or scroll toggle for users
+- **6c82f64**. Fixed performance issues for pdf editor
+- **bc4f46d**. Added a trig reference for special triangles
+- **c45b314**. Added the ability to insert the unit circle
+- **3bafda3**. Added a quick actions menu with N for new task
+- **e547a3a**. Added a keybind for creating a calendar event
+- **3b5ff0c**. Fixed text size increases to increase text size
+- **318740e**. Fixed lag while zooming for detective wall
+- **f9a06c0**. Updated ideas with more useful ideas
+
+## 2026-11-23
+- **b7540f1**. Added more ideas for detective board in future
+- **6df916b**. Removed Ask Assistant button for zen mode
+- **df3e555**. Created a zen mode for detective wall
+- **2d80570**. Added pack closer and spread apart buttons
+- **79e55d1**. Enlarging can now allow for natural spacing
+- **7ee069e**. Added a proper fullscreen for the detective wall
+- **732a333**. Text changes can affect notes diagonally
+- **f1b4dad**. Updated sizing limits for text in detective
+- **0330bc2**. Improved sizing for notes and images
+- **500ff28**. Added fictional famous scenarios to detective
+- **078aa0b**. Fake generated clusters are more intricate
+- **3b82de0**. Added a keybind to make a fully fictional case
+- **3a3ba8d**. Updated handles for resizing for detective wall
+- **a13e6a8**. Added a drag for rectangle around notes feature
+- **e6d1b82**. Notes and image captions now expand vertically
+- **c97fc7d**. Fixed the error with Vite and the detective board
+- **4d95a65**. Panning is the standard for detective board
+- **cb9028c**. Updated mouse to be dragging for empty board
+- **b7c6977**. Updated so zooms are scroll and sliders are height
+
+## 2026-11-22
+- **853cd96**. Improved zoom controls for detective board
+- **e7d2887**. Updated string to be more intuitive and usable
+- **3fdcfab**. Added thickness sliders for string
+- **a6f71a6**. Doubled string thickness for detective wall
+- **ed0c360**. Fixed issue with detective walls
+- **fce375e**. Added a detective wall feature
+- **7783e27**. Fixed whiteboard thumbnails
+- **e283992**. Added an extend whiteboard feature
+- **6e6df0d**. Developed a team whiteboards feature
+- **61d2969**. Implemented a copied from note for docs
+- **4b12e72**. Added settings to choose to remove banner
+- **57e91ba**. Added a setup banner at the top with setup tips
+- **ad5d5bf**. Updating ideas for the future
+- **29c9796**. Added a hide when only user option
+
+## 2026-11-21
+- **bdf9c01**. Removed the floating editor layout button
+- **51d797d**. Added a proper zen mode to get rid of everything
+- **22867a0**. Updated editor layout to have various hidden
+- **c4fd652**. ADded ability to download with and without annots
+- **d371c80**. Added an expiry date to links for sharing
+- **2d0569a**. Sharing links nmnow does not expire
+- **ff92743**. Added a shared with me doc option
+- **1b71d5d**. Fixed location of the what changed button
+- **e067e10**. Added more descriptive edit history
+- **21065d6**. Implemented edit history for docs
+- **0e42237**. Updated ideas with more ideas for the future
+- **9c7d84b**. Added a you do not have access widget
+- **72c2f48**. Restricted administrative change
+- **a8306ba**. Added revoke controls under who is online
+
+## 2026-11-20
+- **1d0629e**. Implemented proper cursor tracking
+- **69d80d4**. Fixed who is on feature to work properly
+- **88954b4**. Added a feature to see who is on a doc
+- **08f037a**. Updated notes with more ideas for the future
+- **581c430**. Updated tools with live tracking
+- **8a8fdc4**. Extending live sync to all tools
+- **88d7c10**. Fixed real time editing for strokes
+- **779f471**. Implemented livetime editing syncs
+- **01e279c**. Fixed shared document open view
+- **e1d45dc**. Implemented editing support for all file types
+- **eb8e798**. Added a share button to the header of pdf editor
+- **74fc1d7**. Fixed UI for mobile screens
+
+## 2026-11-19
+- **b8eeaae**. Updated ideas with completed ideas
+- **6736688**. Removed repeating intros for tutorial
+- **0383cb5**. Added an open in new tab for calendar
+- **5ba6e82**. Tutorial is only highlighted for 72 hours
+- **e5ee25f**. Updated tutorial to be centerfold
+- **057b38b**. Developed a tutorial for the platform
+- **fc6bd9f**. Restricted administrative change
+- **66d0b33**. Added a change password function to account
+
+## 2026-11-18
+- **b7b7522**. Updated book view to use dark mode if toggled
+- **3151d06**. Implemented a proper book view for files
+- **b670c85**. Fixed convoluted UI for documents page
+- **801d384**. Updated so Ctrl+F opens the find tab
+- **8601691**. Added filters for find in pdf editor
+- **34fd609**. Updated find to search for tools as well
+- **9ee1872**. Fixed UI of side aligned toolbars
+- **110f78e**. Position dropbar shows up after expand
+- **45a0e00**. Made move toolbar more visible
+- **2cdd042**. Fixed UI to show lock page button
+- **c0fb566**. Added a lock page button in pdf editor
+- **fd079e7**. Added a tutorial feature next to find for pdfs
+- **e156315**. Added a search functionality to the pdf editor
+- **cfab9ca**. Changed name to sticky notes
+- **1ac958c**. Updated sizing mechanics for sticky notes
+- **08601ac**. Updated sticky notes to be any color
+
+## 2026-11-17
+- **55501f2**. Improved UI for insert post it note
+- **358b78f**. Added the ability to add post-it notes
+- **41e4cbb**. Restricted administrative change
+- **de53ce3**. Updated the privacy policy for deletion clause
+- **976c004**. Updated TOS to also contain deletion clause
+- **b27a110**. Added a clause allowing for account suspension
+- **ca8267b**. Updated default to not include TXST events
+
+## 2026-11-16
+- **e1e530f**. Restricted administrative change
+- **4ac070c**. Restricted administrative change
+- **a81247f**. Implemented a view perks feature
+- **66c9986**. Restricted administrative change
+- **738c7b8**. Added an offline mode for assignment tracker
+- **d3dc8a8**. Updated to make sure that continuous scrolling
+- **7aa4d90**. Updated Gemini to use user key instead of server
+- **98f956b**. Added a merge existing pdfs feature
+- **70fda37**. Restricted administrative change
+- **95ec228**. Added an account approval toggle
+- **a734171**. Implemented a search for duplicate fields
+- **5079120**. Added a show password toggle for auth pages
+- **7915d90**. Updated backend entirely to match username
+- **c02b999**. First iteration of using username instead of email
+- **2169b57**. Prepping code for deployment to Render
+- **8e80bb1**. Added handbook to gitignore but can be redone
+- **4c411eb**. Deleted handbook for space constraints
+- **b2eacfd**. User can edit whether view only or editable
+- **4557379**. Added a share via link feature
+- **7b5d715**. Updated tab titles to match doc titles
+
+## 2026-11-15
+- **9419672**. Added create a quiz functionality
+- **4f49391**. Fixing UI for share functionality
+- **a8930cf**. Hid the find on page button for better UI
+- **0f11914**. Improved UI by hiding the lock this section button
+- **e83385a**. Folder owners can now assign viewers and editors
+- **de53c8f**. Added live editing for shared files
+- **e455802**. Added read-only files for collaboration
+- **5bf5926**. Updated logic of naming to prevent copies
+- **a3a42de**. Fixed naming logic to dismiss duplicates
+- **db297f4**. Added make a copy feature for files
+- **2d75f60**. Updated Privacy Policy with new updates
+- **186f6f4**. Updated Terms of Service
+- **52c3471**. Added a password locked files feature
+- **69d4d0e**. Added folder locking with passwords
+- **41382b5**. Added choose password for locking sections
+- **3be310a**. Updated lock toggles to account settings
+- **1b26ad9**. Added lockable sections for platform
+
+## 2026-11-14
+- **6561e71**. Added snap align for media uploads
+- **1771eeb**. Added snap align for inserts
+- **72a513a**. Fixed path errors for note generation
+- **27df61e**. Attempt to fix pdf generation error
+- **7eb64d5**. Added open calendar in new tab option
+- **616454f**. Moved appointment button to top of selected day
+- **cd7f593**. Updated UI for graph settings
+- **51242b3**. Implemented a time range selector for graph
+- **4974034**. Added a collapse graph button to tasks page
+- **0233d3f**. Added toggle for commit graph in account settings
+- **d4d3de4**. Developed a GitHub style task streak graph
+- **4a87bb2**. Added ability to add links to the media
+- **ed97822**. Fixed styling for sort controls
+- **609cadb**. Added a star filter for tasks
+
+## 2026-11-13
+- **cc60544**. Fixed starring logic for tasks
+- **57584e5**. First iteration of star system for tasks
+- **e5874c6**. Added a starring system for documents
+- **9e33395**. Tweaked icons to match file type
+- **1c68483**. Fixed sizing issue with account settings
+- **1e658af**. First update of account settings for UI
+- **e223c30**. Control click opens in new tabs
+- **3ad04f8**. Find on page stays pinned to the top
+- **b1c92ba**. Added a find on page function
+- **76b4475**. Updated support for Gemini API keys
+- **ece49ef**. Fixed retries for schedule import
+- **7b51d0d**. Added automatic retries for Gemini timeout
+- **cb914d2**. Implemented ruler to the pdf editor toolkit
