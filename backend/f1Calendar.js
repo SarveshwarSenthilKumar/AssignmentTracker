@@ -1,5 +1,5 @@
 const {calendarEntry,validDay}=require('./calendarEntries');
-const {nbaTeams,nbaSeason}=require('./nbaCalendar');
+const {espnTeams,espnSeason}=require('./espnSeasonCalendar');
 const SOURCE='https://api.jolpi.ca';
 const sessions=[['FirstPractice','Practice 1',60],['SecondPractice','Practice 2',60],['ThirdPractice','Practice 3',60],['SprintQualifying','Sprint qualifying',45],['Sprint','Sprint',45],['Qualifying','Qualifying',60],['Race','Grand Prix',120]];
 const cache=new Map();
@@ -54,15 +54,16 @@ module.exports=function registerSportsCalendar(app,auth,{CalendarEntry,history})
     const input=req.method==='GET'?req.query:req.body||{};
     const year=Number(input.year);
     if(!Number.isInteger(year)||year<1950||year>new Date().getUTCFullYear()+1)throw new Error('Choose a season between 1950 and next year.');
-    return req.params.sport.toLowerCase()==='nba' ? nbaSeason(year,input.teamId) : seasonSchedule(year);
+    const sport=req.params.sport.toLowerCase();
+    return sport==='f1' ? seasonSchedule(year) : espnSeason(sport,year,input.teamId);
   };
-  app.get('/api/calendar/sports/nba/teams',auth,async(req,res)=>{
-    try{res.set('Cache-Control','no-store').json(await nbaTeams())}catch(error){res.status(422).json({message:error.message||'Could not load NBA teams.'})}
+  app.get('/api/calendar/sports/:sport(nba|nfl)/teams',auth,async(req,res)=>{
+    try{res.set('Cache-Control','no-store').json(await espnTeams(req.params.sport.toLowerCase()))}catch(error){res.status(422).json({message:error.message||'Could not load teams.'})}
   });
-  app.get('/api/calendar/sports/:sport(f1|nba)',auth,async(req,res)=>{
+  app.get('/api/calendar/sports/:sport(f1|nba|nfl)',auth,async(req,res)=>{
     try{res.set('Cache-Control','no-store').json(await scheduleFor(req))}catch(error){res.status(422).json({message:error.message||'Could not load the season.'})}
   });
-  app.post('/api/calendar/sports/:sport(f1|nba)/import',auth,async(req,res)=>{
+  app.post('/api/calendar/sports/:sport(f1|nba|nfl)/import',auth,async(req,res)=>{
     const user=String(req.user.userId);
     if(active.has(user))return res.status(409).json({message:'A sports import is already running.'});
     const now=Date.now();for(const [id,at]of limits)if(now-at>10000)limits.delete(id);
