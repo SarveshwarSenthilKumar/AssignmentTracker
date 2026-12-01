@@ -9,7 +9,7 @@ const featureGate = new Map([
   ['cold_email_generation', 'generation'], ['resume_tailoring', 'generation'],
   ['cover_letter_cleanup', 'generation'], ['cover_letter_tailoring', 'generation'],
   ['practice_packet', 'generation'], ['document_generation', 'generation'],
-  ['pdf_cleanup', 'generation'], ['study_answer', 'generation'],
+  ['pdf_cleanup', 'generation'], ['slide_design', 'generation'], ['study_answer', 'generation'],
   ['study_practice', 'generation'], ['study_grade', 'generation'],
   ['interview_quiz_generate', 'generation'], ['interview_quiz_review', 'generation'],
   ['interview_quiz_chat', 'generation'],

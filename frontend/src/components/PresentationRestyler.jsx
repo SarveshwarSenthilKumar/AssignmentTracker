@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
+import { readApiJson } from '../lib/apiResponse'
 import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
 import { slideArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
@@ -16,13 +17,18 @@ function foregroundFor(color) {
   return .2126 * red + .7152 * green + .0722 * blue > .179 ? '#000' : '#fff'
 }
 
-export default function PresentationRestyler() {
+export default function PresentationRestyler({ token, aiEnabled }) {
   const [file, setFile] = useState(null)
   const [recipe, setRecipe] = useState(() => recipeFor('neon'))
   const { style, decoration, custom } = recipe
   const [progress, setProgress] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [brief, setBrief] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const aiRequest = useRef(null)
+  useEffect(() => () => aiRequest.current?.abort(), [token, aiEnabled])
   const lock = useRef(false)
   const design = resolveSlideStyle(style, custom)
   const sampleSize = { width: 16, height: 9 }
@@ -31,7 +37,8 @@ export default function PresentationRestyler() {
     ...custom, level: decoration, boxes: [sampleText], size: sampleSize,
     panel: { x: .66, y: .10, w: .28, h: .80 },
   })
-  const busy = progress !== null
+  const busy = progress !== null || aiBusy
+  const designName = recipe.ai ? 'AI-customized design' : design.label
 
   function changeRecipe(update) {
     setRecipe(update)
@@ -63,12 +70,46 @@ export default function PresentationRestyler() {
     setProgress(0)
     try {
       const deck = await restylePresentation(file, selected.style, selected.decoration, setProgress, selected.custom)
-      setResult({ ...deck, designName: slideStyles[selected.style].label })
+      setResult({ ...deck, designName: selected.ai ? 'AI-customized design' : slideStyles[selected.style].label })
     } catch (failure) {
       setError(failure.message || 'Could not restyle this presentation.')
     } finally {
       lock.current = false
       setProgress(null)
+    }
+  }
+
+  async function generateDesign() {
+    if (!token || !aiEnabled || !brief.trim() || lock.current) return
+    const controller = new AbortController()
+    aiRequest.current = controller
+    lock.current = true
+    setAiBusy(true)
+    setAiError('')
+    try {
+      const response = await fetch('/api/presentations/design', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brief: brief.trim() }),
+        signal: controller.signal,
+      })
+      const suggestion = await readApiJson(response)
+      if (!response.ok) throw new Error(suggestion.message || 'Could not generate a slide design.')
+      const { decoration: intensity, pattern, title, body, colors, wash, vary } = suggestion
+      if (!Object.hasOwn(decorationLevels, intensity) || !Object.hasOwn(decorationPatterns, pattern) ||
+        !slideFonts.includes(title) || !slideFonts.includes(body) || !Array.isArray(colors) || colors.length !== 6 ||
+        !colors.every(color => typeof color === 'string' && /^[a-f\d]{6}$/i.test(color)) ||
+        typeof wash !== 'boolean' || typeof vary !== 'boolean') throw new Error('The AI design was incomplete. Try again.')
+      if (!controller.signal.aborted) changeRecipe(previous => ({
+        ...previous, ai: true, decoration: intensity,
+        custom: { ...previous.custom, pattern, title, body, colors, wash, vary },
+      }))
+    } catch (failure) {
+      if (!controller.signal.aborted) setAiError(failure.message || 'Could not generate a slide design.')
+    } finally {
+      aiRequest.current = null
+      lock.current = false
+      setAiBusy(false)
     }
   }
 
@@ -98,18 +139,38 @@ export default function PresentationRestyler() {
           disabled={busy} onChange={event => { chooseFile(event.target.files[0]); event.target.value = '' }}/>
       </label>
       <div className="slide-restyler-quick">
-        <label>Ready-made design <select value={style} disabled={busy} onChange={event => changeRecipe(recipeFor(event.target.value))}>
+        <label>Design <select value={recipe.ai ? 'ai-custom' : style} disabled={busy} onChange={event => changeRecipe(recipeFor(event.target.value))}>
+          {recipe.ai && <option value="ai-custom" disabled>AI-customized design</option>}
           {Object.entries(slideStyles).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
         </select></label>
-        <p>{design.description}</p>
+        <p>{recipe.ai ? 'Generated from your design brief. You can fine-tune it below.' : design.description}</p>
         <div className="slide-restyler-quick-actions">
           <button className="slide-restyler-primary" type="submit" disabled={!file || busy}
             style={{ '--restyle-button-bg': '#' + design.colors[0], '--restyle-button-text': foregroundFor(design.colors[0]) }}>
-            <Sparkles aria-hidden="true" size={18}/>{busy ? 'Applying ' + design.label + '…' : 'Apply ' + design.label}
+            <Sparkles aria-hidden="true" size={18}/>{progress !== null ? 'Applying ' + designName + '…' : 'Apply ' + designName}
           </button>
           <button type="button" disabled={busy} onClick={surprise}><Shuffle size={17} aria-hidden="true"/>Surprise me</button>
         </div>
       </div>
+      {aiEnabled && token && <details className="slide-restyler-advanced slide-restyler-ai">
+        <summary>Customize with AI</summary>
+        <fieldset disabled={progress !== null}>
+          <label>Design brief
+            <textarea value={brief} maxLength={1500} rows={3} disabled={aiBusy}
+              placeholder="A college presentation with an editorial look, restrained forest greens, and subtle accents."
+              onChange={event => setBrief(event.target.value)}/>
+          </label>
+          <p>Gemini receives only this brief. Your PowerPoint and its contents stay in your browser.</p>
+          <div className="slide-restyler-quick-actions">
+            <button type="button" onClick={generateDesign} disabled={busy || !brief.trim()}>
+              <Sparkles size={17} aria-hidden="true"/>{aiBusy ? 'Generating design…' : 'Generate design'}
+            </button>
+            {aiBusy && <button type="button" onClick={() => aiRequest.current?.abort()}>Cancel</button>}
+          </div>
+          {recipe.ai && !aiBusy && <p role="status">AI design ready. Review the preview, adjust any settings, then apply it to your slides.</p>}
+          {aiError && <p role="alert">{aiError}</p>}
+        </fieldset>
+      </details>}
       <details className="slide-restyler-advanced">
         <summary>Customize further</summary>
         <fieldset disabled={busy}>
@@ -152,7 +213,7 @@ export default function PresentationRestyler() {
       </fieldset>
       <p>This runs in your browser. Replacing fonts set directly on slides may change line breaks.</p>
       </details>
-      {busy && <div role="status">{progress > 0 ? 'Packaging PowerPoint · ' + progress + '%' : 'Reading slides and applying the style…'}</div>}
+      {progress !== null && <div role="status">{progress > 0 ? 'Packaging PowerPoint · ' + progress + '%' : 'Reading slides and applying the style…'}</div>}
       {result && <div className="slide-restyler-result" role="status">
         <span>{result.designName} · {result.slideCount} {result.slideCount === 1 ? 'slide' : 'slides'} ready</span>
         <button type="button" onClick={download}><Download size={18} aria-hidden="true"/>Download PPTX</button>
@@ -161,7 +222,7 @@ export default function PresentationRestyler() {
     </form>
     <div className="slide-restyler-preview">
       {result ? <RestyledSlidePreview deck={result}/> : <>
-      <h2>{design.label} style preview</h2>
+      <h2>{designName} preview</h2>
       <div className="slide-restyler-sample" style={{ '--slide-color': '#' + design.colors[0] }}>
         {sampleAccents.map((accent, index) => <span key={index} className="slide-restyler-sample-accent" aria-hidden="true" style={{
           left: accent.x * 100 + '%', top: accent.y * 100 + '%', width: accent.w * 100 + '%', height: accent.h * 100 + '%',

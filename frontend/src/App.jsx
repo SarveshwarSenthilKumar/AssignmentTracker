@@ -1893,7 +1893,7 @@ function App({onFaviconPage}) {
         {page==='workspace' && sourceNote && <StudyNoteSource target={sourceNote} library={workspaceStore.library} ready={workspaceStore.ready}/>}
         {page==='study' && <StudyPage token={token} documents={available('documents') ? pdfs : []} workspaceLibrary={workspaceStore.library}/>}
         {page==='detective-wall' && <DetectiveWalls token={token} userId={user?.id} onTaskCreated={available('tasks') ? registerPinTask : undefined}/>}
-        {page==='slide-restyler' && <PresentationRestyler/>}
+        {page==='slide-restyler' && <PresentationRestyler token={token} aiEnabled={user?.aiEnabled!==false}/>}
         {page==='whiteboards' && <Whiteboards token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}
         {page==='tutorial' && !selectedPDF && !selectedTask && <PlatformTutorial headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} key={'tutorial:'+user?.id} userId={user?.id}
           startWithPDF={window.location.hash === '#/tutorial/pdf'}/>}

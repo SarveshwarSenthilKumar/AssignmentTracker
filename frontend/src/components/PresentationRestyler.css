@@ -17,6 +17,8 @@
 .slide-restyler-swatches span { height:10px; border-radius:4px; }
 .slide-restyler-result { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .slide-restyler [role=alert] { color:var(--danger,#f3a4a4); }
+.slide-restyler-ai fieldset,.slide-restyler-ai label { display:grid; gap:8px; min-width:0; }
+.slide-restyler-ai textarea { width:100%; padding:10px; resize:vertical; color:var(--text-primary); background:var(--surface-input); border:1px solid var(--border); border-radius:var(--radius-control,8px); }
 @media(max-width:760px) { .slide-restyler { grid-template-columns:1fr; } }
 
 .slide-restyler:has(.restyled-deck-preview) { grid-template-columns:minmax(260px,.8fr) minmax(0,1.2fr); }
