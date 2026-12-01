@@ -26,11 +26,8 @@ update terms and conditions
 update private policy
 optimize for various screens continuously
 
-add a customize with AI feature
-add a get the transcript versionadd option to get with and without headings
-find a way to customize without words
-
 add ability to add sports events to calendar including f1
+MLB, NHL, WNBA, UFL, NCAA football, basketball, Premier League, LaLiga, Bundesliga, Champions League, FA Cup, Nascar, IndyCar, Tennis, Combat spots, cricket, IPL
 
 TXST events page:
 add a feature to have a small database which would store the ai summary for a day and would only refresh if more than 200 people selected it to report
