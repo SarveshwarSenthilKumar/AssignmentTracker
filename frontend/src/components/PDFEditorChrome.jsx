@@ -17,11 +17,19 @@ import {History} from 'lucide-react'
 const annotationTools=[['read','Select text',TextSelect],['pen','Pen',Pen],['highlighter','Highlight',Highlighter],['text','Text',Type],['select','Move',Move],['eraser','Erase',Eraser]]
 
 const compactToolsKey = 'pdf-toolbar-compact-tools'
-const hiddenByDefault = ['insert', 'pages', 'view', 'tools', 'side']
+const previousDefaults = ['insert', 'pages', 'view', 'tools', 'side']
+const hiddenByDefault = [
+  ...previousDefaults, 'kits', 'sticky', 'stops', 'find', 'quick', 'tutorial',
+  'lock', 'finger', 'scroll', 'clock', 'stopwatch', 'countdown',
+  'document', 'phone', 'assistant', 'history', 'share', 'save',
+]
 function readCompactTools() {
   try {
     const saved = JSON.parse(localStorage.getItem(compactToolsKey))
-    if (Array.isArray(saved)) return saved.filter(key => typeof key === 'string')
+    if (Array.isArray(saved)) {
+      const keys = saved.filter(key => typeof key === 'string')
+      if (keys.length !== previousDefaults.length || !previousDefaults.every(key => keys.includes(key))) return keys
+    }
   } catch { /* Use defaults if storage is unavailable. */ }
   return hiddenByDefault
 }
@@ -105,8 +113,8 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     searchable.push({label,description:detail||'',disabled,active,run:run(fn)})
     return <button type="button" className={`pc-menu-action${danger?' is-danger':''}${active?' is-active':''}`} onClick={run(fn)} disabled={disabled}><Icon size={16}/><span>{label}{detail&&<small>{detail}</small>}</span>{active&&<i aria-label="Enabled"/>}</button>
   }
-  const menu=(key,label,Icon,children,{left=false,custom=null}={})=><div className={`pc-menu-anchor${left?' is-left':''}${key==='scroll'?' pc-scroll-menu':''}`}>
-    <button type="button" className={`pc-button${open===key||key==='tools'&&['calculate','function','graph','number-line','snippet'].includes(tools.current)?' is-active':''}`} aria-expanded={open===key} aria-controls={open===key?`${id}-${key}`:undefined} onClick={event=>{trigger.current=event.currentTarget;setOpen(previous=>previous===key?null:key)}} title={label}>{custom||<><Icon size={16}/><span>{label}</span></>}<ChevronDown size={12}/></button>
+  const menu=(key,label,Icon,children,{left=false,custom=null,iconOnly=false}={})=><div className={`pc-menu-anchor${left?' is-left':''}${key==='scroll'?' pc-scroll-menu':''}`}>
+    <button type="button" className={`pc-button${iconOnly?' pc-icon':''}${open===key||key==='tools'&&['calculate','function','graph','number-line','snippet'].includes(tools.current)?' is-active':''}`} aria-label={iconOnly?label:undefined} aria-expanded={open===key} aria-controls={open===key?`${id}-${key}`:undefined} onClick={event=>{trigger.current=event.currentTarget;setOpen(previous=>previous===key?null:key)}} title={label}>{iconOnly?<Icon size={16}/>:<>{custom||<><Icon size={16}/><span>{label}</span></>}<ChevronDown size={12}/></>}</button>
     {open===key&&<section id={`${id}-${key}`} className={`pc-popover pc-popover-${key}`} aria-label={label}><div className="pc-popover-title">{label}</div>{children}</section>}
   </div>
   const documentMenu=menu('document','Document',FileText,<>
@@ -252,7 +260,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
           </label>)}
         </div>
         <button type="button" className="pc-menu-action" onClick={() => setHiddenCompactTools(hiddenByDefault)}>Restore defaults</button>
-      </>, {left: true, custom: <><Settings size={16}/><span>Customize</span></>})}
+      </>, {left: true, iconOnly: true})}
       {!compact && <label className="pc-toolbar-placement">Toolbar
         <select aria-label="Toolbar position" value={view.toolbarPosition} onChange={event=>{close();view.onToolbarPosition(event.target.value)}}>
           <option value="auto">Automatic</option>
@@ -262,6 +270,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
           <option value="right">Right</option>
         </select>
       </label>}
+      <div className="pc-toolbar-tools">
       {view.focus&&toolVisible('document')&&documentMenu}
       {visibleAnnotationTools.length > 0 && <div className="pc-annotation-group" role="group" aria-label="Annotation tools">{visibleAnnotationTools.map(([key,label,Icon])=><button key={key} type="button" className={`pc-button pc-tool${tools.current===key?' is-active':''}`} aria-pressed={tools.current===key} title={label} aria-label={label} onClick={()=>{close();tools.onTool(key)}}><Icon size={18}/><span>{label}</span></button>)}</div>}
       {(toolVisible('color') || toolVisible('size')) && <div className="pc-brush-group">{toolVisible('color')&&colorMenu}{toolVisible('size')&&sizeMenu}</div>}
@@ -292,6 +301,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
         {toolVisible('phone')&&<StudyPhoneButton className="pc-button pdf-phone-shortcut"/>}{utilities.onAssistant&&toolVisible('assistant')&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/>AI assistant</button>}
         {doc.onHistory&&toolVisible('history')&&iconButton(History,'Edit history',doc.onHistory)}{doc.onShare&&toolVisible('share')&&iconButton(Share2,'Share document',doc.onShare)}{toolVisible('save')&&iconButton(Save,'Save',doc.onSave,doc.saveStatus==='saving')}{iconButton(X,'Exit fullscreen',view.onExitFocus)}
       </>}
+      </div>
     </div>
   </div>
 }
