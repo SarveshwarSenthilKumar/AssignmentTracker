@@ -24,7 +24,7 @@ import './CalendarPage.css'
 import useTxstEvents from '../hooks/useTxstEvents'
 import SimilarEvents from './SimilarEvents'
 import CalendarUndo from './CalendarUndo'
-import F1SeasonImport from './F1SeasonImport'
+import SportsSeasonImport from './SportsSeasonImport'
 import CalendarCategories from './CalendarCategories'
 
 function CampusEventDetails({event}) {
@@ -238,7 +238,7 @@ export default function CalendarPage({ onSimplifyFile, tasks, tasksEnabled=true,
     {error&&<div className="calendar-feedback is-error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Dismiss calendar error"><X size={15}/></button></div>}{notice&&<div className="calendar-feedback" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss calendar notice"><X size={15}/></button></div>}
     <CalendarCategories categories={categories} token={token} disabled={busy||loading||attachmentBusy} onChange={setCategories} onCreated={category=>setDraft(previous=>previous?{...previous,categoryId:category.id}:previous)} onAdd={categoryId=>{openForm();setDraft({...entryDraft(selectedDay),categoryId})}}/>
     <label className="calendar-category-filter">Category<select value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}><option value="all">All categories</option><option value="none">Uncategorized</option>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-    <F1SeasonImport categories={categories} token={token} disabled={busy||loading||attachmentBusy} onImported={added=>{setCategoryFilter('all');setEntries(previous=>{const ids=new Set(added.map(entry=>entry._id));return [...previous.filter(entry=>!ids.has(entry._id)),...added]});setSources(previous=>new Set([...previous,'sports']));setHideDone(false);setQuery('');if(added.length){const next=added.find(entry=>(entry.allDay?entry.startDate:calendarDay(entry.startAt))>=today)||added[0];const day=next.allDay?next.startDate:calendarDay(next.startAt);setAnchor(day);setSelectedDay(day);setSelectedId(`entry:${next._id}`)}}}/>
+    <SportsSeasonImport categories={categories} token={token} disabled={busy||loading||attachmentBusy} onImported={added=>{setCategoryFilter('all');setEntries(previous=>{const ids=new Set(added.map(entry=>entry._id));return [...previous.filter(entry=>!ids.has(entry._id)),...added]});setSources(previous=>new Set([...previous,'sports']));setHideDone(false);setQuery('');if(added.length){const next=added.find(entry=>(entry.allDay?entry.startDate:calendarDay(entry.startAt))>=today)||added[0];const day=next.allDay?next.startDate:calendarDay(next.startAt);setAnchor(day);setSelectedDay(day);setSelectedId(`entry:${next._id}`)}}}/>
     <ClassScheduleImport token={token} disabled={busy||loading||attachmentBusy} onReview={reviewImportedClass}/>
     <div className="calendar-actions calendar-sports-actions">
       <button type="button" disabled={busy||loading||attachmentBusy} onClick={openClassSchedule}><Plus size={15}/>Add class schedule</button>

@@ -43,7 +43,7 @@ export const tutorialTopics = [
     ['imports', 'Bring in courses and calendars', 'canvas', 'Canvas integration', [
       'In Canvas integration, enter your school’s Canvas URL and personal access token, save the connection and choose Sync Canvas. Review assignment instructions, effort estimates and the total in Canvas assignment workload. Use the ICS importer for calendar dates if your school does not allow tokens.',
       'In Calendar, use Class schedule to enter repeating meetings or import a schedule file with Gemini. Confirm effective dates, days, times and locations before saving.',
-      'Calendar also offers university events and an F1 season import. Pick the relevant source and use calendar filters to show or hide those entries. University events start at None.'
+      'Calendar also offers university events and Formula 1 and NBA season imports. Pick the relevant source and use calendar filters to show or hide those entries. University events start at None.'
     ], 'Open the Canvas connection or inspect an ICS file before importing it.'],
     ['visualization', 'Explore task relationships and deadlines', 'visualization', 'Task visualization', [
       'Start with a folder or status filter. Enable the overdue filter to narrow the map to work past its deadline.',

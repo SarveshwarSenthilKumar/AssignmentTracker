@@ -1,4 +1,5 @@
 const {calendarEntry,validDay}=require('./calendarEntries');
+const {nbaTeams,nbaSeason}=require('./nbaCalendar');
 const SOURCE='https://api.jolpi.ca';
 const sessions=[['FirstPractice','Practice 1',60],['SecondPractice','Practice 2',60],['ThirdPractice','Practice 3',60],['SprintQualifying','Sprint qualifying',45],['Sprint','Sprint',45],['Qualifying','Qualifying',60],['Race','Grand Prix',120]];
 const cache=new Map();
@@ -47,33 +48,38 @@ async function seasonSchedule(year){
   try{return await request}finally{pending.delete(year)}
 }
 
-module.exports=function registerF1Calendar(app,auth,{CalendarEntry,history}){
+module.exports=function registerSportsCalendar(app,auth,{CalendarEntry,history}){
   const active=new Set(),limits=new Map();
-  const options=req=>{
-    const year=Number(req.method==='GET'?req.query.year:req.body.year);
+  const scheduleFor=req=>{
+    const input=req.method==='GET'?req.query:req.body||{};
+    const year=Number(input.year);
     if(!Number.isInteger(year)||year<1950||year>new Date().getUTCFullYear()+1)throw new Error('Choose a season between 1950 and next year.');
-    return year;
+    return req.params.sport.toLowerCase()==='nba' ? nbaSeason(year,input.teamId) : seasonSchedule(year);
   };
-  app.get('/api/calendar/sports/f1',auth,async(req,res)=>{
-    try{res.set('Cache-Control','no-store').json(await seasonSchedule(options(req)))}catch(error){res.status(422).json({message:error.message||'Could not load the F1 season.'})}
+  app.get('/api/calendar/sports/nba/teams',auth,async(req,res)=>{
+    try{res.set('Cache-Control','no-store').json(await nbaTeams())}catch(error){res.status(422).json({message:error.message||'Could not load NBA teams.'})}
   });
-  app.post('/api/calendar/sports/f1/import',auth,async(req,res)=>{
+  app.get('/api/calendar/sports/:sport(f1|nba)',auth,async(req,res)=>{
+    try{res.set('Cache-Control','no-store').json(await scheduleFor(req))}catch(error){res.status(422).json({message:error.message||'Could not load the season.'})}
+  });
+  app.post('/api/calendar/sports/:sport(f1|nba)/import',auth,async(req,res)=>{
     const user=String(req.user.userId);
-    if(active.has(user))return res.status(409).json({message:'An F1 import is already running.'});
+    if(active.has(user))return res.status(409).json({message:'A sports import is already running.'});
     const now=Date.now();for(const [id,at]of limits)if(now-at>10000)limits.delete(id);
     if(limits.has(user))return res.status(429).json({message:'Wait a few seconds before importing again.'});
     active.add(user);limits.set(user,now);
     try{
-      const schedule=await seasonSchedule(options(req)),keys=req.body.keys;
+      const keys=req.body?.keys;
+      if(!Array.isArray(keys)||!keys.length||keys.length>700||keys.some(key=>typeof key!=='string'))throw new Error('Select at least one event to import.');
       const categoryId=req.body.categoryId||null;
       const categorizeExisting=req.body.categorizeExisting===true;
       if(categoryId&&(typeof categoryId!=='string'||!/^[a-f\d-]{36}$/i.test(categoryId)))throw new Error('Choose a valid calendar category.');
-      if(!Array.isArray(keys)||!keys.length||keys.length>700||keys.some(key=>typeof key!=='string'))throw new Error('Select at least one F1 session to import.');
+      const schedule=await scheduleFor(req);
       const selected=new Set(keys),known=new Set(schedule.entries.map(entry=>entry.externalId));
       if([...selected].some(key=>!known.has(key)))throw new Error('The schedule changed. Reload the preview and select events again.');
       const prior=await CalendarEntry.find({user,externalId:{$in:[...selected]}}).select('categoryId').lean();
       if(prior.length===selected.size&&(!categorizeExisting||prior.every(entry=>(entry.categoryId||null)===categoryId)))return res.json({entries:[],added:0,updated:0,skipped:prior.length,year:schedule.year});
-      const result=await history.mutate(user,`import F1 ${schedule.year} season`,async session=>{
+      const result=await history.mutate(user,`import ${schedule.team||'F1'} ${schedule.year} season`,async session=>{
         const existing=await CalendarEntry.find({user,externalId:{$in:[...selected]}}).session(session).lean();
         const saved=new Set(existing.map(entry=>entry.externalId));
         const fresh=schedule.entries.filter(entry=>selected.has(entry.externalId)&&!saved.has(entry.externalId)).map(({session:sessionName,...entry})=>({...entry,user,categoryId}));
@@ -85,6 +91,6 @@ module.exports=function registerF1Calendar(app,auth,{CalendarEntry,history}){
         return {value:{entries:after,added:created.length,updated:updated.length,skipped:saved.size-updated.length,year:schedule.year},kind:'calendar_import',before,after};
       });
       res.status(201).json(result);
-    }catch(error){res.status(422).json({message:error.message||'Could not import the F1 season. No partial import was saved.'})}finally{active.delete(user)}
+    }catch(error){res.status(422).json({message:error.message||'Could not import the season. No partial import was saved.'})}finally{active.delete(user)}
   });
 };
