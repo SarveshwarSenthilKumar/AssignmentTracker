@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
-import { appearanceAttributes, appearanceOptions, defaultAppearance, fontLabels, normalizeAppearance, prepareWallpaper, wallpapers, wallpaperStyle } from '../lib/appearance'
+import { appearanceOptions, defaultAppearance, fontLabels, normalizeAppearance, prepareWallpaper, wallpapers } from '../lib/appearance'
+import AppearancePreview from './AppearancePreview'
 
 const fields = [
   ['textSize', 'Interface text size', 'Adjusts interface text without changing document content.'],
@@ -68,11 +69,6 @@ export default function InterfaceAppearanceSettings() {
     finally { lock.current = false; setBusy(false) }
   }
 
-  const previewAccent = value.accent === 'default' ? {
-    '--accent': 'var(--app-default-accent)',
-    '--accent-solid': 'var(--app-default-accent-solid)',
-  } : { '--app-custom-accent': value.accent }
-
   return <section className="confirmation-settings interface-appearance-settings" aria-label="Interface appearance" aria-busy={busy}>
     <h3>Interface appearance</h3>
     <p>Preview your changes here and save them to your account.</p>
@@ -109,14 +105,7 @@ export default function InterfaceAppearanceSettings() {
           </select>
         </label>)}
       </div>
-      <div className="appearance-preview" {...appearanceAttributes(value)} style={{ ...previewAccent, '--app-wallpaper-image': wallpaperStyle(value) }} aria-label="Appearance preview">
-        <span className="appearance-preview-label">Preview</span>
-        <h4>Today’s workspace</h4>
-        <p>Review your upcoming tasks and events.</p>
-        <div className="appearance-preview-row"><span className="appearance-preview-dot" /> Organize lecture notes</div>
-        <div className="appearance-preview-row"><span className="appearance-preview-dot" /> Check this week’s schedule</div>
-        <span className="appearance-preview-action">Open workspace</span>
-      </div>
+      <AppearancePreview draft={value} saved={saved} changed={changed}/>
     </div>
     <div className="appearance-settings-actions">
       <button type="button" disabled={busy || readingImage || !changed} onClick={() => save(value)}>{busy ? 'Saving…' : readingImage ? 'Preparing image…' : 'Save appearance'}</button>
