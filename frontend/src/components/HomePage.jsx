@@ -4,7 +4,7 @@ import { featureVisible } from '../lib/featureVisibility'
 import DocumentFileIcon from './DocumentFileIcon'
 import SuggestedEvents from './SuggestedEvents'
 import {useEffect,useMemo,useState} from 'react'
-import {AlertCircle,ArrowUpRight,ArrowRight,Plus,Upload,CalendarDays,CheckCircle2,FileText,Clock,RefreshCw,Briefcase,Sparkles,Layers,FolderOpen,SlidersHorizontal,X} from 'lucide-react'
+import {AlertCircle,ArrowUpRight,ArrowRight,Plus,Upload,CalendarDays,CheckCircle2,FileText,Clock,RefreshCw,Briefcase,Sparkles,Layers,FolderOpen,SlidersHorizontal,Search,X} from 'lucide-react'
 import {calendarDay,calendarItems,calendarTime,dayLabel,itemsOnDay,shiftDay,CALENDAR_LABELS,taskDueLabel} from '../lib/calendar'
 import {activeTimeZone} from '../lib/timeZone'
 import {readApiJson} from '../lib/apiResponse'
@@ -58,6 +58,7 @@ function readMetrics(key) {
 export default function HomePage({statusLabels=defaultTaskColumns,headerAction,hiddenFeatures,user,token,tasks,documents,folders,loading,onNavigate,onOpenTask,onOpenDocument,onOpenCalendar,onNewTask,onUpload,onRefresh,canvasStatus}){
   const available = route => featureVisible(hiddenFeatures, route)
   const calendarEnabled = available('calendar')
+  const [nextSearch, setNextSearch] = useState('')
   const metricsKey = `home-stat-cards:${user?.id ?? user?._id ?? 'local'}`
   const [metricSlots, setMetricSlots] = useState(() => readMetrics(metricsKey))
   const [draftMetrics, setDraftMetrics] = useState(null)
@@ -159,6 +160,18 @@ export default function HomePage({statusLabels=defaultTaskColumns,headerAction,h
   const renderEvent=item=><div className="home-agenda-row" key={item.id}><span className="home-agenda-time">{item.allDay?'All day':new Date(item.startAt).toLocaleTimeString(undefined,{timeZone:zone,hour:'numeric',minute:'2-digit'})}</span><div><span className={`home-event-type is-${item.source}`}>{CALENDAR_LABELS[item.source]||'Event'}</span>{item.campusEvent?.url?<a href={item.campusEvent.url} target="_blank" rel="noopener noreferrer">{item.title}<ArrowUpRight size={13}/></a>:<button type="button" onClick={event=>openEvent(item,event)}>{item.title}<ArrowUpRight size={13}/></button>}<small>{item.location||calendarTime(item)}</small></div></div>
   return <section className="home-page" aria-label="Home dashboard">
     <div className="home-topline"><span><i/>YOUR PERSONAL WORKSPACE</span><button type="button" disabled={refreshing||loading} onClick={refresh}><RefreshCw size={14} className={refreshing?'home-spinning':''}/>{refreshing?'Refreshing…':'Refresh'}</button></div>
+    {available('global-search') && <form className="home-next-search" role="search" aria-label="Find your next action" onSubmit={event => {
+      event.preventDefault()
+      window.dispatchEvent(new CustomEvent('global-search-open', { detail: { query: nextSearch.trim() } }))
+    }}>
+      <label htmlFor="home-next-search">What would you like to do next?</label>
+      <div>
+        <Search size={22} aria-hidden="true"/>
+        <input id="home-next-search" type="search" maxLength={160} value={nextSearch}
+          onChange={event => setNextSearch(event.target.value)} placeholder="Search actions, tools, tasks, and files…" />
+        <button type="submit">Search <ArrowRight size={16} aria-hidden="true"/></button>
+      </div>
+    </form>}
     <div className="home-hero"><div className="home-hero-copy"><p className="home-eyebrow">{dayLabel(today,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · {zone}</p><h1>{greeting}{firstName?`, ${firstName}`:''}<span>Make room for what matters.</span></h1><p>Your tasks, plans, notes, and next opportunities. Pick up where you left off.</p><div className="home-hero-actions">{available('tasks') && <button className="home-primary" type="button" onClick={onNewTask}><Plus size={16}/>Add a task</button>}{available('workspace') && <button type="button" onClick={event => onNavigate('workspace', event)}><Layers size={16}/>Open workspace<ArrowUpRight size={15}/></button>}{headerAction}</div></div>
       {calendarEnabled && <aside className="home-next-card"><div><span className="home-eyebrow"><Clock size={14}/>NEXT ON YOUR CALENDAR</span><CalendarDays size={21}/></div>{calendarLoading?<p role="status">Loading your schedule…</p>:next?<><span className="home-next-date">{dayLabel(next.startDate,{month:'short',day:'numeric',weekday:'short'})}</span><h2>{next.title}</h2><p>{calendarTime(next)}</p><button type="button" onClick={event=>openEvent(next,event)}>View details<ArrowRight size={15}/></button></>:<><h2>A little breathing room.</h2><p>{calendarError?'Your saved schedule could not be loaded.':'No upcoming items in the loaded schedule.'}</p><button type="button" onClick={event => onNavigate('calendar', event)}>Plan something<ArrowRight size={15}/></button></>}</aside>}
     </div>

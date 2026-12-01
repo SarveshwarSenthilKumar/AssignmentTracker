@@ -10,9 +10,13 @@ import {SHORTCUTS} from '../lib/shortcuts'
 import useTxstEvents from '../hooks/useTxstEvents'
 import './GlobalSearch.css'
 
-const PAGES=[['bookmarks','Bookmarks','Saved links favorites quick links'],['study','Study stars','Starred questions topics answers review learning notes'],['home','Home','Dashboard overview today'],['tasks','Tasks','Assignments deadlines todos folders subfolders drag drop sort priorities undo delete completion progress'],['calendar','Calendar','Appointments events sports F1 categories season import'],['documents','Documents','PDF editor notes handwriting calculator graph markdown OneNote folders subfolders upload annotation pen highlight eraser stylus palm finger scrolling pinch zoom fullscreen continuous pages delete reorder copy paste snippets cleanup stopwatch timer clock fonts text editing'],['workspace','Workspace','Windows tools layout'],['resumes','Resumes','Resume tailoring job application'],['cover-letters','Cover letters','Generate tailor cleanup letters'],['jobs','Jobs','Saved jobs Handshake import OCR'],['assistant','AI assistant','Chats conversations Gemini'],['visualization','Visualization','Task graph dependencies'],['canvas','Canvas','Courses sync ICS import'],['account','Account','Profile time zone AI access API keys settings connections preferences GitHub LinkedIn confirmation permissions'],['shortcuts','Keyboard shortcuts','Hotkeys help']]
+const PAGES=[['bookmarks','Bookmarks','Saved links favorites quick links'],['study','Study stars','Starred questions topics answers review learning notes'],['home','Home','Dashboard overview today'],['tasks','Tasks','Assignments deadlines todos folders subfolders drag drop sort priorities undo delete completion progress'],['calendar','Calendar','Schedule meetings appointments events sports NBA NFL F1 categories season import'],['documents','Documents','PDF editor notes handwriting calculator graph markdown OneNote folders subfolders upload annotation pen highlight eraser stylus palm finger scrolling pinch zoom fullscreen continuous pages delete reorder copy paste snippets cleanup stopwatch timer clock fonts text editing'],['workspace','Workspace','Windows tools layout'],['resumes','Resumes','Resume tailoring job application'],['cover-letters','Cover letters','Generate tailor cleanup letters'],['jobs','Jobs','Saved jobs Handshake import OCR'],['assistant','AI assistant','Chats conversations Gemini'],['visualization','Visualization','Task graph dependencies'],['canvas','Canvas','Courses sync ICS import'],['account','Account','Profile time zone AI access API keys settings connections preferences GitHub LinkedIn confirmation permissions'],['shortcuts','Keyboard shortcuts','Hotkeys help'],['slide-restyler','Slide Restyler','Redesign PowerPoint slides extract transcript'],['whiteboards','Team whiteboards','Draw brainstorm board'],['detective-wall','Detective Wall','Pin notes connect evidence mystery'],['tutorial','Tutorial','Learn how to use features glossary help']]
+const ACTIONS = [
+  ['new-task', 'tasks', 'Add a task', 'Open the task entry field', 'create new assignment todo'],
+  ['upload-document', 'documents', 'Upload a document', 'Choose a file to add to Documents', 'add new file pdf notes'],
+]
 const SCOPES = { all: 'Everything', tasks: 'Tasks', documents: 'My documents', shared: 'Shared documents', events: 'Calendar events', jobs: 'Saved jobs' }
-const LABELS={definitions:'Feature definitions',sharedDocuments:'Shared documents',study:'Starred questions & topics',pages:'Pages & features',shortcuts:'Keyboard shortcuts',tasks:'Tasks & Canvas items',documents:'Documents, notes, resumes & letters',events:'Calendar events',jobs:'Saved jobs',chats:'Assistant conversations',taskFolders:'Task folders',documentFolders:'Document folders',categories:'Calendar categories',campus:'TXST public events'}
+const LABELS={actions:'Actions',definitions:'Feature definitions',sharedDocuments:'Shared documents',study:'Starred questions & topics',pages:'Pages & features',shortcuts:'Keyboard shortcuts',tasks:'Tasks & Canvas items',documents:'Documents, notes, resumes & letters',events:'Calendar events',jobs:'Saved jobs',chats:'Assistant conversations',taskFolders:'Task folders',documentFolders:'Document folders',categories:'Calendar categories',campus:'TXST public events'}
 export default function GlobalSearch({token,onChoose,hiddenFeatures}){
   const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[groups,setGroups]=useState([]),[categories,setCategories]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[indexing,setIndexing]=useState(null),[trash,setTrash]=useState(false),[active,setActive]=useState(0)
   const [scope, setScope] = useState('all')
@@ -34,7 +38,12 @@ export default function GlobalSearch({token,onChoose,hiddenFeatures}){
   const [indexRevision,setIndexRevision]=useState(0)
   const close=()=>setOpen(false)
   useEffect(()=>{
-    const show=()=>{previous.current=document.activeElement;setOpen(true);requestAnimationFrame(()=>input.current?.focus())}
+    const show=event=>{
+      if(typeof event?.detail?.query==='string'){
+        setQuery(event.detail.query);setScope('all');setTrash(false);setOverdue(false);setActive(0)
+      }
+      previous.current=document.activeElement;setOpen(true);requestAnimationFrame(()=>input.current?.focus())
+    }
     const key=event=>{
       if(event.isComposing)return
       if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='k'){event.preventDefault();event.stopImmediatePropagation();if(open){input.current?.focus();input.current?.select()}else show()}
@@ -78,6 +87,10 @@ export default function GlobalSearch({token,onChoose,hiddenFeatures}){
     return()=>{controller.abort();clearTimeout(timer);clearTimeout(poll)}
   },[query,open,token,trash,indexRevision,scope,overdue,hiddenFeatures,definitionScope])
   const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const actionTerms = terms.filter(term => !['a','an','the','to','how','do','i','can'].includes(term))
+  const actions = ACTIONS.filter(([id, feature, title, detail, keywords]) => featureVisible(hiddenFeatures, feature) &&
+    actionTerms.every(term => (title + ' ' + keywords).toLowerCase().includes(term)))
+    .map(([id, , title, detail]) => ({ id, type: 'actions', title, detail }))
   const pageResults=PAGES.filter(page=>featureVisible(hiddenFeatures,page[0])&&(!terms.length||terms.every(term=>page.join(' ').toLowerCase().includes(term)))).map(([route,title,detail])=>({id:route,type:'pages',title,detail,route}))
   const shortcutResults=terms.length&&featureVisible(hiddenFeatures,'shortcuts')?SHORTCUTS.filter(item=>shortcutVisible(hiddenFeatures,item)&&terms.every(term=>`${item.label} ${item.scope} ${item.keys}`.toLowerCase().includes(term))).map(item=>({id:item.id,type:'shortcuts',title:item.label,detail:item.keys,route:'shortcuts'})):[]
   const campusResults=query.trim().length>=2&&!campus.hideTxstEvents?(campus.events||[]).filter(item=>!(campus.hiddenCalendarIds||[]).includes(`txst:${item.id}`)&&terms.every(term=>JSON.stringify(item).toLowerCase().includes(term))).map(item=>({type:'campus',id:String(item.id),title:item.name||'TXST event',detail:String(item.description||'Public campus event').replace(/<[^>]*>/g,'').slice(0,200),url:item.url})):[]
@@ -86,10 +99,10 @@ export default function GlobalSearch({token,onChoose,hiddenFeatures}){
   const definitions = { type: 'definitions', items: (definitionScope ? matchingTerms : matchingTerms.slice(0, 8)).map(item => ({
     id: item.id, type: 'definitions', title: item.title, detail: item.definition, route: 'tutorial/glossary/' + item.id,
   })) }
-  const sections=(definitionScope ? [definitions] : scope === 'all' ? [{type:'pages',items:pageResults},definitions,{type:'shortcuts',items:shortcutResults},...groups,{type:'categories',items:categories},{type:'campus',items:campusResults}] : groups.filter(group => group.type === (scope === 'shared' ? 'sharedDocuments' : scope))).filter(group=>!searchFeatures[group.type]||featureVisible(hiddenFeatures,searchFeatures[group.type]))
+  const sections=(definitionScope ? [definitions] : scope === 'all' ? [{type:'actions',items:actions},{type:'pages',items:pageResults},definitions,{type:'shortcuts',items:shortcutResults},...groups,{type:'categories',items:categories},{type:'campus',items:campusResults}] : groups.filter(group => group.type === (scope === 'shared' ? 'sharedDocuments' : scope))).filter(group=>!searchFeatures[group.type]||featureVisible(hiddenFeatures,searchFeatures[group.type]))
   const results=sections.flatMap(group=>group.items),activeIndex=Math.min(active,Math.max(0,results.length-1))
   useEffect(()=>{if(open)root.current?.querySelector(`[data-search-index="${activeIndex}"]`)?.scrollIntoView({block:'nearest'})},[activeIndex,open])
-  const choose=async (result,event)=>{if(!event?.ctrlKey&&!event?.metaKey)close();try{await onChoose(result,event)}catch(error){setOpen(true);setError(error.message)}}
+  const choose=async (result,event)=>{if(result.type==='actions'||(!event?.ctrlKey&&!event?.metaKey))close();try{await onChoose(result,event)}catch(error){setOpen(true);setError(error.message)}}
   const more=async group=>{
     const generation=serial.current
     setBusy(true);setError('')

@@ -1771,6 +1771,16 @@ function App({onFaviconPage}) {
     return taskSearchTerms.every(term=>text.includes(term))
   }))
 
+  const openTaskEntry = () => {
+    setSelectedFolder('all')
+    navigate('tasks')
+    setTimeout(() => inputRef.current?.focus(), 0)
+  }
+  const openDocumentUpload = () => {
+    setSelectedPDFFolder('all')
+    setShowPDFUploadModal(true)
+  }
+
   const openSearchResult=async (result,event)=>{
     if (result.type === 'tasks' && openInTab(event, `tasks/${result.id}`)) return
     if (result.type === 'taskFolders' && openInTab(event, `tasks/folder/${result.id}`)) return
@@ -1795,6 +1805,11 @@ function App({onFaviconPage}) {
       const closed=await closeEditorForNavigation(selectedPDF);if(!closed)return
     }
     setAssistantOpen(false);setSelectedTask(null)
+    if (result.type === 'actions') {
+      if (result.id === 'new-task' && available('tasks')) openTaskEntry()
+      if (result.id === 'upload-document' && available('documents')) openDocumentUpload()
+      return
+    }
     if(result.type==='tasks'){
       const response=await fetch(`/api/search/tasks/${result.id}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'}),task=await readApiJson(response)
       if(!response.ok)throw new Error(task.message||'Could not open this task.')
@@ -1853,7 +1868,7 @@ function App({onFaviconPage}) {
           {available('documents') && ['tasks','documents'].includes(page) && <button className="handoff-launch" type="button" onClick={() => setHandoffPage(page)}>Create handoff</button>}
         </div></div><p>{page==='tutorial'?'Guided lessons for your workspace, documents and study tools.':page==='document-activity'?'Review shares, access changes, and comments.':page==='document-discussion'?'Open the file or read and post comments.':page==='friend-invite'?'Review and accept an invitation.':page==='shared-calendar-event'?'Review the event before adding it to your calendar.':page==='bookmarks'?'Save the pages and links you use often.':page==='admin'?'Review bug reports and feature suggestions from users.':page==='suggest-feature'?'Share ideas for improving the platform and follow their progress.':page==='report-bug'?'Report section-specific issues and follow their status.':page==='roadmap'?'Explore ideas, planned improvements and features in progress.':page==='analytics'?'Storage, activity, progress and your complete account inventory.':page==='handbook'?'Feature instructions and technical reference.':page==='logbook'?'Numbered platform changes, fixes and implementation history.':page==='prep'?'Prepare your resumes, cover letters and interview answers in one place.':page==='study'?'Save questions and topics, review answers, and track what you have studied.':page==='cover-letters'?'Store cover letters for your applications and keep versions ready to edit or download.':page==='jobs'?'Save job links and details alongside your resumes.':page==='resumes'?'Upload and keep your resumes ready for your next opportunity.':page==='workspace'?'Build a personal workflow with tabs, tools, and movable windows.':page==='tasks'?'Plan your work and track progress.':page==='calendar'?'Plan deadlines, assignments, and personal events in one place.':page==='detective-wall'?'Pin ideas, collect evidence and connect the threads.':page==='whiteboards'?'Draw, brainstorm and plan together on a live shared canvas.':page==='slide-restyler'?'Give a PowerPoint presentation a new look and download an editable copy.':page==='documents'?'Organize and edit your files.':page==='visualization'?'Explore relationships, deadlines, and progress across your workspace.':page==='canvas'?'Manage your course connection and imports.':page==='account'?(personalization?'Set the platform’s appearance and AI access.':'Review your profile and workspace activity.'):page==='assistant'?'Think, write, learn, and work with your files in a dedicated conversation workspace.':'A searchable reference for navigation and actions.'}</p></div>}
         <InlineConfirmation {...taskConfirmation} reveal />
-        {page==='home'&&<HomePage statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={()=>{setSelectedFolder('all');navigate('tasks');setTimeout(()=>inputRef.current?.focus(),0)}} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
+        {page==='home'&&<HomePage statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={openTaskEntry} onUpload={openDocumentUpload} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
         {available('workspace') && <WorkflowWorkspace store={workspaceStore} navigationPins={user?.navigationPins} statusLabels={columnNames} canvasStatus={canvasStatus} syncing={syncing} onSyncCanvas={syncCanvas} hiddenFeatures={hiddenFeatures} key={'workspace:'+user?.id+':'+assistantGeneration} open={page==='workspace' && !sourceNote} token={token} tasks={available('tasks') ? todos : []} folders={folders} documents={available('documents') ? pdfs : []} documentFolders={pdfFolders} onTasksChange={setTodos} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onStatusChange={updateTodoStatus} onOpenDocument={openDocument} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onNavigate={navigate} onOpenCalendarEntry={entry=>{setAssistantCalendarId(entry._id);navigate('calendar')}} onOpenAssistant={()=>setAssistantOpen(true)} keyboardEnabled={!selectedPDF&&!assistantOpen&&!selectedTask&&!showPDFUploadModal&&!showCommandMenu}/>}
         {page==='document-activity' && <DocumentActivityInbox token={token}/>}
         {page==='document-discussion' && (() => {
