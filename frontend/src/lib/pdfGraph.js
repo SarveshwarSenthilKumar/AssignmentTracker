@@ -1,3 +1,5 @@
+import { mathFunctions as functions } from './mathFunctions'
+
 // Compile a bounded mathematical expression without executing JavaScript.
 export function graphExpression(text) {
   let source=String(text).trim().toLowerCase().replace(/[−–]/g,'-').replace(/[×·⋅]/g,'*').replace(/÷/g,'/').replace(/π/g,'pi')
@@ -10,10 +12,9 @@ export function graphExpression(text) {
 
 export function compileGraph(text) {
   const expression=graphExpression(text),tokens=expression.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[a-z]+|[^\s]/g)||[]
-  const functions={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,abs:Math.abs,ln:Math.log,log:Math.log10,exp:Math.exp,floor:Math.floor,ceil:Math.ceil}
   let index=0
   const peek=()=>tokens[index],take=()=>tokens[index++]
-  const primary=()=>{
+  const atom=()=>{
     const token=take()
     if(token==='('){const node=sum();if(take()!==')')throw new Error('Close the parentheses.');return node}
     if(token==='x')return x=>x
@@ -26,6 +27,12 @@ export function compileGraph(text) {
     }
     if(token&&/^(?:\d|\.)/.test(token)){const value=Number(token);if(Number.isFinite(value))return()=>value}
     throw new Error('Use y = a function of x, such as y = x^2 or sin(x). Other variables and implicit equations are not supported.')
+  }
+  const primary=()=>{
+    const node=atom()
+    let divisor=1
+    while(peek()==='%'){take();divisor*=100}
+    return divisor===1?node:x=>node(x)/divisor
   }
   const power=()=>{const left=primary();if(peek()!=='^')return left;take();const right=unary();return x=>left(x)**right(x)}
   const unary=()=>{if(peek()==='+'){take();return unary()}if(peek()==='-'){take();const node=unary();return x=>-node(x)}return power()}

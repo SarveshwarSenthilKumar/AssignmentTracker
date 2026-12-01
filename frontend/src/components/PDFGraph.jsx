@@ -2,12 +2,14 @@ import {downloadBlob} from '../lib/documentFormats'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {LineChart,X} from 'lucide-react'
 import {compileGraph,drawGraph} from '../lib/pdfGraph'
+import PDFMathKeys, {insertMathKey} from './PDFMathKeys'
 import './PDFCalculator.css'
 import './PDFGraph.css'
 
 export default function PDFGraph({open,onClose,selection,onInsert,canInsert}) {
   const [expression,setExpression]=useState(''),[limits,setLimits]=useState(['-10','10','-10','10']),[error,setError]=useState(''),[notice,setNotice]=useState(''),[valid,setValid]=useState(false)
   const canvas=useRef(null)
+  const expressionInput=useRef(null)
   const [xValue,setXValue]=useState('')
   const graph=useMemo(()=>{
     if(!expression.trim())return null
@@ -60,6 +62,7 @@ export default function PDFGraph({open,onClose,selection,onInsert,canInsert}) {
     <label>
       Function of x
       <input
+        ref={expressionInput}
         value={expression}
         placeholder="y = x^2"
         disabled={selection?.pending}
@@ -67,6 +70,8 @@ export default function PDFGraph({open,onClose,selection,onInsert,canInsert}) {
         maxLength={500}
       />
     </label>
+    <PDFMathKeys showVariable showOperators disabled={selection?.pending}
+      onInsert={(value,wrap)=>insertMathKey(expressionInput.current,expression,value,setExpression,wrap)}/>
 
     <div className="pdf-graph-evaluation">
       <label>

@@ -3,3 +3,8 @@
 .pdf-math-mode{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text-muted)}.pdf-math-mode select{padding:7px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-input);color:var(--text-primary);font-size:11px}
 
 .pdf-calculator-function-mode{display:flex;align-items:center;gap:8px;margin-bottom:14px;}.pdf-calculator .pdf-calculator-function-mode input{width:15px;height:15px;margin:0;accent-color:var(--accent-solid);}.pdf-calculator-function-value{display:grid;gap:10px;margin-top:14px;}.pdf-calculator-function-value button{background:var(--accent-solid);color:white;}
+.pdf-scientific-keys{display:grid;gap:6px;margin:8px 0 12px}
+.pdf-scientific-keys :is(div,details>div){display:flex;flex-wrap:wrap;gap:4px}
+.pdf-scientific-keys button{min-width:32px;min-height:32px;padding:4px 7px;font-size:12px;font-variant-numeric:tabular-nums}
+.pdf-scientific-keys summary{cursor:pointer;color:var(--text-secondary);font-size:11px}
+.pdf-scientific-keys details[open]>div{margin-top:5px}
