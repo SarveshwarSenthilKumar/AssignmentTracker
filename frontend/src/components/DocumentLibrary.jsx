@@ -130,7 +130,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, documents, fol
     return next
   })
   const refresh = () => run(async () => {
-    const [files, locations] = await Promise.all([request('/api/pdfs?includeTrash=1', 'GET'), request('/api/pdf-folders', 'GET')])
+    const [files, locations] = await Promise.all([request('/api/pdfs?includeTrash=1&summary=1', 'GET'), request('/api/pdf-folders', 'GET')])
     onDocumentsChange(files); onFoldersChange(locations); setSelected(new Set())
     if (selectedFolder && !['all','trash','starred','shared'].includes(selectedFolder) && !locations.some(folder => folder._id === selectedFolder)) onSelectFolder('all')
     setNotice({ text: 'Library refreshed.' })

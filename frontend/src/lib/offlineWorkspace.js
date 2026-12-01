@@ -1,5 +1,5 @@
 const network = window.fetch.bind(window)
-const snapshots = new Set(['/api/todos', '/api/folders', '/api/pdfs?includeTrash=1', '/api/pdf-folders', '/api/account/section-locks', '/api/account/policies'])
+const snapshots = new Set(['/api/todos', '/api/folders', '/api/pdfs?includeTrash=1', '/api/pdfs?includeTrash=1&summary=1', '/api/pdf-folders', '/api/account/section-locks', '/api/account/policies'])
 const filePath = /^\/api\/pdfs\/([a-f\d]{24})$/
 const savePath = /^(\/api\/pdfs\/[a-f\d]{24})\/(annotations|content)$/
 const taskPath = /^\/api\/todos\/([a-f\d]{24})$/
@@ -168,13 +168,16 @@ function updateFile(file, job) {
 async function fallback(scope, token, path, method, body) {
   if (method === 'GET') {
     let data = await get(snapshotKey(scope, path))
+    if (data === undefined && path === '/api/pdfs?includeTrash=1&summary=1') {
+      data = (await get(snapshotKey(scope, '/api/pdfs?includeTrash=1')))?.map(({ annotations, ...file }) => file)
+    }
     if (data === undefined) return json({ message: 'This content is not available offline yet.' }, 503)
     const jobs = await offlineJobs(token)
     if (path === '/api/todos') {
       data = jobs.filter(job => job.path.startsWith('/api/todos')).reduce(updateTask, data)
       data = (await Promise.all(data.map(async task => await isLocked(scope, 'tasks', task.folder) ? null : task))).filter(Boolean)
     }
-    if (path === '/api/pdfs?includeTrash=1') {
+    if (path === '/api/pdfs?includeTrash=1' || path === '/api/pdfs?includeTrash=1&summary=1') {
       const pins = new Set((await offlineFiles(token)).map(file => file.id))
       data = (await Promise.all(data.map(async file => pins.has(file._id) && !file.deletedAt && !await isLocked(scope, 'documents', file.pdfFolder, file._id) ? file : null))).filter(Boolean)
     }

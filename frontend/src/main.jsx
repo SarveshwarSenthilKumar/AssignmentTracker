@@ -1,9 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
-import PublicDocumentEditor from './components/PublicDocumentEditor'
-import PublicTaskFolder from './components/PublicTaskFolder'
-import FaviconColorDialog from './components/FaviconColorDialog'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
 import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, readPageFaviconColor, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
@@ -21,6 +18,12 @@ const fullscreenShortcut=SHORTCUTS.find(shortcut=>shortcut.id==='platform-fullsc
 
 // This shortcut is intentionally kept out of navigation and the shortcuts list.
 const faviconColorShortcut={key:'f',mod:true,alt:true,shift:true}
+
+const PublicDocumentEditor = React.lazy(() => import('./components/PublicDocumentEditor'))
+
+const PublicTaskFolder = React.lazy(() => import('./components/PublicTaskFolder'))
+
+const FaviconColorDialog = React.lazy(() => import('./components/FaviconColorDialog'))
 
 function Root() {
   const [faviconPage,setFaviconPage]=React.useState(null)
@@ -79,9 +82,9 @@ function Root() {
     content=<AuthProvider><App onFaviconPage={setFaviconPage}/></AuthProvider>
   }
   return <>
-    {content}
-    {colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
-      onSave={color=>savePageFaviconColor(route,color)} onClose={()=>setColorEditor(null)}/>}
+    <React.Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>{content}</React.Suspense>
+    <React.Suspense fallback={null}>{colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
+      onSave={color=>savePageFaviconColor(route,color)} onClose={()=>setColorEditor(null)}/>}</React.Suspense>
   </>
 }
 

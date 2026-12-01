@@ -1,7 +1,6 @@
 import { studyNoteRoute, studyPdfPageRoute } from './lib/studySources'
 import { StudyNoteSource } from './components/StudySources'
 import useWorkspaceLayout from './hooks/useWorkspaceLayout'
-import BoardPinWhiteboard from './components/BoardPinWhiteboard'
 import { boardPinRoute } from './lib/boardPinRoute'
 import { DocumentActivityInbox, DocumentDiscussion } from './components/DocumentActivity'
 import AssignmentHandoff from './components/AssignmentHandoff'
@@ -20,13 +19,8 @@ import NavigationSettings from './components/NavigationSettings'
 import FeatureVisibilitySettings from './components/FeatureVisibilitySettings'
 import { featureVisible } from './lib/featureVisibility'
 import { SharedCalendarEvent } from './components/CalendarEventSharing'
-import BookmarksPage from './components/BookmarksPage'
 import CanvasWorkload, { canvasEstimateLabel } from './components/CanvasWorkload'
 import DocumentFolderNavigation from './components/DocumentFolderNavigation'
-import AdminPortal from './components/AdminPortal'
-import FeatureSuggestionsPage from './components/FeatureSuggestionsPage'
-import BugReportsPage from './components/BugReportsPage'
-import SiteRoadmapPage from './components/SiteRoadmapPage'
 import TaskSchedule from './components/TaskSchedule'
 import BirthdaySettings from './components/BirthdaySettings'
 import TaskCleanupSettings from './components/TaskCleanupSettings'
@@ -34,24 +28,16 @@ import TaskProgress, { ProgressCreateFields, ProgressSummary } from './component
 import TaskStreaks from './components/TaskStreaks'
 import PrivacyPage from './components/PrivacyPage'
 import TermsPage from './components/TermsPage'
-import AnalyticsPage from './components/AnalyticsPage'
 import {taskDateSuggestions} from './lib/taskDateSuggestions'
 import TaskDueInput,{taskDuePayload} from './components/TaskDueInput'
 import './components/TaskSearch.css'
-import HandbookPage from './components/HandbookPage'
 import {HIDDEN_PAGES} from './lib/hiddenPages'
-import UpdateLogbookPage from './components/UpdateLogbookPage'
-import PrepPage from './components/PrepPage'
 import StudyPhoneSettings from './components/StudyPhoneSettings'
 import StudyPhone from './components/StudyPhone'
 import {FolderDescriptionInput} from './components/FolderDescription'
 import TaskDisplaySettings from './components/TaskDisplaySettings'
-import StudyPage from './components/StudyPage'
 import AccountConnections from './components/AccountConnections'
 import AccountAIAccess from './components/AccountAIAccess'
-import ResumesPage from './components/ResumesPage'
-import JobsPage from './components/JobsPage'
-import CoverLettersPage from './components/CoverLettersPage'
 import HomePage from './components/HomePage'
 import AppNavigation from './components/AppNavigation'
 import GlobalSearch from './components/GlobalSearch'
@@ -74,20 +60,13 @@ import SetupBanner from './components/SetupBanner'
 import AccountFriends from './components/AccountFriends'
 import TaskFolderSharing from './components/TaskFolderSharing'
 import SetupBannerSettings from './components/SetupBannerSettings'
-import Whiteboards from './components/Whiteboards'
-import PresentationRestyler from './components/PresentationRestyler'
-import DetectiveWalls from './components/DetectiveWalls'
-import WorkflowWorkspace from './components/WorkflowWorkspace'
-import AssistantChat from './components/AssistantChat'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
 import { localToInstant, zonedLocal } from './lib/timeZone'
 import { taskDueLabel,dayLabel } from './lib/calendar'
 import { isOverdue } from './lib/taskVisualization'
-import CalendarPage from './components/CalendarPage'
 import CalendarReminderNotifications from './components/CalendarReminderNotifications'
 import TaskDependencies from './components/TaskDependencies'
 import { dependencySummary } from './lib/taskDependencies'
-import TaskVisualization from './components/TaskVisualization'
 import AccountReset from './components/AccountReset'
 import TaskAttachments, { TaskDescription } from './components/TaskAttachments'
 import { documentTaskIds } from './lib/taskAttachments'
@@ -95,20 +74,53 @@ import useInlineConfirm from './hooks/useInlineConfirm'
 import InlineConfirmation from './components/InlineConfirmation'
 import useShortcuts from './hooks/useShortcuts'
 import ShortcutsPage from './components/ShortcutsPage'
-import PlatformTutorial from './components/PlatformTutorial'
 import './Navigation.css'
 import './components/AccountPage.css'
 import AccountAdminBadge from './components/AccountAdminBadge'
 import ChangePasswordSettings from './components/ChangePasswordSettings'
 import AccountSessionsSettings from './components/AccountSessionsSettings'
-import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AlertCircle, Plus, Trash2, Check, X, Loader2, FolderPlus, Folder, LogOut, Sparkles, Link2, ChevronDown, ChevronUp, Edit2, Copy, Save, User, Trophy, Target, Calendar, ArrowUpDown, RefreshCw, Terminal, ChevronRight, FileText, Keyboard, Star } from 'lucide-react'
 import { cn } from './lib/utils'
 import { useAuth } from './contexts/AuthContext'
 import Auth from './components/Auth'
-import DocumentLibrary from './components/DocumentLibrary'
-import DocumentEditor from './components/DocumentEditor'
-import PDFUploadModal from './components/PDFUploadModal'
+
+function deferred(load) {
+  const Feature = lazy(load)
+  return function DeferredFeature(props) {
+    return <Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>
+      <Feature {...props} />
+    </Suspense>
+  }
+}
+
+const BoardPinWhiteboard = deferred(() => import('./components/BoardPinWhiteboard'))
+const BookmarksPage = deferred(() => import('./components/BookmarksPage'))
+const AdminPortal = deferred(() => import('./components/AdminPortal'))
+const FeatureSuggestionsPage = deferred(() => import('./components/FeatureSuggestionsPage'))
+const BugReportsPage = deferred(() => import('./components/BugReportsPage'))
+const SiteRoadmapPage = deferred(() => import('./components/SiteRoadmapPage'))
+const AnalyticsPage = deferred(() => import('./components/AnalyticsPage'))
+const HandbookPage = deferred(() => import('./components/HandbookPage'))
+const UpdateLogbookPage = deferred(() => import('./components/UpdateLogbookPage'))
+const PrepPage = deferred(() => import('./components/PrepPage'))
+const StudyPage = deferred(() => import('./components/StudyPage'))
+const ResumesPage = deferred(() => import('./components/ResumesPage'))
+const JobsPage = deferred(() => import('./components/JobsPage'))
+const CoverLettersPage = deferred(() => import('./components/CoverLettersPage'))
+const Whiteboards = deferred(() => import('./components/Whiteboards'))
+const PresentationRestyler = deferred(() => import('./components/PresentationRestyler'))
+const DetectiveWalls = deferred(() => import('./components/DetectiveWalls'))
+const WorkflowWorkspace = deferred(() => import('./components/WorkflowWorkspace'))
+const AssistantChat = deferred(() => import('./components/AssistantChat'))
+const CalendarPage = deferred(() => import('./components/CalendarPage'))
+const TaskVisualization = deferred(() => import('./components/TaskVisualization'))
+const PlatformTutorial = deferred(() => import('./components/PlatformTutorial'))
+const DocumentLibrary = deferred(() => import('./components/DocumentLibrary'))
+const DocumentEditor = deferred(() => import('./components/DocumentEditor'))
+const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
+
+const libraryPages = new Set(['home', 'workspace', 'documents', 'tasks', 'calendar', 'cover-letters', 'prep', 'resumes', 'study', 'whiteboards', 'visualization', 'bookmarks', 'document-discussion'])
 
 function App({onFaviconPage}) {
   const { isAuthenticated, token, logout, user, updatePreferences, loading: authLoading } = useAuth()
@@ -438,10 +450,28 @@ function App({onFaviconPage}) {
       fetchTodos()
       fetchFolders()
       fetchCanvasStatus()
-      fetchPDFs()
-      fetchPDFFolders()
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, token])
+
+  const [workspaceVisited, setWorkspaceVisited] = useState(false)
+  const [assistantVisited, setAssistantVisited] = useState(false)
+  const workspaceRequested = page === 'workspace' && !sourceNote
+  const assistantRequested = assistantOpen || (page === 'assistant' && !selectedPDF)
+  useEffect(() => { if (workspaceRequested) setWorkspaceVisited(true) }, [workspaceRequested])
+  useEffect(() => { if (assistantRequested) setAssistantVisited(true) }, [assistantRequested])
+
+  const libraryNeeded = libraryPages.has(page) || !!selectedPDF || showPDFUploadModal || assistantRequested
+  const libraryStarted = useRef(null)
+  useEffect(() => {
+    if (!isAuthenticated) {
+      libraryStarted.current = null
+      return
+    }
+    if (!libraryNeeded || libraryStarted.current === token) return
+    libraryStarted.current = token
+    fetchPDFs()
+    fetchPDFFolders()
+  }, [isAuthenticated, token, libraryNeeded])
 
   useEffect(() => {
     if (!(showFolderModal || showProfileModal || showPDFUploadModal || showCommandMenu || selectedTask || contextMenu)) return
@@ -612,7 +642,7 @@ function App({onFaviconPage}) {
 
   const fetchPDFs = async () => {
     try {
-      const response = await fetch('/api/pdfs?includeTrash=1', {
+      const response = await fetch('/api/pdfs?includeTrash=1&summary=1', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -638,7 +668,7 @@ function App({onFaviconPage}) {
   }
 
   const handlePDFUploadSuccess = (uploadedPDF) => {
-    setPdfs([uploadedPDF, ...pdfs])
+    setPdfs(previous => [uploadedPDF, ...previous.filter(file => file._id !== uploadedPDF._id)])
     openDocument(uploadedPDF._id)
   }
 
@@ -885,9 +915,17 @@ function App({onFaviconPage}) {
   }
   const getSortedTodos=(todosToSort,selectedSortBy=sortBy,selectedSortOrder=sortOrder)=>{
     const created=task=>Date.parse(task.createdAt)||0
-    const due=task=>{
-      if(task.calendarAllDay&&task.calendarDate){try{return Date.parse(localToInstant(task.calendarDate+'T23:59'))}catch{return Date.parse(task.calendarDate+'T23:59:00Z')}}
-      const value=Date.parse(task.dueDate);return Number.isFinite(value)?value:Infinity
+    const dueByTask = new Map()
+    const due = task => {
+      if (dueByTask.has(task)) return dueByTask.get(task)
+      let value = Date.parse(task.dueDate)
+      if (task.calendarAllDay && task.calendarDate) {
+        try { value = Date.parse(localToInstant(task.calendarDate + 'T23:59')) }
+        catch { value = Date.parse(task.calendarDate + 'T23:59:00Z') }
+      }
+      const timestamp = Number.isFinite(value) ? value : Infinity
+      dueByTask.set(task, timestamp)
+      return timestamp
     }
     const fallback=(a,b)=>created(b)-created(a)||String(a._id).localeCompare(String(b._id))
     const dueCompare=(a,b,direction='asc')=>{
@@ -1761,8 +1799,8 @@ function App({onFaviconPage}) {
   const stageFolder = !inStarredTasks && folders.find(folder => folder._id === selectedFolder)
   const boardFolder = stageFolder && !(taskSearchTerms.length && taskSearchAll) ? stageFolder : null
   const boardStages = taskStages(boardFolder, columnNames).filter(stage => showInProgressColumn || stage.id !== 'in-progress')
-  const folderTodos=inStarredTasks?todos.filter(task=>task.starred):selectedFolder==='all'?todos:selectedFolder?todos.filter(task=>(task.folder?._id||task.folder)===selectedFolder):todos.filter(task=>!task.folder)
-  const taskSearchPool=taskSearchTerms.length&&taskSearchAll&&!inStarredTasks?todos:folderTodos
+  const folderTodos=page!=='tasks'?[]:inStarredTasks?todos.filter(task=>task.starred):selectedFolder==='all'?todos:selectedFolder?todos.filter(task=>(task.folder?._id||task.folder)===selectedFolder):todos.filter(task=>!task.folder)
+  const taskSearchPool=page==='tasks'&&taskSearchTerms.length&&taskSearchAll&&!inStarredTasks?todos:folderTodos
   const filteredTodos=getSortedTodos(taskSearchPool.filter(task=>{
     if (!inStarredTasks && taskStarFilter !== 'all' && !!task.starred !== (taskStarFilter === 'starred')) return false
     if(!taskSearchTerms.length)return true
@@ -1869,7 +1907,7 @@ function App({onFaviconPage}) {
         </div></div><p>{page==='tutorial'?'Guided lessons for your workspace, documents and study tools.':page==='document-activity'?'Review shares, access changes, and comments.':page==='document-discussion'?'Open the file or read and post comments.':page==='friend-invite'?'Review and accept an invitation.':page==='shared-calendar-event'?'Review the event before adding it to your calendar.':page==='bookmarks'?'Save the pages and links you use often.':page==='admin'?'Review bug reports and feature suggestions from users.':page==='suggest-feature'?'Share ideas for improving the platform and follow their progress.':page==='report-bug'?'Report section-specific issues and follow their status.':page==='roadmap'?'Explore ideas, planned improvements and features in progress.':page==='analytics'?'Storage, activity, progress and your complete account inventory.':page==='handbook'?'Feature instructions and technical reference.':page==='logbook'?'Numbered platform changes, fixes and implementation history.':page==='prep'?'Prepare your resumes, cover letters and interview answers in one place.':page==='study'?'Save questions and topics, review answers, and track what you have studied.':page==='cover-letters'?'Store cover letters for your applications and keep versions ready to edit or download.':page==='jobs'?'Save job links and details alongside your resumes.':page==='resumes'?'Upload and keep your resumes ready for your next opportunity.':page==='workspace'?'Build a personal workflow with tabs, tools, and movable windows.':page==='tasks'?'Plan your work and track progress.':page==='calendar'?'Plan deadlines, assignments, and personal events in one place.':page==='detective-wall'?'Pin ideas, collect evidence and connect the threads.':page==='whiteboards'?'Draw, brainstorm and plan together on a live shared canvas.':page==='slide-restyler'?'Give a PowerPoint presentation a new look and download an editable copy.':page==='documents'?'Organize and edit your files.':page==='visualization'?'Explore relationships, deadlines, and progress across your workspace.':page==='canvas'?'Manage your course connection and imports.':page==='account'?(personalization?'Set the platform’s appearance and AI access.':'Review your profile and workspace activity.'):page==='assistant'?'Think, write, learn, and work with your files in a dedicated conversation workspace.':'A searchable reference for navigation and actions.'}</p></div>}
         <InlineConfirmation {...taskConfirmation} reveal />
         {page==='home'&&<HomePage statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={openTaskEntry} onUpload={openDocumentUpload} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
-        {available('workspace') && <WorkflowWorkspace store={workspaceStore} navigationPins={user?.navigationPins} statusLabels={columnNames} canvasStatus={canvasStatus} syncing={syncing} onSyncCanvas={syncCanvas} hiddenFeatures={hiddenFeatures} key={'workspace:'+user?.id+':'+assistantGeneration} open={page==='workspace' && !sourceNote} token={token} tasks={available('tasks') ? todos : []} folders={folders} documents={available('documents') ? pdfs : []} documentFolders={pdfFolders} onTasksChange={setTodos} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onStatusChange={updateTodoStatus} onOpenDocument={openDocument} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onNavigate={navigate} onOpenCalendarEntry={entry=>{setAssistantCalendarId(entry._id);navigate('calendar')}} onOpenAssistant={()=>setAssistantOpen(true)} keyboardEnabled={!selectedPDF&&!assistantOpen&&!selectedTask&&!showPDFUploadModal&&!showCommandMenu}/>}
+        {available('workspace') && (workspaceRequested || workspaceVisited) && <WorkflowWorkspace store={workspaceStore} navigationPins={user?.navigationPins} statusLabels={columnNames} canvasStatus={canvasStatus} syncing={syncing} onSyncCanvas={syncCanvas} hiddenFeatures={hiddenFeatures} key={'workspace:'+user?.id+':'+assistantGeneration} open={page==='workspace' && !sourceNote} token={token} tasks={available('tasks') ? todos : []} folders={folders} documents={available('documents') ? pdfs : []} documentFolders={pdfFolders} onTasksChange={setTodos} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onStatusChange={updateTodoStatus} onOpenDocument={openDocument} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onNavigate={navigate} onOpenCalendarEntry={entry=>{setAssistantCalendarId(entry._id);navigate('calendar')}} onOpenAssistant={()=>setAssistantOpen(true)} keyboardEnabled={!selectedPDF&&!assistantOpen&&!selectedTask&&!showPDFUploadModal&&!showCommandMenu}/>}
         {page==='document-activity' && <DocumentActivityInbox token={token}/>}
         {page==='document-discussion' && (() => {
           const id = /^#\/document-discussion\/([a-f\d]{24})$/i.exec(window.location.hash)?.[1]
@@ -2847,7 +2885,7 @@ function App({onFaviconPage}) {
         )}
 
         {available('assistant')&&!selectedPDF&&!assistantOpen&&page!=='assistant'&&<button data-assistant-ui type="button" className="assistant-launcher" onClick={()=>setAssistantOpen(true)} aria-expanded={false} aria-label="Open workspace assistant"><span>Ask assistant</span><kbd>Alt + J</kbd></button>}
-        {available('assistant') && <AssistantChat starter={assistantStarter} onStarterHandled={starter => setAssistantStarter(previous => previous === starter ? null : previous)} portalTarget={editorAssistantHost} key={`${user?.id}:${assistantGeneration}`} open={assistantOpen||(page==='assistant'&&!selectedPDF)} mode={page==='assistant'&&!selectedPDF?'page':'panel'} routeConversationId={assistantRouteId} onConversationChange={id=>{if(page!=='assistant')return;const hash=id?'#/assistant/'+id:'#/assistant';window.history.replaceState(null,'',hash);setAssistantRouteId(id)}} onOpenPage={()=>{setAssistantOpen(false);navigate('assistant')}} documents={pdfs} onDocumentsChange={setPdfs} onClose={()=>setAssistantOpen(false)} token={token} section={page} documentId={selectedPDF} documentName={pdfs.find(file=>file._id===selectedPDF)?.name} onOpenSource={openAssistantSource}/>}
+        {available('assistant') && (assistantRequested || assistantVisited) && <AssistantChat starter={assistantStarter} onStarterHandled={starter => setAssistantStarter(previous => previous === starter ? null : previous)} portalTarget={editorAssistantHost} key={`${user?.id}:${assistantGeneration}`} open={assistantOpen||(page==='assistant'&&!selectedPDF)} mode={page==='assistant'&&!selectedPDF?'page':'panel'} routeConversationId={assistantRouteId} onConversationChange={id=>{if(page!=='assistant')return;const hash=id?'#/assistant/'+id:'#/assistant';window.history.replaceState(null,'',hash);setAssistantRouteId(id)}} onOpenPage={()=>{setAssistantOpen(false);navigate('assistant')}} documents={pdfs} onDocumentsChange={setPdfs} onClose={()=>setAssistantOpen(false)} token={token} section={page} documentId={selectedPDF} documentName={pdfs.find(file=>file._id===selectedPDF)?.name} onOpenSource={openAssistantSource}/>}
 
         <footer className="platform-legal-footer"><a href={`#/suggest-feature/${encodeURIComponent(page)}`}>Suggest a feature</a><span aria-hidden="true"> · </span><a href={`#/report-bug/${encodeURIComponent(page)}`}>Report a bug</a><span aria-hidden="true"> · </span><a href="#/terms">Terms and Conditions</a><span aria-hidden="true"> · </span><a href="#/privacy">Privacy Policy</a></footer>
         <StudyPhone key={'phone:'+user?.id+':'+assistantGeneration} userId={user?.id} token={token} tasks={todos} enabled={user?.studyPhoneEnabled!==false}/>

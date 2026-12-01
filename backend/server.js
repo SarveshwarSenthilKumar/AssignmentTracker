@@ -217,6 +217,7 @@ const folderSchema = new mongoose.Schema({
   },
 });
 
+folderSchema.index({ user: 1, createdAt: 1 });
 const Folder = mongoose.model('Folder', folderSchema);
 
 // Todo Schema
@@ -294,6 +295,7 @@ const todoSchema = new mongoose.Schema({
   },
 });
 
+todoSchema.index({ user: 1, createdAt: -1 });
 const Todo = mongoose.model('Todo', todoSchema);
 
 const CalendarEntry = mongoose.model('CalendarEntry', new mongoose.Schema({
@@ -412,6 +414,7 @@ pdfSchema.pre('save', async function () {
 });
 pdfSchema.index({'friendShares.recipient':1,'friendShares.friendship':1},{sparse:true});
 pdfSchema.index({ 'audienceLinks.hash': 1 }, { sparse: true });
+pdfSchema.index({ user: 1, createdAt: -1 });
 const PDF = mongoose.model('PDF', pdfSchema);
 
 async function copyName(source, suffix) {
@@ -452,6 +455,7 @@ const pdfFolderSchema = new mongoose.Schema({
   },
 });
 
+pdfFolderSchema.index({ user: 1, createdAt: 1 });
 const PDFFolder = mongoose.model('PDFFolder', pdfFolderSchema);
 
 // Auth Middleware
@@ -1836,7 +1840,7 @@ app.post('/api/documents/actions', authenticateToken, async (req, res) => {
 // Get all documents for user
 app.get('/api/pdfs', authenticateToken, async (req, res) => {
   try {
-    const pdfs = await PDF.find({ user: req.user.userId, ...(req.query.includeTrash === '1' ? {} : { deletedAt: null }) }).select('-pdfData -originalBackup').sort({ createdAt: -1 });
+    const pdfs = await PDF.find({ user: req.user.userId, ...(req.query.includeTrash === '1' ? {} : { deletedAt: null }) }).select(req.query.summary === '1' ? '-pdfData -originalBackup -annotations' : '-pdfData -originalBackup').sort({ createdAt: -1 });
     res.json(pdfs);
   } catch (error) {
     res.status(500).json({ message: 'Error fetching PDFs' });
