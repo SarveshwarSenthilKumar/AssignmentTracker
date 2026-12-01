@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
 import { readApiJson } from '../lib/apiResponse'
-import { decorationLevels, decorationPatterns, extractPresentationTranscript, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
+import { decorationLevels, decorationPatterns, extractPresentationTranscript, formatPresentationTranscript, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
 import { slideArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
@@ -25,6 +25,9 @@ export default function PresentationRestyler({ token, aiEnabled }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [transcript, setTranscript] = useState(null)
+  const [includeHeadings, setIncludeHeadings] = useState(true)
+  const formattedTranscript = useMemo(() => transcript
+    ? formatPresentationTranscript(transcript.sections, includeHeadings) : '', [transcript, includeHeadings])
   const [extracting, setExtracting] = useState(false)
   const [transcriptError, setTranscriptError] = useState('')
   const [transcriptStatus, setTranscriptStatus] = useState('')
@@ -92,7 +95,7 @@ export default function PresentationRestyler({ token, aiEnabled }) {
     setTranscriptStatus('')
     setTranscriptError('')
     try {
-      await navigator.clipboard.writeText(transcript.text)
+      await navigator.clipboard.writeText(formattedTranscript)
       setTranscriptStatus('Transcript copied.')
     } catch {
       transcriptText.current?.focus()
@@ -103,7 +106,7 @@ export default function PresentationRestyler({ token, aiEnabled }) {
 
   async function downloadTranscript() {
     setTranscriptError('')
-    try { await downloadBlob(new Blob([transcript.text], { type: 'text/plain' }), transcript.name) }
+    try { await downloadBlob(new Blob([formattedTranscript], { type: 'text/plain' }), transcript.name) }
     catch { setTranscriptError('Could not download the transcript. Try again.') }
   }
 
@@ -186,14 +189,19 @@ export default function PresentationRestyler({ token, aiEnabled }) {
       <details className="slide-restyler-advanced slide-restyler-transcript">
         <summary>Slide transcript</summary>
         <p>Extract slide text and speaker notes in presentation order. Embedded audio, video, and images are excluded.</p>
+        <label className="slide-restyler-check"><input type="checkbox" checked={includeHeadings}
+          onChange={event => { setIncludeHeadings(event.target.checked); setTranscriptStatus(''); setTranscriptError('') }}/>
+          Include slide numbers and speaker-note labels
+        </label>
         {!transcript && <button type="button" disabled={!file || busy} onClick={extractTranscript}>
           {extracting ? 'Extracting transcript…' : 'Extract transcript'}
         </button>}
         {transcript && <>
-          <label>Transcript preview<textarea ref={transcriptText} readOnly rows={9} value={transcript.text}/></label>
+          <label>Transcript preview<textarea ref={transcriptText} readOnly rows={9} value={formattedTranscript}/></label>
+          {!formattedTranscript && <p>No slide text or speaker notes were found.</p>}
           <div className="slide-restyler-quick-actions">
-            <button type="button" onClick={copyTranscript}><Copy size={16} aria-hidden="true"/>Copy transcript</button>
-            <button type="button" onClick={downloadTranscript}><Download size={16} aria-hidden="true"/>Download TXT</button>
+            <button type="button" disabled={!formattedTranscript} onClick={copyTranscript}><Copy size={16} aria-hidden="true"/>Copy transcript</button>
+            <button type="button" disabled={!formattedTranscript} onClick={downloadTranscript}><Download size={16} aria-hidden="true"/>Download TXT</button>
           </div>
         </>}
         <p role="status">{extracting ? 'Reading slide text and speaker notes…' : transcriptStatus}</p>

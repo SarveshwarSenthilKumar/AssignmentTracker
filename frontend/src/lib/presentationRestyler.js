@@ -268,20 +268,28 @@ export async function extractPresentationTranscript(file) {
       return transcriptParagraphs(nodes(shape, presentation, 'txBody')[0])
     }) : []
     const hidden = ['0', 'false'].includes(slide.documentElement.getAttribute('show'))
-    const section = [
-      'Slide ' + (index + 1) + (hidden ? ' (hidden)' : ''),
-      slideText.join('\n') || '[No slide text]',
-      ...(speakerNotes.length ? ['\nSpeaker notes:', speakerNotes.join('\n')] : []),
-    ].join('\n')
-    length += section.length
+    const heading = 'Slide ' + (index + 1) + (hidden ? ' (hidden)' : '')
+    length += heading.length + slideText.join('\n').length + speakerNotes.join('\n').length + 40
     if (length > 1_000_000) fail('This transcript exceeds one million characters. Split the presentation into smaller decks.')
-    sections.push(section)
+    sections.push({ heading, slideText, speakerNotes })
   }
   return {
-    text: sections.join('\n\n') + '\n',
+    sections,
     slideCount,
     name: file.name.replace(/\.pptx$/i, '').slice(0, 175) + ' - transcript.txt',
   }
+}
+
+export function formatPresentationTranscript(sections, includeHeadings) {
+  const blocks = sections.map(({ heading, slideText, speakerNotes }) => {
+    if (!includeHeadings) return [slideText.join('\n'), speakerNotes.join('\n')].filter(Boolean).join('\n\n')
+    return [
+      heading,
+      slideText.join('\n') || '[No slide text]',
+      ...(speakerNotes.length ? ['\nSpeaker notes:', speakerNotes.join('\n')] : []),
+    ].join('\n')
+  }).filter(Boolean)
+  return blocks.length ? blocks.join('\n\n') + '\n' : ''
 }
 
 export async function restylePresentation(file, styleName, decoration, onProgress = () => {}, options = {}) {

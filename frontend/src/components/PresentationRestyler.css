@@ -17,7 +17,7 @@
 .slide-restyler-swatches span { height:10px; border-radius:4px; }
 .slide-restyler-result { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .slide-restyler [role=alert] { color:var(--danger,#f3a4a4); }
-.slide-restyler-ai fieldset,.slide-restyler-ai label,.slide-restyler-transcript label { display:grid; gap:8px; min-width:0; }
+.slide-restyler-ai fieldset,.slide-restyler-ai label,.slide-restyler-transcript label:not(.slide-restyler-check) { display:grid; gap:8px; min-width:0; }
 .slide-restyler-ai textarea,.slide-restyler-transcript textarea { width:100%; padding:10px; resize:vertical; color:var(--text-primary); background:var(--surface-input); border:1px solid var(--border); border-radius:var(--radius-control,8px); }
 .slide-restyler-transcript > :not(summary) { margin-top:10px; }
 .slide-restyler-transcript > [role=status]:empty { margin-top:0; }
