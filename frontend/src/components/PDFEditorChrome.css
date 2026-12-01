@@ -117,3 +117,24 @@
 .pdf-chrome.is-compact:is(.is-top,.is-bottom) .pc-toolbar :is(.pc-button,.insert-trigger){min-height:30px;padding-block:4px}
 .pdf-chrome.is-compact:is(.is-top,.is-bottom) .pdf-input-activity{display:none}
 
+/* Side panels and fullscreen chrome share the editor's available height. */
+.pdf-docked-tools>.pdf-chrome.is-focus:is(.is-top,.is-bottom){display:contents}
+.pdf-docked-tools>.pdf-chrome.is-focus:is(.is-top,.is-bottom)>.pc-toolbar{
+  flex-shrink:0;z-index:45;background:var(--surface-panel);border-block:1px solid var(--border);
+}
+.pdf-docked-tools>.pdf-chrome.is-focus.is-top>.pc-toolbar{margin-top:env(safe-area-inset-top,0px)}
+.pdf-docked-tools>.pdf-chrome.is-focus.is-bottom>.pc-toolbar{order:90}
+.pdf-docked-tools>.pdf-chrome.is-focus:is(.is-top,.is-bottom)>.pc-toolbar :is(.pc-popover,.pdf-insert-popover,.pdf-countdown-popover){
+  position:fixed;left:12px!important;right:auto!important;
+  max-height:max(0px,calc(100dvh - var(--pdf-toolbar-height,48px) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px));
+}
+.pdf-docked-tools>.pdf-chrome.is-focus.is-top>.pc-toolbar :is(.pc-popover,.pdf-insert-popover,.pdf-countdown-popover){
+  top:calc(var(--pdf-toolbar-height,48px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;
+}
+.pdf-docked-tools>.pdf-chrome.is-focus.is-bottom>.pc-toolbar :is(.pc-popover,.pdf-insert-popover,.pdf-countdown-popover){
+  bottom:calc(var(--pdf-toolbar-height,48px) + env(safe-area-inset-bottom,0px) + 8px);top:auto;
+}
+@media(max-width:540px){
+  .pdf-docked-tools>.pdf-chrome.is-focus:is(.is-top,.is-bottom)>.pc-toolbar :is(.pc-popover,.pdf-insert-popover,.pdf-countdown-popover){right:12px!important;width:auto;}
+}
+
