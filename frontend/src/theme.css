@@ -1,4 +1,4 @@
-:root {
+:root, :where(.appearance-preview[data-preview-theme=dark]) {
   --surface-base: #131a22;
   --surface-panel: #171e27;
   --surface-elevated: #1c242e;

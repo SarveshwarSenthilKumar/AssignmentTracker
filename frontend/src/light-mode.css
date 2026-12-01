@@ -1,6 +1,6 @@
 /* Account appearance: UI colors only. No filters on documents, images or canvases. */
-:root{color-scheme:dark}
-:root[data-app-theme=light]{
+:root,:where(.appearance-preview[data-preview-theme=dark]){color-scheme:dark}
+:root[data-app-theme=light],:where(.appearance-preview[data-preview-theme=light]){
   color-scheme:light;
   --surface-base:#f3f6fa;
   --surface-panel:#ffffff;
@@ -19,9 +19,6 @@
   --warning:#805b1c;
   --danger:#a33f46;
 }
-.appearance-title{display:flex!important;align-items:center;gap:8px}
-.appearance-settings select{flex-shrink:0;max-width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface-input);color:var(--text-primary);font-size:14px}
-@media(max-width:600px){.appearance-settings>label{flex-wrap:wrap;gap:12px}.appearance-settings select{width:100%;font-size:16px}}
 html[data-app-theme=light],html[data-app-theme=light] body{background:var(--surface-base);color:var(--text-primary)}
 html[data-app-theme=light] :is(body,.assistant-panel,.pdf-editor,.study-phone,.platform-save-dialog){color-scheme:light}
 html[data-app-theme=light] :is(input,textarea,select){color-scheme:light}

@@ -1,16 +1,25 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { CalendarDays, Check, Circle, LayoutGrid, ListTodo } from 'lucide-react'
 import { appearanceAttributes, wallpaperStyle } from '../lib/appearance'
 
 const tasks = ['Organize lecture notes', 'Outline the research paper', 'Submit the lab worksheet']
 const events = [['9:00 AM', 'Research methods', 'Lecture'], ['1:30 PM', 'Study group', 'Library'], ['4:00 PM', 'Lab worksheet due', 'Deadline']]
+const darkModeQuery = '(prefers-color-scheme: dark)'
+const prefersDark = () => window.matchMedia(darkModeQuery).matches
+function subscribeToColorScheme(listener) {
+  const media = window.matchMedia(darkModeQuery)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
 
-export default function AppearancePreview({ draft, saved, changed }) {
-  const [compare, setCompare] = useState(false)
+export default function AppearancePreview({ draft, saved, changed, mode, savedMode, compare, setCompare }) {
   const [view, setView] = useState('tasks')
   const [done, setDone] = useState([tasks[2]])
   const showingSaved = changed && compare
   const appearance = showingSaved ? saved : draft
+  const deviceIsDark = useSyncExternalStore(subscribeToColorScheme, prefersDark)
+  const preference = showingSaved ? savedMode : mode
+  const theme = preference === 'system' ? (deviceIsDark ? 'dark' : 'light') : preference
   const accent = appearance.accent === 'default' ? {
     '--accent': 'var(--app-default-accent)',
     '--accent-solid': 'var(--app-default-accent-solid)',
@@ -28,7 +37,7 @@ export default function AppearancePreview({ draft, saved, changed }) {
         <button type="button" aria-pressed={showingSaved} onClick={() => setCompare(true)}>Saved</button>
       </div>}
     </div>
-    <div className="appearance-preview" {...appearanceAttributes(appearance)}
+    <div className="appearance-preview" data-preview-theme={theme} {...appearanceAttributes(appearance)}
       style={{ ...accent, '--app-wallpaper-image': wallpaperStyle(appearance) }}>
       <div className="appearance-preview-nav">
         <div className="appearance-preview-brand"><LayoutGrid size={17} aria-hidden="true"/> Workspace</div>
