@@ -31,8 +31,9 @@
 .pdf-chrome.is-bottom:not(.is-focus){display:contents;}
 .pdf-chrome.is-bottom:not(.is-focus)>.pc-header{position:relative;z-index:45;flex-shrink:0;background:var(--surface-panel);}
 .pdf-chrome.is-bottom:not(.is-focus)>.pc-toolbar{order:90;flex-shrink:0;z-index:45;background:var(--surface-panel);border-top:1px solid var(--border);}
-.pdf-chrome.is-bottom:not(.is-focus) .pc-popover,.pdf-chrome.is-bottom:not(.is-focus) .pc-insert-slot .pdf-insert-popover,.pdf-chrome.is-bottom:not(.is-focus) .pdf-countdown-popover{position:fixed;top:auto;bottom:calc(var(--pdf-toolbar-height,60px) + 10px);left:12px!important;right:auto!important;max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--pdf-toolbar-height,60px) - 90px);}
-.pdf-chrome.is-focus.is-top{top:14px;bottom:auto;}
+.pdf-chrome.is-bottom:not(.is-focus) .pc-popover,.pdf-chrome.is-bottom:not(.is-focus) .pc-insert-slot .pdf-insert-popover,.pdf-chrome.is-bottom:not(.is-focus) .pdf-countdown-popover{position:fixed;top:auto;bottom:calc(var(--pdf-toolbar-height,60px) + 10px + env(safe-area-inset-bottom,0px));left:12px!important;right:auto!important;max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--pdf-toolbar-height,60px) - 90px);}
+.pdf-chrome.is-focus.is-top{top:var(--pdf-focus-toolbar-top,14px);bottom:auto;}
+.pdf-chrome.is-focus.is-bottom{bottom:var(--pdf-focus-toolbar-bottom,14px);}
 .pdf-chrome.is-focus.is-top .pc-popover,.pdf-chrome.is-focus.is-top .pc-insert-slot .pdf-insert-popover,.pdf-chrome.is-focus.is-top .pdf-countdown-popover{top:calc(100% + 12px);bottom:auto;max-height:calc(100dvh - var(--pdf-toolbar-height,60px) - 42px);}
 @media(max-width:540px){.pdf-chrome.is-focus.is-top .pc-popover,.pdf-chrome.is-focus.is-top .pc-insert-slot .pdf-insert-popover,.pdf-chrome.is-focus.is-top .pdf-countdown-popover{position:absolute;left:0!important;right:0!important;width:auto;}.pdf-chrome.is-bottom:not(.is-focus) .pc-popover,.pdf-chrome.is-bottom:not(.is-focus) .pc-insert-slot .pdf-insert-popover,.pdf-chrome.is-bottom:not(.is-focus) .pdf-countdown-popover{right:12px!important;width:auto;}}
 

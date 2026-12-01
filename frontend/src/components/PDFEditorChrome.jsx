@@ -99,7 +99,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     const measure=()=>{
       const height=`${toolbar.offsetHeight}px`
       root.current?.style.setProperty('--pdf-toolbar-height',height)
-      root.current?.parentElement?.style.setProperty('--pdf-top-toolbar-height',height)
+      root.current?.parentElement?.style.setProperty('--pdf-editor-toolbar-height',height)
       root.current?.parentElement?.style.setProperty('--pdf-header-height',`${root.current?.querySelector('.pc-header')?.offsetHeight||0}px`)
     }
     measure()
