@@ -1,13 +1,19 @@
 import { featureVisible, shortcutVisible } from '../lib/featureVisibility'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tutorialTopics } from '../lib/platformTutorialContent'
 import { pdfTutorialTopic } from '../lib/pdfTutorialContent'
 import { SHORTCUTS } from '../lib/shortcuts'
+import TutorialGlossary from './TutorialGlossary'
 import './PlatformTutorial.css'
 
 const topics = [...tutorialTopics, pdfTutorialTopic]
 const lessons = topics.flatMap(group => group.lessons)
 const editorShortcuts = SHORTCUTS.filter(item => item.scope === 'Visual editor')
+const glossaryRoute = () => window.location.hash.match(/^#\/tutorial\/glossary(?:\/([a-z-]+))?$/)?.[0] ?? ''
+function subscribeToRoute(listener) {
+  window.addEventListener('hashchange', listener)
+  return () => window.removeEventListener('hashchange', listener)
+}
 
 export default function PlatformTutorial({ userId, startWithPDF = false, hiddenFeatures, headerAction }) {
   const key = `platform-tutorial:${userId}`
@@ -23,6 +29,7 @@ export default function PlatformTutorial({ userId, startWithPDF = false, hiddenF
     } catch { return {current:startingLesson ?? lessons[0].id,completed:[]} }
   })
   const [query, setQuery] = useState('')
+  const glossary = useSyncExternalStore(subscribeToRoute, glossaryRoute)
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const enabledLessons = lessons.filter(item => featureVisible(hiddenFeatures, item.route))
   const completedCount = enabledLessons.filter(item => progress.completed.includes(item.id)).length
@@ -38,11 +45,16 @@ export default function PlatformTutorial({ userId, startWithPDF = false, hiddenF
   const index=Math.max(0,enabledLessons.findIndex(item=>item.id===progress.current))
   const lesson=enabledLessons[index]
   useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(progress))}catch{}},[key,progress])
-  useEffect(()=>{heading.current?.focus({preventScroll:true})},[lesson?.id])
+  useEffect(()=>{if(!glossary)heading.current?.focus({preventScroll:true})},[lesson?.id,glossary])
   const choose=id=>setProgress(previous=>({...previous,current:id}))
   return <section className="platform-tutorial" aria-label="Platform tutorial">
     <header><h1>Platform tutorial</h1>{headerAction}
-      <span>{completedCount} of {enabledLessons.length} completed</span></header>
+      {!glossary && <span>{completedCount} of {enabledLessons.length} completed</span>}</header>
+    <div className="tutorial-view-switch" aria-label="Tutorial views" role="group">
+      <a href="#/tutorial" aria-current={!glossary ? 'page' : undefined}>Guided lessons</a>
+      <a href="#/tutorial/glossary" aria-current={glossary ? 'page' : undefined}>Feature glossary</a>
+    </div>
+    {glossary ? <TutorialGlossary key={glossary} termId={glossary.split('/')[3]} hiddenFeatures={hiddenFeatures}/> : <>
     <progress value={completedCount} max={Math.max(1, enabledLessons.length)} aria-label="Tutorial progress"/>
     <div className="platform-tutorial-layout">
       <aside className="platform-tutorial-topics">
@@ -84,5 +96,6 @@ export default function PlatformTutorial({ userId, startWithPDF = false, hiddenF
       </article> : <p>Restore a section in Account settings to see its tutorial lessons.</p>}
     </div>
     <small>Progress saves on this device. Reopen this guide from Tools → Tutorial.</small>
+    </>}
   </section>
 }

@@ -143,9 +143,32 @@ export const tutorialTopics = [
       'Review the sources, edit the subject and body, then copy or download the draft. Save any edits you need before generating another draft.'
     ], 'Draft an introduction and compare the research choices before generating it.'],
   ]],
+  ['Sharing, slides and study workflows', [
+    ['handoff-walkthrough', 'Send an assignment handoff', 'tasks', 'Tasks', [
+      'Choose Create handoff on Tasks or Documents, then select the tasks, saved files, and notes the recipient needs. Add a short message about what’s finished and what still needs attention.',
+      'Choose Preview handoff to inspect the exact text and file list. Use Edit selection to remove anything the recipient does not need.',
+      'Download the ZIP to send it yourself, or choose Save and open sharing to share it through Documents. The package captures saved content at the time of preview.',
+    ], 'Preview a handoff with one task and one file. Check what the recipient will see before sending it.'],
+    ['shared-updates', 'Review shared files and event updates', 'calendar', 'Calendar', [
+      'A shared calendar link lets the recipient add an independent copy. Open the copied event and use Check for updates if the owner offers it, then select which changes to apply.',
+      'In Documents, open Shared-file activity to find new shares, access changes, and comments. Follow an item into the relevant document or discussion.',
+      'Use a separate sharing link for each audience if their permissions or access dates differ. Review the message, role, and expiration before copying each link.',
+    ], 'Open a copied event and check whether there are changes you want to bring into your calendar.'],
+    ['restyle-slides', 'Restyle a PowerPoint and extract its transcript', 'slide-restyler', 'Slide Restyler', [
+      'Choose a PPTX and pick a design. Use Customize further to adjust the fonts, colors, and accents, or open Customize with AI and describe the desired look using a design brief.',
+      'Apply the design, inspect the preview of your actual slides, and download the edited PPTX.',
+      'Open Slide transcript to extract slide text and speaker notes. Turn the heading option off for plain text without generated slide numbers or speaker-note labels.',
+    ], 'Preview a new design, then extract and copy a transcript from the same presentation.'],
+    ['practice-review', 'Practice weaker topics and revisit sources', 'study', 'Question bank', [
+      'Attach the PDF page or note section that answers a saved question. Try answering first, then revisit the source if your answer is uncertain.',
+      'Use the Review queue for questions that are due. Rate how confidently you answered so difficult topics can return sooner.',
+      'Use weakness practice for targeted questions and review the AI feedback against your own notes or answer key.',
+    ], 'Review one due question and follow its source back to the reading.'],
+  ]],
   ['Account and support', [
     ['account', 'Set account, display and security preferences', 'account', 'Account settings', [
-      'Use Appearance to choose Dark, Light or Match device. Set Browser tab icon to Match the page, Assignment Tracker icon or Off to control the platform’s page-specific icons. Set your time zone so calendar times align with your schedule.',
+      'Open Personalization from the Account menu to adjust light or dark mode, wallpaper, font, text size, spacing, contrast and motion. Compare Draft and Saved in the live preview, then save your changes. Browser tab icon choices apply in the current browser.',
+      'Set your time zone in Account settings so calendar times align with your schedule.',
       'Review birthday, task display, confirmation, setup and Study Phone preferences. Under Security, update your password and set section locks as needed. Documents and folders also have lock controls.',
       'Review task cleanup and recovery settings before enabling automatic deletion. Manage GitHub and LinkedIn connections under Connected accounts if you need them.'
     ], 'Confirm your time zone and choose whether to use page-specific tab icons.'],
