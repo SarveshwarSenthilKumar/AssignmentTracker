@@ -1,0 +1,2 @@
+.assistant-launcher{position:fixed;right:20px;bottom:20px;z-index:90;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9px;background:var(--surface-elevated);color:var(--text-primary);padding:10px 14px;box-shadow:0 6px 24px #0003;font-size:13px}.assistant-launcher kbd{font-size:10px;color:var(--text-muted)}
+.assistant-launcher[hidden]{display:none}
