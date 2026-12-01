@@ -1,5 +1,8 @@
 const keys=['enabled','appOnly','profile','tasks','calendar','documentLibrary','resumes','notes','documentFiles','screen','history','editorRead','editorWrite','generation','recognition'];
-const normalize=value=>Object.fromEntries(keys.map(key=>[key,value?.[key]!==false]));
+const normalize=value=>Object.fromEntries(keys.map(key=>{
+  const stored=value&&Object.hasOwn(value,key)?value[key]:undefined;
+  return [key,typeof stored==='boolean'?stored:(stored===undefined&&key==='enabled')||key==='appOnly'];
+}));
 const category=file=>(file.tags?.includes('resume')||file.tags?.includes('cover-letter'))?'resumes':file.tags?.includes('notes')?'notes':'documentFiles';
 const contentScopes=['profile','tasks','calendar','documentLibrary','resumes','notes','documentFiles'];
 function restrictRequest(request,access){
@@ -26,7 +29,23 @@ function registerAIAccess(app,auth,User,accountSessions){
   app.get('/api/account/ai-access',auth,async(req,res)=>{try{const user=await User.findById(req.user.userId).select('aiAccess').lean();if(!user)return res.status(404).json({message:'Account not found.'});res.json(normalize(user.aiAccess));}catch{res.status(500).json({message:'Could not load AI access settings.'});}});
   app.put('/api/account/ai-access',auth,async(req,res)=>{
     if(!req.body||Array.isArray(req.body)||!Object.keys(req.body).length||Object.entries(req.body).some(([key,value])=>!keys.includes(key)||typeof value!=='boolean'))return res.status(400).json({message:'Choose valid AI access settings.'});
-    try{const update=Object.fromEntries(Object.entries(req.body).map(([key,value])=>[`aiAccess.${key}`,value]));const user=await User.findByIdAndUpdate(req.user.userId,{$set:update},{new:true}).select('aiAccess').lean();if(!user)return res.status(404).json({message:'Account not found.'});res.json(normalize(user.aiAccess));}catch{res.status(500).json({message:'Could not save AI access settings.'});}
+    try {
+      const user = await User.findByIdAndUpdate(req.user.userId, [{
+        $set: {
+          aiAccess: {
+            $mergeObjects: [
+              { $cond: [{ $eq: [{ $type: '$aiAccess' }, 'object'] }, '$aiAccess', {}] },
+              { $literal: req.body },
+            ],
+          },
+          aiAccessUpdatedAt: '$$NOW',
+        },
+      }], { new: true, updatePipeline: true }).select('aiAccess').lean();
+      if (!user) return res.status(404).json({ message: 'Account not found.' });
+      res.json(normalize(user.aiAccess));
+    } catch {
+      res.status(500).json({ message: 'Could not save AI access settings.' });
+    }
   });
   return feature=>async(req,res,next)=>{
     req.refreshAIAccess = async () => {

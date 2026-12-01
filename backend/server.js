@@ -92,6 +92,7 @@ const userSchema = new mongoose.Schema({
   githubTokenEncrypted: { type: String, select: false },
   socialConnectionVersions: { type: mongoose.Schema.Types.Mixed, select: false, default: ()=>({}) },
   aiAccess: { type: mongoose.Schema.Types.Mixed, default: ()=>({}) },
+  aiAccessUpdatedAt: { type: Date, select: false },
   calendarColors: { type: Map, of: String, default: {} },
   calendarCategories:{type:[new mongoose.Schema({id:String,name:String,color:String},{_id:false})],default:[]},
   hiddenCalendarIds: { type: [String], default: [] },
