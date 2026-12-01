@@ -16,6 +16,16 @@ import {History} from 'lucide-react'
 
 const annotationTools=[['read','Select text',TextSelect],['pen','Pen',Pen],['highlighter','Highlight',Highlighter],['text','Text',Type],['select','Move',Move],['eraser','Erase',Eraser]]
 
+const compactToolsKey = 'pdf-toolbar-compact-tools'
+const hiddenByDefault = ['insert', 'pages', 'view', 'tools', 'side']
+function readCompactTools() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(compactToolsKey))
+    if (Array.isArray(saved)) return saved.filter(key => typeof key === 'string')
+  } catch { /* Use defaults if storage is unavailable. */ }
+  return hiddenByDefault
+}
+
 export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,aiEnabled=true,showGlobalSearch=true}){
   const searchable = []
   const savedViewLabel = readingCheckpoints ? 'Reading checkpoints' : 'Presentation stops'
@@ -38,6 +48,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       ...(doc.onHistory?[{label:'Edit history',description:'See who changed the document and when',run:doc.onHistory}]:[]),
       ...(doc.onShare?[{label:'Share document',description:'Create or manage a share link',run:doc.onShare}]:[]),
       {label:'Free zoom',description:'Zoom around the pointer and select pages manually',active:view.freeZoom,run:view.onFreeZoom},
+      {label:'Customize compact toolbar',run:()=>{setCompact(true);setOpen('compact-tools')}},
       {label:'Finger drawing',active:!input.scroll,run:()=>input.onChange(false)},
       {label:'Finger scrolling',active:input.scroll,run:()=>input.onChange(true)},
       {label:'Countdown timer',active:utilities.timer,run:()=>utilities.onTimer(!utilities.timer)},
@@ -57,6 +68,11 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
   },[])
   const [compact,setCompact]=useState(()=>{try{return localStorage.getItem('pdf-toolbar-compact')==='true'}catch{return false}})
   useEffect(()=>{try{localStorage.setItem('pdf-toolbar-compact',String(compact))}catch{}},[compact])
+  const [hiddenCompactTools, setHiddenCompactTools] = useState(readCompactTools)
+  useEffect(() => {
+    try { localStorage.setItem(compactToolsKey, JSON.stringify(hiddenCompactTools)) } catch { /* Keep changes for this session. */ }
+  }, [hiddenCompactTools])
+  const toolVisible = key => !compact || !hiddenCompactTools.includes(key)
   const close=()=>setOpen(null)
   useEffect(()=>{
     if(!open)return
@@ -189,6 +205,26 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       {!text&&<><label className="pc-checkbox"><input type="checkbox" checked={tools.lineUndoTimer} onChange={tools.onLineUndoTimer}/>Auto-hide line undo notice after 15 seconds</label><p className="pc-menu-note">Turn off to keep the Keep/Undo notice available. This does not change regular editor undo.</p></>}
     </>}
   </>,{custom:<span className="pc-size-label">{size} <small>pt</small></span>,left:true})
+  const compactOptions = [
+    ...annotationTools.map(([key, label]) => [key, label]),
+    ['color', 'Annotation color'], ['size', 'Brush and text settings'],
+    annotationKits && ['kits', 'Annotation kits'], insert && ['insert', 'Insert'],
+    ['sticky', 'Sticky note'], onPresentation && ['stops', savedViewLabel],
+    !doc.exportImage && ['pages', 'Pages'], ['view', 'View'], ['tools', 'More tools'],
+    ['find', 'Find'], onQuickActions && ['quick', 'Quick actions'],
+    onTutorial && ['tutorial', 'Tutorial'], ['lock', 'Page lock'],
+    ['finger', 'Finger drawing / scrolling'], ['scroll', 'Scroll & glide'],
+    ['clock', 'Clock'], ['stopwatch', 'Stopwatch'], ['countdown', 'Countdown timer'],
+    view.focus && ['document', 'Document menu'],
+    view.focus && ['history-controls', 'Undo and redo'],
+    view.focus && !doc.exportImage && ['side', 'Side page'],
+    view.focus && ['phone', 'Study Phone'],
+    view.focus && utilities.onAssistant && ['assistant', 'AI assistant'],
+    view.focus && doc.onHistory && ['history', 'Edit history'],
+    view.focus && doc.onShare && ['share', 'Share'],
+    view.focus && ['save', 'Save'],
+  ].filter(Boolean)
+  const visibleAnnotationTools = annotationTools.filter(([key]) => toolVisible(key))
   return <div ref={root} className={`pdf-chrome is-${toolbarEdge}${view.focus?' is-focus':''}${compact?' is-compact':''}`} data-keep-text-active onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();close();trigger.current?.focus()}}}>
     {!view.focus&&<header className="pc-header">
       {documentMenu}<div className="pc-file-name"><strong title={doc.name}>{doc.name||'Document editor'}</strong><DocumentCopyNote name={doc.copiedFromName}/><span className={`pc-save-state is-${doc.saveStatus}`} role="status"><i/>{doc.saveStatus==='saving'?'Saving…':doc.saveStatus==='saved'?'Saved':doc.saveStatus==='offline'?'Saved on device':doc.saveStatus==='error'?'Save failed':'Unsaved'}</span></div>
@@ -204,6 +240,19 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     </header>}
     <div className="pc-toolbar" role="toolbar" aria-label="PDF annotation tools" aria-orientation={vertical?'vertical':'horizontal'} onMouseDown={event=>{if(event.target.closest('button')&&!event.target.closest('.pc-popover,.pdf-insert-popover'))event.preventDefault()}}>
       <button type="button" className="pc-button pc-compact-toggle" aria-label={compact?'Expand tools toolbar':'Shrink tools toolbar'} title={compact?'Expand toolbar to show all tools':'Shrink toolbar'} aria-pressed={compact} onClick={()=>{close();setCompact(previous=>!previous)}}>{compact?<Maximize2 size={16}/>:<Minimize2 size={16}/>}<span>{compact?'Expand':'Shrink'}</span></button>
+      {compact && menu('compact-tools', 'Customize compact toolbar', Settings, <>
+        <p className="pc-menu-note">Choose what stays visible when the toolbar is shrunk.</p>
+        <div className="pc-compact-options">
+          {compactOptions.map(([key, label]) => <label className="pc-checkbox" key={key}>
+            <input type="checkbox" checked={toolVisible(key)} onChange={event => {
+              const checked = event.target.checked
+              setHiddenCompactTools(previous => checked ? previous.filter(item => item !== key) : [...previous, key])
+            }}/>
+            {label}
+          </label>)}
+        </div>
+        <button type="button" className="pc-menu-action" onClick={() => setHiddenCompactTools(hiddenByDefault)}>Restore defaults</button>
+      </>, {left: true, custom: <><Settings size={16}/><span>Customize</span></>})}
       {!compact && <label className="pc-toolbar-placement">Toolbar
         <select aria-label="Toolbar position" value={view.toolbarPosition} onChange={event=>{close();view.onToolbarPosition(event.target.value)}}>
           <option value="auto">Automatic</option>
@@ -213,34 +262,35 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
           <option value="right">Right</option>
         </select>
       </label>}
-      {view.focus&&documentMenu}
-      <div className="pc-annotation-group" role="group" aria-label="Annotation tools">{annotationTools.map(([key,label,Icon])=><button key={key} type="button" className={`pc-button pc-tool${tools.current===key?' is-active':''}`} aria-pressed={tools.current===key} title={label} aria-label={label} onClick={()=>{close();tools.onTool(key)}}><Icon size={18}/><span>{label}</span></button>)}</div>
-      <div className="pc-brush-group">{colorMenu}{sizeMenu}</div>
-      {annotationKits && menu('kits', 'Annotation kits', Layers,
+      {view.focus&&toolVisible('document')&&documentMenu}
+      {visibleAnnotationTools.length > 0 && <div className="pc-annotation-group" role="group" aria-label="Annotation tools">{visibleAnnotationTools.map(([key,label,Icon])=><button key={key} type="button" className={`pc-button pc-tool${tools.current===key?' is-active':''}`} aria-pressed={tools.current===key} title={label} aria-label={label} onClick={()=>{close();tools.onTool(key)}}><Icon size={18}/><span>{label}</span></button>)}</div>}
+      {(toolVisible('color') || toolVisible('size')) && <div className="pc-brush-group">{toolVisible('color')&&colorMenu}{toolVisible('size')&&sizeMenu}</div>}
+      {annotationKits && toolVisible('kits') && menu('kits', 'Annotation kits', Layers,
         <PDFAnnotationKits key={annotationKits.token} {...annotationKits} onClose={close}/>,
         { custom: <><Layers size={16}/><span className="annotation-kit-trigger-label">{annotationKits.active?.name || 'Annotation kits'}</span></> })}
-      <div className="pc-insert-slot">{isValidElement(insert)?cloneElement(insert,{onOpen:close,closeSignal:`${open||''}:${compact}`}):insert}</div>
-      <button type="button" className="pc-button" title="Add Sticky note" aria-label="Add Sticky note" disabled={!pages.canAdd} onClick={()=>{close();onStickyNote()}}><FileText size={18} aria-hidden="true"/><span>Sticky note</span></button>
-      {onPresentation&&<button type="button" className="pc-button" onClick={()=>{close();onPresentation()}} title={savedViewLabel}><Files size={16}/><span>{readingCheckpoints ? 'Checkpoints' : 'Stops'}</span></button>}
-      <div className="pc-tool-menus">{pagesMenu}{viewMenu}{utilityMenu}</div>
-      <button type="button" className="pc-button" onClick={()=>{close();onSearch()}} title="Search document (Ctrl/Cmd+F)">Find</button>
-      {onQuickActions&&<button type="button" className="pc-button" onClick={()=>{close();onQuickActions()}} title="Quick actions (N)">Quick actions</button>}
-      {onTutorial && <button type="button" className="pc-button" onClick={()=>{close();onTutorial()}} title="Learn the PDF editor">Tutorial</button>}
-      <button type="button" className="pc-button pc-page-lock" aria-pressed={input.pageLocked}
+      {toolVisible('insert')&&<div className="pc-insert-slot">{isValidElement(insert)?cloneElement(insert,{onOpen:close,closeSignal:`${open||''}:${compact}`}):insert}</div>}
+      {toolVisible('sticky')&&<button type="button" className="pc-button" title="Add Sticky note" aria-label="Add Sticky note" disabled={!pages.canAdd} onClick={()=>{close();onStickyNote()}}><FileText size={18} aria-hidden="true"/><span>Sticky note</span></button>}
+      {onPresentation&&toolVisible('stops')&&<button type="button" className="pc-button" onClick={()=>{close();onPresentation()}} title={savedViewLabel}><Files size={16}/><span>{readingCheckpoints ? 'Checkpoints' : 'Stops'}</span></button>}
+      {((pagesMenu && toolVisible('pages')) || toolVisible('view') || toolVisible('tools')) &&
+        <div className="pc-tool-menus">{toolVisible('pages')&&pagesMenu}{toolVisible('view')&&viewMenu}{toolVisible('tools')&&utilityMenu}</div>}
+      {toolVisible('find')&&<button type="button" className="pc-button" onClick={()=>{close();onSearch()}} title="Search document (Ctrl/Cmd+F)">Find</button>}
+      {onQuickActions&&toolVisible('quick')&&<button type="button" className="pc-button" onClick={()=>{close();onQuickActions()}} title="Quick actions (N)">Quick actions</button>}
+      {onTutorial && toolVisible('tutorial') && <button type="button" className="pc-button" onClick={()=>{close();onTutorial()}} title="Learn the PDF editor">Tutorial</button>}
+      {toolVisible('lock')&&<button type="button" className="pc-button pc-page-lock" aria-pressed={input.pageLocked}
         onClick={()=>{close();input.onPageLock(!input.pageLocked)}}
         title="Lock scrolling and draw with your finger">
         <span>{input.pageLocked ? 'Unlock page' : 'Lock page'}</span>
-      </button>
-      <PDFFingerMode {...input}/>
-      {menu('scroll','Scroll & glide',SlidersHorizontal,<PDFScrollSettings value={input.scrollSettings} onChange={input.onScrollSettings} scrollMode={input.scroll} currentTool={tools.current} onEnableScroll={()=>{input.onChange(true);if(tools.current==='read')tools.onTool('select')}}/>,{custom:<span className="pdf-scroll-trigger"><SlidersHorizontal size={18}/><span><strong>Scroll &amp; glide</strong><small>Adjust speed &amp; stopping</small></span></span>})}
-      {utilities.clock&&<PDFEditorClock/>}
-      <PDFStopwatch visible={utilities.stopwatch} onHide={()=>utilities.onStopwatch(false)}/>
-      <PDFCountdown visible={utilities.timer} onHide={()=>utilities.onTimer(false)}/>
+      </button>}
+      {toolVisible('finger')&&<PDFFingerMode {...input}/>}
+      {toolVisible('scroll')&&menu('scroll','Scroll & glide',SlidersHorizontal,<PDFScrollSettings value={input.scrollSettings} onChange={input.onScrollSettings} scrollMode={input.scroll} currentTool={tools.current} onEnableScroll={()=>{input.onChange(true);if(tools.current==='read')tools.onTool('select')}}/>,{custom:<span className="pdf-scroll-trigger"><SlidersHorizontal size={18}/><span><strong>Scroll &amp; glide</strong><small>Adjust speed &amp; stopping</small></span></span>})}
+      {utilities.clock&&toolVisible('clock')&&<PDFEditorClock/>}
+      <PDFStopwatch visible={utilities.stopwatch&&toolVisible('stopwatch')} onHide={()=>utilities.onStopwatch(false)}/>
+      <PDFCountdown visible={utilities.timer&&toolVisible('countdown')} onHide={()=>utilities.onTimer(false)}/>
       {view.focus&&<>
-        {iconButton(Undo,'Undo',doc.onUndo,!doc.history.undo)}{iconButton(Redo,'Redo',doc.onRedo,!doc.history.redo)}
-        {!doc.exportImage&&<button type="button" className={`pc-button pc-side-button${view.reference?' is-active':''}`} onClick={view.onReference} aria-pressed={view.reference} disabled={!pages.count||pages.busy}><Files size={16}/>Side page</button>}
-        <StudyPhoneButton className="pc-button pdf-phone-shortcut"/>{utilities.onAssistant&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/>AI assistant</button>}
-        {doc.onHistory&&iconButton(History,'Edit history',doc.onHistory)}{doc.onShare&&iconButton(Share2,'Share document',doc.onShare)}{iconButton(Save,'Save',doc.onSave,doc.saveStatus==='saving')}{iconButton(X,'Exit fullscreen',view.onExitFocus)}
+        {toolVisible('history-controls')&&<>{iconButton(Undo,'Undo',doc.onUndo,!doc.history.undo)}{iconButton(Redo,'Redo',doc.onRedo,!doc.history.redo)}</>}
+        {!doc.exportImage&&toolVisible('side')&&<button type="button" className={`pc-button pc-side-button${view.reference?' is-active':''}`} onClick={view.onReference} aria-pressed={view.reference} disabled={!pages.count||pages.busy}><Files size={16}/>Side page</button>}
+        {toolVisible('phone')&&<StudyPhoneButton className="pc-button pdf-phone-shortcut"/>}{utilities.onAssistant&&toolVisible('assistant')&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/>AI assistant</button>}
+        {doc.onHistory&&toolVisible('history')&&iconButton(History,'Edit history',doc.onHistory)}{doc.onShare&&toolVisible('share')&&iconButton(Share2,'Share document',doc.onShare)}{toolVisible('save')&&iconButton(Save,'Save',doc.onSave,doc.saveStatus==='saving')}{iconButton(X,'Exit fullscreen',view.onExitFocus)}
       </>}
     </div>
   </div>

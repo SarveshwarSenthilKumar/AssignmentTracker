@@ -32,11 +32,14 @@ try {
   // child crashes, incorrectly making startup appear successful.
   api = spawn(process.execPath, ['server.js'], { cwd: backend, env: process.env, stdio: ['inherit','inherit','inherit','ipc'], windowsHide: true })
   const ready = new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(new Error('The backend did not finish startup within 30 seconds. Check its output above.')),30000)
+    const timer=setTimeout(()=>reject(new Error('The backend did not become ready within 45 seconds. Check its MongoDB configuration and output above.')),45000)
     const finish=callback=>value=>{clearTimeout(timer);callback(value)}
     api.once('error',finish(reject))
     api.once('exit',finish(()=>reject(new Error('The backend exited before it was ready. The actual startup error is printed above.'))))
-    api.on('message',message=>{if(message?.type==='api-ready'){clearTimeout(timer);resolve()}})
+    api.on('message', message => {
+      if (message?.type === 'api-ready') finish(resolve)()
+      if (message?.type === 'api-startup-failed') finish(reject)(new Error('The backend could not connect to MongoDB. See the connection guidance above.'))
+    })
   })
   api.on('error', error => {
     process.stderr.write(`Could not start the backend: ${error.message}\n`)
@@ -48,7 +51,7 @@ try {
       void close(code || 1)
     }
   })
-  process.stderr.write('Starting backend; waiting for the API listener…\n')
+  process.stderr.write('Starting backend; waiting for the API listener and MongoDB…\n')
   await ready
   if(closing)throw new Error('Startup was cancelled.')
   vite = await createServer({ root: frontend })

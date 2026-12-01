@@ -50,9 +50,28 @@ if (Number.isInteger(proxyHops) && proxyHops >= 1 && proxyHops <= 5) app.set('tr
 // File upload configuration
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8, fieldSize: 16 * 1024, parts: 10, headerPairs: 32 } });
 
-// MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI)
-  .catch(() => undefined);
+// Keep the health endpoint available, but only announce dev readiness after
+// the application database is connected.
+const databaseStartup = (async () => {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (!uri) {
+    console.error('MongoDB startup failed. Set MONGODB_URI in backend/.env.');
+    return false;
+  }
+  try {
+    await mongoose.connect(uri);
+    return true;
+  } catch (error) {
+    const reason = error.name === 'MongoParseError'
+      ? 'Check the format of MONGODB_URI in backend/.env.'
+      : [13, 18].includes(error.code)
+        ? 'Check the database username, password, and permissions in MongoDB.'
+        : 'Check that MongoDB is running and reachable. For Atlas, check the cluster status, network access list, and connection settings.';
+    // Driver errors can contain connection details. Log only fixed guidance.
+    console.error(`MongoDB startup failed. ${reason}`);
+    return false;
+  }
+})();
 
 // User Schema
 const TERMS_VERSION='1.15';
@@ -2423,9 +2442,10 @@ app.use((error,req,res,next)=>{
   res.status(status>=400&&status<=599?status:500).json({message:error.type==='entity.parse.failed'?'The request body is not valid JSON.':'The API could not complete this request. Try again.',requestId:res.get('X-Request-Id')});
 });
 
-const server = app.listen(PORT,()=>{
+const server = app.listen(PORT,async()=>{
   process.stderr.write(`Backend API listening on port ${PORT}.\n`);
-  if(process.send)process.send({type:'api-ready'});
+  const databaseReady = await databaseStartup;
+  if(process.connected)process.send({type:databaseReady?'api-ready':'api-startup-failed'});
 }).on('error',error=>{
   process.stderr.write(error.code==='EADDRINUSE'
     ? `Backend port ${PORT} is already in use. Stop the other backend before restarting, or configure another PORT and matching API_PROXY_TARGET.\n`

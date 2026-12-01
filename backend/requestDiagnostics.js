@@ -11,6 +11,7 @@ module.exports = function requestDiagnostics(req, res, next) {
     console.error(JSON.stringify({
       event: 'api-error', requestId, status: res.statusCode, method: req.method,
       route: typeof route === 'string' ? route : 'middleware',
+      reason: res.locals.failureReason,
       durationMs: Date.now() - started,
     }));
   });

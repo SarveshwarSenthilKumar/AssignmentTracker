@@ -134,7 +134,10 @@ function createResourceLimits(mongoose, accountSessions) {
     const path = req.path;
     if (req.method === 'GET' && /^\/health\/?$/i.test(path)) return next();
     if (!trustedIngress(req)) return res.status(403).json({ message: 'This API must be accessed through its configured ingress.' });
-    if (mongoose.connection.readyState !== 1) return res.status(503).json({ message: 'The database is temporarily unavailable.' });
+    if (mongoose.connection.readyState !== 1) {
+      res.locals.failureReason = 'database_unavailable';
+      return res.status(503).json({ message: 'The database is temporarily unavailable.' });
+    }
     const streaming = req.method === 'GET' && /\/live\/stream\/?$/i.test(path);
     if (incoming >= 128 || (streaming && streams >= 24)) return rejectBusy(res);
     incoming++;
@@ -237,6 +240,7 @@ function createResourceLimits(mongoose, accountSessions) {
           .catch(() => res.status(503).json({ message: 'Sign-in is temporarily unavailable.' }));
       });
     } catch {
+      res.locals.failureReason = 'request_limits_unavailable';
       res.status(503).json({ message: 'Request capacity is temporarily unavailable. Try again shortly.' });
     }
   }
