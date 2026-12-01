@@ -86,13 +86,13 @@ export function DocumentActivityInbox({ token }) {
       return entries.length > 0 && <section key={kind} className="document-activity-group">
         <h3><Icon size={16} aria-hidden="true"/>{label}</h3>
         <ul>{entries.map(item => <li key={item.id}>
-          <div><a href={'#/document-discussion/' + item.documentId}>{item.name}<ArrowUpRight size={14} aria-hidden="true"/></a>
+          <div>{item.documentId ? <a href={'#/document-discussion/' + item.documentId}>{item.name}<ArrowUpRight size={14} aria-hidden="true"/></a> : <strong>{item.name}</strong>}
             <p>{item.actor} · {item.detail}</p>
             <time dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time>
           </div>
           <div className="document-activity-actions">
-          <button type="button" disabled={Boolean(opening)} onClick={() => openFile(item)}
-            aria-label={'Open file ' + item.name}>{opening === item.id ? 'Opening…' : 'Open file'}</button>
+          {item.documentId && <button type="button" disabled={Boolean(opening)} onClick={() => openFile(item)}
+            aria-label={'Open file ' + item.name}>{opening === item.id ? 'Opening…' : 'Open file'}</button>}
           {!item.read && <button type="button" disabled={busy || loading} onClick={() => markRead(item.id)}
             aria-label={'Mark activity for ' + item.name + ' as read'}>Mark read</button>}
           </div>

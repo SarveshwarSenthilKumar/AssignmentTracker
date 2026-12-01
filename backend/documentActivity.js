@@ -63,9 +63,19 @@ module.exports = function createDocumentActivity(PDF, User) {
       const entries = await Activity.find({ recipient: req.user.userId }).sort({ createdAt: -1, _id: -1 }).limit(100).lean();
       const names = await namesFor(entries.map(item => item.actor));
       const unread = await Activity.countDocuments({ recipient: req.user.userId, readAt: null });
+      const documents = [...new Set(entries.map(item => String(item.document)))];
+      const visible = new Set();
+      for (let offset = 0; offset < documents.length; offset += 8) {
+        await Promise.all(documents.slice(offset, offset + 8).map(async id => {
+          if (await accessFor(id, req.user.userId)) visible.add(id);
+        }));
+      }
       res.json({ unread, entries: entries.map(item => ({
-        id: item._id, documentId: item.document, actor: names.get(String(item.actor)) || 'An account',
-        kind: item.kind, detail: item.detail, name: item.name, read: Boolean(item.readAt), createdAt: item.createdAt,
+        id: item._id, documentId: visible.has(String(item.document)) ? item.document : null,
+        actor: visible.has(String(item.document)) ? names.get(String(item.actor)) || 'An account' : 'An account',
+        kind: item.kind, detail: visible.has(String(item.document)) ? item.detail : 'File access is no longer available.',
+        name: visible.has(String(item.document)) ? item.name : 'Unavailable document',
+        read: Boolean(item.readAt), createdAt: item.createdAt,
       })) });
     }));
     app.post('/api/document-activity/read', ...route(async (req, res) => {
