@@ -45,6 +45,17 @@ function providerDiagnostic(status,data,headers,extra={},secrets=[]) {
 }
 const { fetchProvider, readProviderJson } = require('./providerHttp');
 
+function classificationConfig(model) {
+  const name = model.replace(/^models\//, '');
+  return {
+    temperature: 0,
+    maxOutputTokens: 4096,
+    ...(/^gemini-3(?:[.-]|$)/i.test(name) && {
+      thinkingConfig: { thinkingLevel: 'LOW', includeThoughts: false },
+    }),
+  };
+}
+
 class AssistantAPIError extends Error {
   constructor(diagnostics,status=502){super(diagnostics.message);this.diagnostics=diagnostics;this.status=status;}
 }
@@ -91,4 +102,4 @@ async function callAssistantAPI(payload,{apiKey,signal,fetcher,traceId=randomUUI
   if(data.promptFeedback?.blockReason||['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_SAFETY'].includes(data.candidates?.[0]?.finishReason))throw new AssistantAPIError(diagnostic('blocked','Gemini could not answer this request.','Try rephrasing the question or removing the included file.',{...report,code:safeToken(data.promptFeedback?.blockReason||data.candidates[0].finishReason)}));
   return {data,diagnostics:diagnostic('success','Gemini connection succeeded.','',report)};
 }
-module.exports={diagnostic,providerDiagnostic,callAssistantAPI,AssistantAPIError,safeMessage,retrySeconds,durationSeconds};
+module.exports={diagnostic,providerDiagnostic,callAssistantAPI,AssistantAPIError,safeMessage,retrySeconds,durationSeconds,classificationConfig};

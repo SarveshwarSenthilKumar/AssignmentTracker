@@ -57,6 +57,9 @@ function moderatedText(data, payload, kind) {
   const candidates = data.candidates;
   if (!Array.isArray(candidates) || candidates.length !== 1) throw fail('safety_unavailable', UNAVAILABLE_REPLY, 503);
   const [candidate] = candidates;
+  if (candidate?.finishReason === 'MAX_TOKENS' && kind !== 'chat') {
+    throw fail('incomplete_response', 'Gemini ran out of room before finishing the result. Try a smaller request.', 502);
+  }
   if (!candidate || !['STOP', ...(kind === 'chat' ? ['MAX_TOKENS'] : [])].includes(candidate.finishReason)) {
     throw fail('safety_unavailable', UNAVAILABLE_REPLY, 503);
   }
@@ -119,7 +122,9 @@ async function callAssistantAPI(payload, { request, metadata = {}, scope, ...opt
     if (kind === 'chat' && request.aiAccess.appOnly) {
       if (!scope) throw fail('ai_access', 'The AI scope could not be verified.', 403);
       const scopeResult = await transport(scope, { ...options, metadata: { kind: 'chat_scope' } });
-      if (!scopeAllowed(scopeResult.data)) return {
+      const allowed = scopeAllowed(scopeResult.data);
+      if (allowed === null) throw fail('scope_unavailable', 'The AI could not finish checking whether this request is in scope. Please retry.', 503);
+      if (!allowed) return {
         data: { candidates: [{ content: { parts: [{ text: OUT_OF_SCOPE_REPLY }] }, finishReason: 'STOP' }] },
         diagnostics: { ...scopeResult.diagnostics, scopeBlocked: true },
       };

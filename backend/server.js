@@ -722,7 +722,7 @@ app.post('/api/assistant/test', authenticateToken, async (req,res) => {
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
   const disconnected=()=>{if(!res.writableEnded)controller.abort()};res.on('close',disconnected);
   try {
-    const result=await callAssistantAPI({model:aiModel(),contents:[{role:'user',parts:[{text:'Reply with OK.'}]}],generationConfig:{maxOutputTokens:1024},store:false},{apiKey:credential.apiKey,signal:controller.signal,traceId,request:req,metadata:{kind:'connection_test'}});
+    const result=await callAssistantAPI({model:aiModel(),contents:[{role:'user',parts:[{text:'Reply with OK.'}]}],generationConfig:{maxOutputTokens:4096},store:false},{apiKey:credential.apiKey,signal:controller.signal,traceId,request:req,metadata:{kind:'connection_test'}});
     providerReport=result.diagnostics;
     responseText(result.data);
     state.lastResult={...result.diagnostics,httpStatus:200};res.set('X-Assistant-Trace-Id',traceId);res.json({configured:true,model:result.diagnostics.model,diagnostics:state.lastResult});
@@ -789,7 +789,7 @@ app.post('/api/assistant/chat', authenticateToken, async (req, res) => {
         metadata: { kind: 'chat' },
       });
     } catch (error) {
-      if (!['safety_blocked', 'safety_unavailable'].includes(error.diagnostics?.category)) throw error;
+      if (error.diagnostics?.category !== 'safety_blocked') throw error;
       result = {
         data: { candidates: [{ content: { parts: [{ text: error.message }] }, finishReason: 'STOP' }] },
         diagnostics: { ...error.diagnostics, traceId, safetyBlocked: true },

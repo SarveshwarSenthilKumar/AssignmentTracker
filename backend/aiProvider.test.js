@@ -38,6 +38,15 @@ test('benign recovery support can reach generation and is screened before releas
   assert.match(mock.calls[2].contents[0].parts[0].text, /trusted person/);
 });
 
+test('Gemini 3.8 uses low thinking and room for a verdict on both moderation passes', async () => {
+  const mock = mocked([safety('safe'), reply('Make a study plan.'), safety('safe')]);
+  await run({ ...payload('Help me plan my study time.'), model: 'gemini-3.8-flash' }, mock);
+  for (const index of [0, 2]) {
+    assert.equal(mock.calls[index].generationConfig.thinkingConfig.thinkingLevel, 'LOW');
+    assert.equal(mock.calls[index].generationConfig.maxOutputTokens, 4096);
+  }
+});
+
 test('direct distress returns a fixed support response without generating content', async () => {
   const mock = mocked([safety('self_harm')]);
   await assert.rejects(run(payload('I need immediate help keeping myself safe.'), mock),
@@ -46,12 +55,19 @@ test('direct distress returns a fixed support response without generating conten
 });
 
 test('uncertain or unavailable moderation fails closed', async () => {
-  for (const answer of [safety('unknown'), reply('not JSON'), new Error('unavailable')]) {
+  for (const answer of [safety('unknown'), reply('not JSON')]) {
     const mock = mocked([answer]);
     await assert.rejects(run(payload('Summarize my study notes.'), mock),
       error => error.status === 503 && error.message === UNAVAILABLE_REPLY);
     assert.equal(mock.calls.length, 1);
   }
+});
+
+test('a moderation transport failure keeps its connection diagnosis and stops generation', async () => {
+  const mock = mocked([new Error('unavailable')]);
+  await assert.rejects(run(payload('Summarize my study notes.'), mock),
+    error => error.diagnostics.category === 'network');
+  assert.equal(mock.calls.length, 1);
 });
 
 test('the classifier sees attachments and every structured response field before release', async () => {
