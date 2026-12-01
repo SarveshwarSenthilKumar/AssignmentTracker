@@ -353,8 +353,8 @@ function App({onFaviconPage}) {
       const target = boardPinRoute(window.location.hash)
       const pdf = studyPdfPageRoute(window.location.hash)
       const pin = target?.page === 'documents' && available('whiteboards') ? target : null
-      if (!available('documents') || (!pin && !pdf)) return
-      const id = pin?.boardId || pdf.documentId
+      const id = pin?.boardId || pdf?.documentId || window.location.hash.match(/^#\/documents\/([a-f\d]{24})$/i)?.[1]
+      if (!available('documents') || !id) return
       const open = () => { setPinRoute(pin); setSourcePdf(pdf); setSelectedPDF(id) }
       if (selectedPDF && (selectedPDF !== id || Boolean(pinRoute?.boardId === selectedPDF) !== Boolean(pin))) {
         closeEditorForNavigation(selectedPDF, open).catch(failure => setError(failure.message))
