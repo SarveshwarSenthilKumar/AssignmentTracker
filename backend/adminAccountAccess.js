@@ -1,9 +1,8 @@
 const bcrypt = require('bcryptjs');
 const adminAccess = require('./adminAccess');
 
-module.exports = function registerAccountApproval(app, auth, mongoose, limits) {
+module.exports = function registerAdminAccountAccess(app, auth, mongoose, limits) {
   const User = mongoose.models.User;
-  const path = '/api/admin/account-approvals';
   const requireAdmin = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -27,20 +26,12 @@ module.exports = function registerAccountApproval(app, auth, mongoose, limits) {
       next();
     } catch { res.status(503).json({ message: 'Could not verify your password.' }); }
   };
-  app.get(path, auth, requireAdmin, async (_req, res) => {
-    try {
-      const accounts = await User.find({ approvalPending: true }).select('username email createdAt').sort({ _id: 1 }).limit(100).lean();
-      res.json({ accounts });
-    } catch {
-      res.status(503).json({ message: 'Could not load pending accounts.' });
-    }
-  });
   app.get('/api/admin/accounts', auth, requireAdmin, async (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
     const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     try {
       const filter = search ? { $or: [{ username: { $regex: escaped, $options: 'i' } }, { email: { $regex: escaped, $options: 'i' } }] } : {};
-      const accounts = await User.find(filter).select('username email deactivatedAt approvalPending').sort({ _id: -1 }).limit(100).lean();
+      const accounts = await User.find(filter).select('username email deactivatedAt').sort({ _id: -1 }).limit(100).lean();
       res.json({ accounts });
     } catch {
       res.status(503).json({ message: 'Could not load accounts.' });
@@ -55,25 +46,12 @@ module.exports = function registerAccountApproval(app, auth, mongoose, limits) {
       const account = await User.findByIdAndUpdate(req.params.id, { $set: {
         deactivatedAt: req.body.active ? null : new Date(),
         deactivatedBy: req.body.active ? null : req.user.userId
-      }, ...(!req.body.active && { $inc: { sessionGeneration: 1 } }) }, { new: true }).select('username email deactivatedAt approvalPending').lean();
+      }, ...(!req.body.active && { $inc: { sessionGeneration: 1 } }) }, { new: true }).select('username email deactivatedAt').lean();
       if (!account) return res.status(404).json({ message: 'Account not found.' });
       console.info(JSON.stringify({ event: req.body.active ? 'account-reactivated' : 'account-deactivated', actor: String(req.user.userId), target: String(account._id) }));
       res.json(account);
     } catch {
       res.status(503).json({ message: 'Could not update account access.' });
-    }
-  });
-  app.post(`${path}/:id/approve`, auth, requireAdmin, requirePassword, async (req, res) => {
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid account ID.' });
-    try {
-      const result = await User.updateOne({ _id: req.params.id, approvalPending: true }, {
-        $set: { approvalPending: false, approvedAt: new Date(), approvedBy: req.user.userId }
-      });
-      if (!result.matchedCount) return res.status(404).json({ message: 'This account is no longer awaiting approval.' });
-      console.info(JSON.stringify({ event: 'account-approved', actor: String(req.user.userId), target: req.params.id }));
-      res.status(204).end();
-    } catch {
-      res.status(503).json({ message: 'Could not approve this account.' });
     }
   });
 };

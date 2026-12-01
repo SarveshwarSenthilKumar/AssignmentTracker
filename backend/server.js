@@ -80,7 +80,7 @@ const userSchema = new mongoose.Schema({
   friendInviteHash: { type: String, select: false, index: { sparse: true } },
   friendInviteExpiresAt: { type: Date, select: false },
   friendInviteMessage: { type: String, maxlength: 300, select: false },
-  approvalPending: { type: Boolean, default: false },
+  approvalPending: Boolean,
   sessionGeneration: { type: Number, default: 0 },
   deactivatedAt: { type: Date, default: null },
   deactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -556,15 +556,14 @@ app.post('/api/auth/register', async (req, res) => {
 
     const [emailTaken, usernameTaken] = await Promise.all([User.exists({ email }), User.exists({ username })]);
     const conflicts = [];
-    if (emailTaken) conflicts.push('email');
+    if (emailTaken || adminAccess.isReservedEmail(email)) conflicts.push('email');
     if (usernameTaken) conflicts.push('username');
     if (conflicts.length) return registrationConflict(res, conflicts);
 
-    const approvalPending = true;
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({ username, email, password: hashedPassword, approvalPending,termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
+    const user = new User({ username, email, password: hashedPassword, termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
     await user.save();
-    return res.status(201).json({ approvalPending: true, message: 'Account created. An administrator must approve it before you can sign in.' });
+    return res.status(201).json({ message: 'Account created. Sign in to open your workspace.' });
 
   } catch (error) {
     if (error.code === 11000) return registrationConflict(res, Object.keys(error.keyPattern || error.keyValue || {}));
@@ -604,7 +603,6 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     if (user.deactivatedAt) return res.status(403).json({ code: 'ACCOUNT_DEACTIVATED', message: 'This account has been deactivated. Contact the platform operator.' });
-    if (user.approvalPending) return res.status(403).json({ code: 'ACCOUNT_APPROVAL_PENDING', message: 'Your account is awaiting administrator approval.' });
 
     const sessionId = await accountSessions.create(req, res, user);
     res.json({ sessionId, user: serializeSessionUser(user) });
@@ -2433,7 +2431,7 @@ require('./siteRoadmap')(app,authenticateToken,mongoose);
 require('./bugReports')(app,authenticateToken,mongoose);
 require('./featureSuggestions')(app,authenticateToken,mongoose);
 require('./adminPortal')(app,authenticateToken,mongoose);
-require('./accountApproval')(app,authenticateToken,mongoose,resourceLimits);
+require('./adminAccountAccess')(app,authenticateToken,mongoose,resourceLimits);
 
 app.use('/api', (req,res)=>res.status(404).json({message:'API endpoint not found. Restart or redeploy the backend after updating the app.'}));
 app.use(express.static(require('node:path').join(__dirname, '..', 'frontend', 'dist')));

@@ -68,8 +68,8 @@ function createAccountSessions(mongoose, User) {
     const now = new Date();
     const record = await Session.findOne({ ...filter, ...active(now) }).select('-previousHash').lean();
     if (!record) return null;
-    const account = await User.findById(record.user).select('username deactivatedAt approvalPending sessionGeneration').lean();
-    if (!account || account.deactivatedAt || account.approvalPending || (account.sessionGeneration ?? 0) !== record.generation) return null;
+    const account = await User.findById(record.user).select('username deactivatedAt sessionGeneration').lean();
+    if (!account || account.deactivatedAt || (account.sessionGeneration ?? 0) !== record.generation) return null;
     return { record, account };
   }
 
@@ -108,7 +108,7 @@ function createAccountSessions(mongoose, User) {
         const identity = await identify(req);
         if (!identity) return res.status(401).json({ message: 'Invalid or expired token' });
         const user = await User.findById(identity.account._id);
-        if (!user || user.deactivatedAt || user.approvalPending || (user.sessionGeneration ?? 0) !== identity.record.generation) return res.status(401).end();
+        if (!user || user.deactivatedAt || (user.sessionGeneration ?? 0) !== identity.record.generation) return res.status(401).end();
         res.json({ sessionId: String(identity.record._id), user: serializeUser(user) });
       } catch { res.status(503).json({ message: 'Could not verify the session.' }); }
     });

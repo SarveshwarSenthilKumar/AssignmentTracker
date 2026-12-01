@@ -18,7 +18,7 @@ module.exports=function registerFriendSharing(app,auth,{User,PDF,isLocked,collab
     message:{type:String,maxlength:300,default:''}
   },{timestamps:true});
   const Friendship=PDF.db.models.Friendship||PDF.db.model('Friendship',schema);
-  const activeAccount={deactivatedAt:null,approvalPending:{$ne:true}};
+  const activeAccount={deactivatedAt:null};
   const party=id=>({$or:[{sender:id},{recipient:id}]});
   const route=handler=>[auth,async(req,res)=>{
     res.set('Cache-Control','private, no-store');

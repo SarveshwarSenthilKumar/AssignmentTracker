@@ -44,13 +44,13 @@ export default function Auth() {
       })
 
       const data = await readApiJson(response)
-      if (!isLogin && response.ok && data.approvalPending === true) {
+      if (!isLogin && response.ok) {
         setIsLogin(true)
         setPassword('')
         setShowPassword(false)
         setTermsReviewed(false)
         setTermsAccepted(false)
-        setNotice(data.message || 'Account created. An administrator must approve it before you can sign in.')
+        setNotice(data.message || 'Account created. Sign in to open your workspace.')
         return
       }
 

@@ -18,8 +18,8 @@ module.exports=function registerTaskFolderShares(app,auth,{Folder,Todo,User}){
   }];
 
   async function isLocked(folder){
-    const owner=await User.findById(folder.user).select('lockedSections deactivatedAt approvalPending').lean();
-    if(!owner||owner.deactivatedAt||owner.approvalPending)return true;
+    const owner=await User.findById(folder.user).select('lockedSections deactivatedAt').lean();
+    if(!owner||owner.deactivatedAt)return true;
     const locks=new Set(owner.lockedSections);
     if(locks.has('tasks'))return true;
     const seen=new Set();

@@ -110,8 +110,8 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
   app.get('/api/shared-document/:token/live', live(true));
   app.put('/api/shared-document/:token/live', live(true));
   async function isLocked(file) {
-    const owner = await User.findById(file.user).select('lockedSections deactivatedAt approvalPending').lean();
-    if (!owner || owner.deactivatedAt || owner.approvalPending) return true;
+    const owner = await User.findById(file.user).select('lockedSections deactivatedAt').lean();
+    if (!owner || owner.deactivatedAt) return true;
     const locks = new Set(owner.lockedSections);
     if (locks.has('documents') || locks.has(`file:${file._id}`)) return true;
     const seen = new Set();
@@ -166,8 +166,8 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
     if(String(file.user)!==String(req.user.userId))return res.status(403).json({message:'Only the owner can manage document admins.'});
     const {username,enabled}=req.body||{};
     if(typeof username!=='string'||!username.trim()||typeof enabled!=='boolean')return res.status(400).json({message:'Enter a username and choose an admin role.'});
-    const account=await User.findOne({username:username.trim()}).collation({locale:'en',strength:2}).select('username deactivatedAt approvalPending').lean();
-    if(!account||account.deactivatedAt||account.approvalPending)return res.status(404).json({message:'Choose an approved, active account.'});
+    const account=await User.findOne({username:username.trim()}).collation({locale:'en',strength:2}).select('username deactivatedAt').lean();
+    if(!account||account.deactivatedAt)return res.status(404).json({message:'Choose an active account.'});
     if(String(account._id)===String(file.user))return res.status(400).json({message:'The owner already has full document access.'});
     const person=createHash('sha256').update(`${file._id}:account:${account._id}`).digest('hex').slice(0,24);
     if(enabled&&(file.revokedCollaborators||[]).includes(person))return res.status(400).json({message:'This account’s document access was revoked.'});

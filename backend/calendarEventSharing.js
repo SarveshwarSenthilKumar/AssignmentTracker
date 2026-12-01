@@ -140,8 +140,8 @@ module.exports = function registerCalendarEventSharing(app, auth, { User, Calend
     if (!grant) throw new ShareError(409, 'Open the original sharing link to check updates for this copy.');
     const source = await CalendarEntry.findOne({ _id: copy.sharedFromEventId, eventShareHash: grant }).session(session).lean();
     if (!source) throw new ShareError(404, 'The original sharing link is unavailable. Ask the sender for an active link.');
-    const owner = await User.findById(source.user).select('lockedSections deactivatedAt approvalPending').session(session).lean();
-    if (!owner || owner.deactivatedAt || owner.approvalPending || owner.lockedSections?.includes('calendar')) {
+    const owner = await User.findById(source.user).select('lockedSections deactivatedAt').session(session).lean();
+    if (!owner || owner.deactivatedAt || owner.lockedSections?.includes('calendar')) {
       throw new ShareError(403, 'The original event is currently locked or unavailable.');
     }
     const current = values(copy), incoming = values(source);

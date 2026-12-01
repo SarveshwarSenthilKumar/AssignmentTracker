@@ -68,7 +68,7 @@ module.exports=function registerSharedWithMe(app,auth,{PDF,User,PDFFolder,collab
       ]}).select('name originalName mimeType documentKind user pdfFolder updatedAt +documentAdmins +revokedCollaborators +friendShares ' + linkFields).lean();
       if(!files.length)return res.json([]);
       const identity=await collaboratorAccess.identify(req,res,files[0]);
-      const owners=await User.find({_id:{$in:files.map(file=>file.user)}}).select('username lockedSections deactivatedAt approvalPending').lean();
+      const owners=await User.find({_id:{$in:files.map(file=>file.user)}}).select('username lockedSections deactivatedAt').lean();
       const ownerMap=new Map(owners.map(owner=>[String(owner._id),owner]));
       const folders=await PDFFolder.find({user:{$in:owners.map(owner=>owner._id)}}).select('user parentId').lean();
       const folderMap=new Map(folders.map(folder=>[String(folder._id),folder]));
@@ -80,7 +80,7 @@ module.exports=function registerSharedWithMe(app,auth,{PDF,User,PDFFolder,collab
       }
       const available=file=>{
         const owner=ownerMap.get(String(file.user));
-        if(!owner||owner.deactivatedAt||owner.approvalPending)return false;
+        if(!owner||owner.deactivatedAt)return false;
         const locks=new Set(owner.lockedSections||[]),seen=new Set();
         if(locks.has('documents')||locks.has(`file:${file._id}`))return false;
         for(let id=file.pdfFolder;id;){const value=String(id),folder=folderMap.get(value);if(seen.has(value)||locks.has(`documents:${value}`)||!folder||String(folder.user)!==String(file.user))return false;seen.add(value);id=folder.parentId;}

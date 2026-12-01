@@ -26,7 +26,7 @@ async function main() {
       return {
         email,
         username: user?.username || '',
-        status: user ? user.approvalPending ? 'Awaiting account approval' : 'Administrator' : 'No registered account'
+        status: user ? user.approvalPending ? 'Administrator privileges unavailable for this legacy registration' : 'Administrator' : 'No registered account'
       };
     }));
   } catch {

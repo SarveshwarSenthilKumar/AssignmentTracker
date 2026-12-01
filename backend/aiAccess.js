@@ -31,8 +31,8 @@ function registerAIAccess(app,auth,User,accountSessions){
   return feature=>async(req,res,next)=>{
     req.refreshAIAccess = async () => {
       if (!req.accountSession || !await accountSessions.isActive(req.accountSession._id)) return null;
-      const user = await User.findById(req.user.userId).select('aiAccess deactivatedAt approvalPending').lean();
-      return user && !user.deactivatedAt && !user.approvalPending ? normalize(user.aiAccess) : null;
+      const user = await User.findById(req.user.userId).select('aiAccess deactivatedAt').lean();
+      return user && !user.deactivatedAt ? normalize(user.aiAccess) : null;
     };
     try {
       const access = await req.refreshAIAccess();

@@ -3,7 +3,7 @@ import { SHORTCUTS } from '../lib/shortcuts'
 
 const commandShortcut = SHORTCUTS.find(shortcut => shortcut.id === 'commands')?.keys
 const tools = [
-  ['#/admin/approvals', 'Account approvals', 'Review pending registrations and approve access.'],
+  ['#/admin/accounts', 'Account access', 'Search, deactivate, or reactivate accounts.'],
   ['#/admin/stats', 'Advanced statistics', 'View aggregate platform activity and storage statistics.'],
   ['#/admin/bugs', 'Bug reports', 'Review reports, update their status, and respond to users.'],
   ['#/admin/features', 'Feature suggestions', 'Review suggestions, respond, and publish public-safe summaries.'],

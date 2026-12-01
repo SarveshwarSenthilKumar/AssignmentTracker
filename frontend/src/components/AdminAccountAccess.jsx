@@ -50,7 +50,7 @@ export default function AdminAccountAccess({ token, user }) {
     {!accounts && !error && <p role="status">Loading accounts…</p>}
     {accounts?.length === 0 && <p>No matching accounts.</p>}
     <ul className="grid gap-2">{accounts?.map(account => <li key={account._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3">
-      <div className="min-w-0 break-words"><strong>{account.username}</strong><p>{account.email}</p><small>{account.deactivatedAt ? 'Deactivated' : account.approvalPending ? 'Awaiting approval' : 'Active'}</small></div>
+      <div className="min-w-0 break-words"><strong>{account.username}</strong><p>{account.email}</p><small>{account.deactivatedAt ? 'Deactivated' : 'Active'}</small></div>
       <div className="admin-actions"><button type="button" disabled={busy || !currentPassword || account._id === user?.id} onClick={() => change(account)}>{account.deactivatedAt ? 'Reactivate' : 'Deactivate'}</button></div>
     </li>)}</ul>
     {accounts?.length === 100 && <p>Showing up to 100 accounts. Search to narrow the list.</p>}
