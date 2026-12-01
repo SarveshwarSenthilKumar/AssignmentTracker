@@ -4,7 +4,7 @@ const { linkFields, findLink, linkFilter, linkExpired } = require('./documentLin
 
 // Pen previews are ephemeral; annotation changes from other tools are merged
 // into the same document before they are pushed to peers.
-module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken, validId, collaboratorAccess, activity, accountSessions, resourceLimits }) {
+module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken, validId, collaboratorAccess, activity, accountSessions, resourceLimits, workspaceFence }) {
   const sessions = new Map(), rooms = new Map();
   const emit = (session, event) => {
     if (session.res.writableEnded) return;
@@ -167,6 +167,7 @@ module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken,
         if (!Array.isArray(changes) || changes.length > 64 || Buffer.byteLength(JSON.stringify(changes)) > 512 * 1024 || changes.some(change => !change || typeof change.id !== 'string' || change.id.length > 200 || !change.set || typeof change.set !== 'object' || Array.isArray(change.set) || !Array.isArray(change.unset) || !Object.keys(change.set).every(validKey) || !change.unset.every(key => typeof key === 'string' && validKey(key)))) return res.status(400).end();
         const owner = await PDF.findOne(session.filter()).select('user').lean();
         if (!owner) return res.status(404).end();
+        if (!await workspaceFence.hold(req,res,owner.user)) return res.status(409).end();
         if (!await resourceLimits.verifyStorage(req, res, owner.user)) return;
         for (let attempt = 0; attempt < 6; attempt++) {
           const file = await PDF.findOne(session.filter()).select('+editHistory');

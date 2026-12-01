@@ -454,8 +454,7 @@ const pdfFolderSchema = new mongoose.Schema({
 const PDFFolder = mongoose.model('PDFFolder', pdfFolderSchema);
 
 // Auth Middleware
-const accountWrites = new Map();
-const resettingAccounts = new Set();
+const workspaceFence = require('./workspaceWriteFence')(mongoose);
 const policyStatus=require('./policyStatus')({User,mongoose,termsVersion:TERMS_VERSION,privacyVersion:PRIVACY_VERSION});
 const authenticateToken = async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -475,20 +474,10 @@ const authenticateToken = async (req, res, next) => {
       if (req.policyCurrent === false) return res.status(428).json({ code: 'POLICY_ACCEPTANCE_REQUIRED', message: 'Review and accept the current Terms and Conditions and Privacy Policy.' });
       return res.status(503).json({ code: 'POLICY_VERIFICATION_UNAVAILABLE', message: 'Could not verify policy acceptance. Try again shortly.' });
     }
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-      const id = String(user.userId);
-      if (resettingAccounts.has(id)) return res.status(409).json({ message: 'Account reset is in progress. Try again shortly.' });
-      accountWrites.set(id, (accountWrites.get(id) || 0) + 1);
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        const count = (accountWrites.get(id) || 1) - 1;
-        count ? accountWrites.set(id, count) : accountWrites.delete(id);
-      };
-      // Keep a disconnected client's operation counted until its handler responds.
-      const end = res.end;
-      res.end = function (...args) { try { return end.apply(this, args); } finally { finish(); } };
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.route?.path !== '/api/user/reset') {
+      if (!await workspaceFence.hold(req, res, user.userId)) {
+        return res.status(409).json({ message: 'The workspace is busy or being reset. Try again shortly.' });
+      }
     }
     next();
   } catch (error) { next(error); }
@@ -620,7 +609,7 @@ const DetectiveWall=require('./detectiveWalls')(app,authenticateToken,{mongoose}
 require('./globalSearch')(app,authenticateToken,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem,resourceLimits});
 const aiRequests = new Map();
 const aiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
-require('./accountConnections')(app,authenticateToken,{User,mongoose});
+require('./accountConnections')(app,authenticateToken,{User,mongoose,workspaceFence});
 require('./changePassword')(app,authenticateToken,User,accountSessions);
 require('./githubConnection')(app,authenticateToken,{User});
 const requireAIAccess=registerAIAccess(app,authenticateToken,User,accountSessions);
@@ -1017,20 +1006,22 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
 });
 app.post('/api/user/reset', authenticateToken, async (req, res) => {
   const userId = String(req.user.userId);
-  let locked = false;
+  let releaseReset;
   try {
     if (req.body.confirmation !== 'RESET' || typeof req.body.password !== 'string' || !req.body.password || req.body.password.length > 1024) return res.status(400).json({ message: 'Enter your password and type RESET to confirm.' });
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ message: 'Account not found.' });
     if (!await bcrypt.compare(req.body.password, user.password)) return res.status(401).json({ message: 'The password is incorrect. No data was reset.' });
-    if ((accountWrites.get(userId) || 0) !== 1 || resettingAccounts.has(userId)) return res.status(409).json({ message: 'Wait for uploads, saves, and imports to finish, then try the reset again.' });
-    resettingAccounts.add(userId); locked = true;
-    const deleted = await resetAccountWorkspace({ userId, models: { AIApproval:mongoose.models.AIApproval, Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
+    releaseReset = await workspaceFence.acquire(userId, true);
+    if (!releaseReset) return res.status(409).json({ message: 'Wait for uploads, saves, and imports to finish, then try the reset again.' });
+    const deleted = await resetAccountWorkspace({ userId, models: { AccountConnectionState:mongoose.models.AccountConnectionState, AIApproval:mongoose.models.AIApproval, Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
     res.json({ message: 'Account workspace reset.', deleted });
   } catch (error) {
     const unsupported = /Transaction numbers|replica set|mongos/i.test(error.message);
     res.status(503).json({ message: unsupported ? 'Reset requires a MongoDB replica set or Atlas connection. No data was reset.' : 'Reset could not be confirmed. Refresh your workspace before retrying.' });
-  } finally { if (locked) resettingAccounts.delete(userId); }
+  } finally {
+    if (releaseReset) await releaseReset().catch(() => console.error('Could not release a workspace reset fence.'));
+  }
 });
 
 // Get all todos
@@ -1399,7 +1390,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User,accountSessions,policyStatus});
-require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits});
+require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits,workspaceFence});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
 app.get('/api/folders', authenticateToken, async (req, res) => {

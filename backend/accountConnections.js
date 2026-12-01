@@ -15,7 +15,7 @@ async function providerJSON(url,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{const response=await fetch(url,{...options,redirect:'error',signal:controller.signal});const text=await response.text();if(text.length>100000)throw new Error('Provider response too large.');let result;try{result=JSON.parse(text)}catch{throw new Error('Invalid provider response.');}if(!response.ok||result.error)throw new Error('Provider authorization failed.');return result;}finally{clearTimeout(timer);}
 }
-module.exports=function registerAccountConnections(app,auth,{User,mongoose}){
+module.exports=function registerAccountConnections(app,auth,{User,mongoose,workspaceFence}){
   const linkingLinkedIn=new Set();
   const Pending=mongoose.model('AccountConnectionState',new mongoose.Schema({
     hash:{type:String,unique:true,required:true},user:{type:mongoose.Schema.Types.ObjectId,required:true,index:true},provider:{type:String,enum:providers,required:true},browserHash:String,verifier:String,version:Number,expiresAt:{type:Date,expires:0,required:true},
@@ -102,6 +102,7 @@ module.exports=function registerAccountConnections(app,auth,{User,mongoose}){
       const connection={providerId,username,name:String(profile.name||username||'LinkedIn member').slice(0,200),profileUrl:provider==='github'?`https://github.com/${encodeURIComponent(username)}`:null,connectedAt:new Date()};
       // No provider tokens are retained or returned to the browser. This links
       // profile identities; repository access and LinkedIn posting are not requested.
+      if (!await workspaceFence.hold(req, res, pending.user)) return finish(res,provider,'expired');
       const result=await User.updateOne({_id:pending.user,[`socialConnectionVersions.${provider}`]:pending.version},{$set:{[`socialConnections.${provider}`]:connection}});
       return finish(res,provider,result.matchedCount?'connected':'expired');
     }catch{return finish(res,provider,'failed');}

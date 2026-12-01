@@ -25,6 +25,7 @@ async function resetAccountWorkspace({ userId, models, startSession }) {
       if (models.FeatureSuggestion) await models.FeatureSuggestion.deleteMany(owner, {session});
       if (models.BugReport) await models.BugReport.deleteMany(owner, {session});
       if (models.EventAttendance) await models.EventAttendance.deleteMany(owner, {session});
+      if (models.AccountConnectionState) await models.AccountConnectionState.deleteMany(owner, {session});
       if (models.AIApproval) await models.AIApproval.deleteMany(owner, {session});
       if (models.StudyItem) await models.StudyItem.deleteMany(owner, {session});
       if (models.SavedJob) await models.SavedJob.deleteMany(owner, {session});
@@ -38,7 +39,7 @@ async function resetAccountWorkspace({ userId, models, startSession }) {
         await models.Friendship.deleteMany({$or:[{sender:userId},{recipient:userId}]},{session});
         await models.PDF.updateMany({'friendShares.recipient':userId},{$pull:{friendShares:{recipient:userId}}},{session,timestamps:false});
       }
-      const result = await models.User.updateOne({ _id: userId }, { $set: { canvasUrl: null, canvasToken: null, lastCanvasSync: null }, $unset: { canvasTokenEncrypted:1, githubTokenEncrypted:1,'socialConnections.github':1,geminiApiKeyEncrypted: 1, geminiApiKeyLastFour: 1, geminiApiKeyUpdatedAt: 1, workflowLayout: 1, workflowProfiles: 1, bookmarkLibrary:1, savedSearches:1, annotationKits:1, taskSortBy:1, taskSortOrder:1, hiddenCalendarIds: 1, interestedCalendarIds: 1, calendarDayNotes: 1, hideTxstEvents: 1, calendarUniversity: 1, calendarColors: 1, calendarCategories:1 }, $inc: { workflowRevision: 1, bookmarkRevision:1,annotationKitRevision:1,'socialConnectionVersions.github':1 } }, { session });
+      const result = await models.User.updateOne({ _id: userId }, { $set: { canvasUrl: null, canvasToken: null, lastCanvasSync: null }, $unset: { canvasTokenEncrypted:1, githubTokenEncrypted:1,'socialConnections.github':1,'socialConnections.linkedin':1,geminiApiKeyEncrypted: 1, geminiApiKeyLastFour: 1, geminiApiKeyUpdatedAt: 1, workflowLayout: 1, workflowProfiles: 1, bookmarkLibrary:1, savedSearches:1, annotationKits:1, taskSortBy:1, taskSortOrder:1, hiddenCalendarIds: 1, interestedCalendarIds: 1, calendarDayNotes: 1, hideTxstEvents: 1, calendarUniversity: 1, calendarColors: 1, calendarCategories:1 }, $inc: { workflowRevision: 1, bookmarkRevision:1,annotationKitRevision:1,'socialConnectionVersions.github':1,'socialConnectionVersions.linkedin':1 } }, { session });
       if (result.matchedCount !== 1) throw new Error('Account no longer exists.');
     });
     return deleted;
