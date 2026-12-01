@@ -26,8 +26,8 @@ const validId = id => /^[a-f\d]{24}$/i.test(id);
 const editable = file => /\.(md|markdown|txt)$/i.test(file.originalName || '') &&
   /^(text\/plain|text\/markdown|application\/octet-stream)(;|$)/i.test(file.mimeType || '');
 
-module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions, resourceLimits }) {
-  const collaboratorAccess = require('./documentCollaboratorAccess')({ accountSessions });
+module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions, policyStatus, resourceLimits }) {
+  const collaboratorAccess = require('./documentCollaboratorAccess')({ accountSessions, policyStatus });
   const activity = require('./documentActivity')(PDF, User);
   const friends=require('./friendSharing')(app,auth,{User,PDF,collaboratorAccess,isLocked,activity});
   const received=require('./sharedWithMe')(app,auth,{PDF,User,PDFFolder,collaboratorAccess,isLocked,friends,activity});
@@ -43,6 +43,7 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
       if (!link) return res.status(404).json({message:'This document link is unavailable.'});
       if(linkExpired(link))return res.status(410).json({code:'DOCUMENT_LINK_EXPIRED',message:'This document sharing link has expired. Ask the owner or a document admin to extend it.'});
       const identity=await collaboratorAccess.identify(req,res,file);
+      if(identity.ineligible)return res.status(403).json({message:'Sign in and complete any required policy review before opening this link.'});
       if(collaboratorAccess.blocked(file,identity))return res.status(403).json({code:'DOCUMENT_ACCESS_REVOKED',message:'The owner revoked your access to this document.'});
       if (link.role === 'edit' && ['POST', 'PUT'].includes(req.method) && /^\/(?:document\/)?(?:live|annotations|content|pages|text)\/?$/i.test(req.path)) {
         if (await isLocked(file)) return res.status(404).json({ message: 'This editable document link is unavailable.' });

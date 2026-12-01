@@ -52,7 +52,7 @@ module.exports = function registerLiveInk(app, auth, { PDF, isLocked, hashToken,
     const expiresFor = file => shared ? findLink(file, linkHash)?.expiresAt : null;
     try {
       const allowed = async () => {
-        if (actor?.sessionId && !await accountSessions.isActive(actor.sessionId)) return null;
+        if (actor && !await collaboratorAccess.sessionActive(actor)) return null;
         const file = await PDF.findOne(filter()).select('_id user pdfFolder +revokedCollaborators +documentAdmins ' + linkFields).lean();
         if(!file)return null;
         if(!actor)actor=await collaboratorAccess.identify(req,res,file);

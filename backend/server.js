@@ -1399,7 +1399,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User,accountSessions,policyStatus});
-require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,resourceLimits});
+require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
 app.get('/api/folders', authenticateToken, async (req, res) => {
