@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, Shuffle, Sparkles, Upload } from 'lucide-react'
+import { Copy, Download, Shuffle, Sparkles, Upload } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
 import { readApiJson } from '../lib/apiResponse'
-import { decorationLevels, decorationPatterns, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
+import { decorationLevels, decorationPatterns, extractPresentationTranscript, maxDeckMegabytes, quickMakeover, resolveSlideStyle, restylePresentation, slideFonts, slideStyles } from '../lib/presentationRestyler'
 import { slideArtwork } from '../lib/slideArtwork'
 import RestyledSlidePreview from './RestyledSlidePreview'
 import './PresentationRestyler.css'
@@ -24,6 +24,11 @@ export default function PresentationRestyler({ token, aiEnabled }) {
   const [progress, setProgress] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [transcript, setTranscript] = useState(null)
+  const [extracting, setExtracting] = useState(false)
+  const [transcriptError, setTranscriptError] = useState('')
+  const [transcriptStatus, setTranscriptStatus] = useState('')
+  const transcriptText = useRef(null)
   const [brief, setBrief] = useState('')
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
@@ -37,7 +42,7 @@ export default function PresentationRestyler({ token, aiEnabled }) {
     ...custom, level: decoration, boxes: [sampleText], size: sampleSize,
     panel: { x: .66, y: .10, w: .28, h: .80 },
   })
-  const busy = progress !== null || aiBusy
+  const busy = progress !== null || aiBusy || extracting
   const designName = recipe.ai ? 'AI-customized design' : design.label
 
   function changeRecipe(update) {
@@ -54,12 +59,52 @@ export default function PresentationRestyler({ token, aiEnabled }) {
     if (lock.current || !value) return
     setError('')
     setResult(null)
+    setTranscript(null)
+    setTranscriptError('')
+    setTranscriptStatus('')
     if (!/\.pptx$/i.test(value.name) || !value.size || value.size > maxDeckMegabytes * 1024 * 1024) {
       setFile(null)
       setError('Choose a non-empty .pptx file up to ' + maxDeckMegabytes + ' MB.')
       return
     }
     setFile(value)
+  }
+
+  async function extractTranscript() {
+    if (!file || lock.current) return
+    lock.current = true
+    setExtracting(true)
+    setTranscriptError('')
+    setTranscriptStatus('')
+    try {
+      const extracted = await extractPresentationTranscript(file)
+      setTranscript(extracted)
+      setTranscriptStatus(`Transcript ready · ${extracted.slideCount} ${extracted.slideCount === 1 ? 'slide' : 'slides'}`)
+    } catch (failure) {
+      setTranscriptError(failure.message || 'Could not extract the transcript.')
+    } finally {
+      lock.current = false
+      setExtracting(false)
+    }
+  }
+
+  async function copyTranscript() {
+    setTranscriptStatus('')
+    setTranscriptError('')
+    try {
+      await navigator.clipboard.writeText(transcript.text)
+      setTranscriptStatus('Transcript copied.')
+    } catch {
+      transcriptText.current?.focus()
+      transcriptText.current?.select()
+      setTranscriptStatus('Transcript selected. Press Ctrl+C or Command+C to copy.')
+    }
+  }
+
+  async function downloadTranscript() {
+    setTranscriptError('')
+    try { await downloadBlob(new Blob([transcript.text], { type: 'text/plain' }), transcript.name) }
+    catch { setTranscriptError('Could not download the transcript. Try again.') }
   }
 
   async function generate(selected = recipe) {
@@ -138,6 +183,22 @@ export default function PresentationRestyler({ token, aiEnabled }) {
         <input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
           disabled={busy} onChange={event => { chooseFile(event.target.files[0]); event.target.value = '' }}/>
       </label>
+      <details className="slide-restyler-advanced slide-restyler-transcript">
+        <summary>Slide transcript</summary>
+        <p>Extract slide text and speaker notes in presentation order. Embedded audio, video, and images are excluded.</p>
+        {!transcript && <button type="button" disabled={!file || busy} onClick={extractTranscript}>
+          {extracting ? 'Extracting transcript…' : 'Extract transcript'}
+        </button>}
+        {transcript && <>
+          <label>Transcript preview<textarea ref={transcriptText} readOnly rows={9} value={transcript.text}/></label>
+          <div className="slide-restyler-quick-actions">
+            <button type="button" onClick={copyTranscript}><Copy size={16} aria-hidden="true"/>Copy transcript</button>
+            <button type="button" onClick={downloadTranscript}><Download size={16} aria-hidden="true"/>Download TXT</button>
+          </div>
+        </>}
+        <p role="status">{extracting ? 'Reading slide text and speaker notes…' : transcriptStatus}</p>
+        {transcriptError && <p role="alert">{transcriptError}</p>}
+      </details>
       <div className="slide-restyler-quick">
         <label>Design <select value={recipe.ai ? 'ai-custom' : style} disabled={busy} onChange={event => changeRecipe(recipeFor(event.target.value))}>
           {recipe.ai && <option value="ai-custom" disabled>AI-customized design</option>}

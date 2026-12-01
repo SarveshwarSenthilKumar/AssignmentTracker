@@ -59,7 +59,7 @@ function matchingPlaceholder(tree, marker) {
 
 const treeFor = xml => child(child(xml?.documentElement, 'cSld'), 'spTree')
 
-export function createSlidePreview({ readXml, readImage, has, deck, size, style }) {
+export function createPresentationParts({ readXml, has, deck }) {
   const ids = all(deck, presentation, 'sldId').map(node => node.getAttributeNS(relationships, 'id'))
   const cache = new Map()
 
@@ -87,9 +87,19 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
     return { part, xml: await cache.get(part) }
   }
 
-  async function load(index) {
+  async function slidePartAt(index) {
     const slidePart = (await links('ppt/presentation.xml')).find(link => link.type === 'slide' && link.id === ids[index])?.part
     if (!slidePart) throw new Error('Could not locate this slide in the presentation.')
+    return slidePart
+  }
+  return { links, related, slidePartAt }
+}
+
+export function createSlidePreview({ readXml, readImage, has, deck, size, style }) {
+  const { links, related, slidePartAt } = createPresentationParts({ readXml, has, deck })
+
+  async function load(index) {
+    const slidePart = await slidePartAt(index)
     const slide = await readXml(slidePart)
     const layout = await related(slidePart, 'slideLayout')
     const master = await related(layout.part, 'slideMaster')

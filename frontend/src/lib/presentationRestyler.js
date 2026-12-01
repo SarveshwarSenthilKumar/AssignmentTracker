@@ -223,10 +223,7 @@ function restyleSlide(xml, style, size, layouts, context, options) {
   for (const accent of accents) anchor = addAccent(tree, ++id, style.colors, accent, size, anchor)
 }
 
-export async function restylePresentation(file, styleName, decoration, onProgress = () => {}, options = {}) {
-  if (!Object.hasOwn(slideStyles, styleName) || !Object.hasOwn(decorationLevels, decoration)) fail('Choose a slide style and decoration level.')
-  const style = resolveSlideStyle(styleName, options)
-  const pattern = Object.hasOwn(decorationPatterns, options.pattern) ? options.pattern : 'bands'
+async function openPresentation(file) {
   if (!file || !/\.pptx$/i.test(file.name) || !file.size || file.size > maxDeckMegabytes * MB) {
     fail('Choose a PowerPoint .pptx file up to ' + maxDeckMegabytes + ' MB.')
   }
@@ -239,10 +236,62 @@ export async function restylePresentation(file, styleName, decoration, onProgres
     fail('Choose a standard, macro-free .pptx presentation.')
   }
   const deck = await readXml(zip, sizes, 'ppt/presentation.xml')
+  const slideCount = nodes(deck, presentation, 'sldId').length
+  if (!slideCount || slideCount > MAX_SLIDES) fail('Choose a presentation with 1–' + MAX_SLIDES + ' slides.')
+  return { zip, sizes, deck, slideCount }
+}
+
+function transcriptParagraphs(node) {
+  if (!node) return []
+  return nodes(node, drawing, 'p').map(paragraph => [...paragraph.children].map(run => {
+    if (run.namespaceURI !== drawing) return ''
+    if (run.localName === 'br') return '\n'
+    return nodes(run, drawing, 't')[0]?.textContent || ''
+  }).join('').trim()).filter(Boolean)
+}
+
+export async function extractPresentationTranscript(file) {
+  const { zip, sizes, deck, slideCount } = await openPresentation(file)
+  const { createPresentationParts } = await import('./slidePreview')
+  const read = path => readXml(zip, sizes, path)
+  const { slidePartAt, related } = createPresentationParts({ readXml: read, has: path => sizes.has(path), deck })
+  const sections = []
+  let length = 0
+  for (let index = 0; index < slideCount; index++) {
+    const part = await slidePartAt(index)
+    const slide = await read(part)
+    const slideText = transcriptParagraphs(nodes(slide, presentation, 'spTree')[0])
+    const notes = await related(part, 'notesSlide')
+    const speakerNotes = notes.xml ? nodes(notes.xml, presentation, 'sp').flatMap(shape => {
+      const placeholder = nodes(shape, presentation, 'ph')[0]
+      if (placeholder && placeholder.getAttribute('type') !== 'body') return []
+      return transcriptParagraphs(nodes(shape, presentation, 'txBody')[0])
+    }) : []
+    const hidden = ['0', 'false'].includes(slide.documentElement.getAttribute('show'))
+    const section = [
+      'Slide ' + (index + 1) + (hidden ? ' (hidden)' : ''),
+      slideText.join('\n') || '[No slide text]',
+      ...(speakerNotes.length ? ['\nSpeaker notes:', speakerNotes.join('\n')] : []),
+    ].join('\n')
+    length += section.length
+    if (length > 1_000_000) fail('This transcript exceeds one million characters. Split the presentation into smaller decks.')
+    sections.push(section)
+  }
+  return {
+    text: sections.join('\n\n') + '\n',
+    slideCount,
+    name: file.name.replace(/\.pptx$/i, '').slice(0, 175) + ' - transcript.txt',
+  }
+}
+
+export async function restylePresentation(file, styleName, decoration, onProgress = () => {}, options = {}) {
+  if (!Object.hasOwn(slideStyles, styleName) || !Object.hasOwn(decorationLevels, decoration)) fail('Choose a slide style and decoration level.')
+  const style = resolveSlideStyle(styleName, options)
+  const pattern = Object.hasOwn(decorationPatterns, options.pattern) ? options.pattern : 'bands'
+  const { zip, sizes, deck, slideCount } = await openPresentation(file)
   const slidePaths = [...sizes.keys()].filter(name => /^ppt\/slides\/[^/]+\.xml$/.test(name))
   const themePaths = [...sizes.keys()].filter(name => /^ppt\/theme\/[^/]+\.xml$/.test(name))
-  const slideCount = nodes(deck, presentation, 'sldId').length
-  if (!slideCount || slideCount > MAX_SLIDES || slidePaths.length < slideCount ||
+  if (slidePaths.length < slideCount ||
       slidePaths.length > MAX_SLIDES || !themePaths.length || themePaths.length > 40) {
     fail('Choose a presentation with 1–' + MAX_SLIDES + ' slides and a supported PowerPoint theme.')
   }
