@@ -2056,9 +2056,9 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   }
 
   const handleDeletePage = async (targetPage = pageNumber) => {
-    if (!numPages || numPages <= 1 || deletingPageRef.current || insertingRef.current) return
+    if (!numPages || numPages <= 1 || deletingPageRef.current || insertingRef.current || cleanCopyLock.current) return
     handleTextDragEnd(); commitText()
-    if (!await confirmation.ask(`Delete page ${targetPage} and its annotations? This cannot be undone.`, 'Delete page')) return
+    if (!await confirmation.ask(`Delete page ${targetPage} and its annotations? This cannot be undone.`, 'Delete page') || cleanCopyLock.current) return
     deletingPageRef.current = true
     setDeletingPage(true)
     setActionError(null)
@@ -2098,7 +2098,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   }
 
   const handleAddPages = async ({ mode, placement, range = '', files = [], sourcePage = pageNumber, targetIndex }) => {
-    if (!numPages || deletingPageRef.current || insertingRef.current) return false
+    if (!numPages || deletingPageRef.current || insertingRef.current || cleanCopyLock.current) return false
     handleTextDragEnd(); commitText()
     deletingPageRef.current = true; setDeletingPage(true); setActionError(null)
     try {
@@ -2168,20 +2168,48 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     await saveAnnotations()
   }
 
-  const handleCleanCopy=async(includeAnnotations=false)=>{
-    if(cleanCopyLock.current||deletingPageRef.current||insertingRef.current)return
-    cleanCopyLock.current=true;setCopyingClean(true);setActionError(null)
-    try{
-      if (!await confirmation.ask(`Create a copy ${includeAnnotations?'with':'without'} editor annotations and open it?`, 'Create and open copy', { required: true })) return
-      commitText();await saveQueueRef.current
-      if(!await saveAnnotations())throw new Error('Your current edits could not be saved. Retry Save before making a copy.')
-      const response=await documentRequest(`/api/pdfs/${pdfId}/copy`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({includeAnnotations})})
-      const copy=await response.json().catch(()=>({}))
-      if(!response.ok||!copy._id)throw new Error(copy.message||'Could not create a document copy.')
-      if(document.fullscreenElement===editorRootRef.current)await document.exitFullscreen().catch(()=>{})
+  const handleDocumentCopy = async (includeAnnotations = false, firstPage = null) => {
+    const extracting = firstPage !== null
+    if (cleanCopyLock.current || deletingPageRef.current || insertingRef.current) return
+    cleanCopyLock.current = true
+    setCopyingClean(true)
+    setActionError(null)
+    let extractionInProgress = false
+    try {
+      const message = extracting
+        ? `Save pages ${firstPage}–${numPages} with their annotations as a new PDF in this folder? The original keeps all its pages.`
+        : `Create a copy ${includeAnnotations ? 'with' : 'without'} editor annotations and open it?`
+      const label = extracting ? 'Save and open new PDF' : 'Create and open copy'
+      if (!await confirmation.ask(message, label, { required: true })) return
+
+      if (extracting) {
+        extractionInProgress = true
+        setDeletingPage(true)
+        handleTextDragEnd()
+      }
+      commitText()
+      await saveQueueRef.current
+      if (!await saveAnnotations() || (extracting && dirtyRef.current)) {
+        throw new Error('Your current edits could not be saved. Retry Save before creating the new PDF.')
+      }
+      const operation = extracting ? 'extract-pages' : 'copy'
+      const options = extracting ? { firstPage, expectedPageCount: numPages } : { includeAnnotations }
+      const response = await documentRequest(`/api/pdfs/${pdfId}/${operation}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(options)
+      })
+      const copy = await readApiJson(response)
+      if (!response.ok || !copy._id) throw new Error(copy.message || 'Could not create the new document.')
+      if (document.fullscreenElement === editorRootRef.current) await document.exitFullscreen().catch(() => {})
       onCleanCopy?.(copy)
-    }catch(error){setActionError(error.message||'Could not create a document copy.')}
-    finally{cleanCopyLock.current=false;setCopyingClean(false)}
+    } catch (error) {
+      setActionError(error.message || 'Could not create the new document.')
+    } finally {
+      if (extractionInProgress) setDeletingPage(false)
+      cleanCopyLock.current = false
+      setCopyingClean(false)
+    }
   }
 
   const handleDownload = async (format) => {
@@ -2959,7 +2987,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   return (
     <div ref={editorRootRef} style={isWhiteboard?whiteboardAppearanceStyle(boardAppearance,scale):undefined} data-hidden-editor={Object.keys(editorVisibility).filter(key=>!editorVisibility[key]).join(' ')} className={cn("pdf-editor fixed inset-0 bg-slate-950 flex flex-col z-50",focusMode&&"pdf-focus-mode",focusMode&&(showGraph||showNumberLine||showCalculator||showCleanup)&&"pdf-docked-tools",zenMode&&"pdf-zen-mode",isWhiteboard&&"pdf-whiteboard",presenting&&"is-presenting-board","pdf-touch-tracked",fingerScroll&&"pdf-finger-scroll",currentTool==='read'&&'pdf-reading-mode')} role="region" aria-label="Visual document editor" aria-busy={deletingPage} onPointerDownCapture={e => { if (deletingPage && !e.target.closest('.document-access-notice')) { e.preventDefault(); e.stopPropagation() } }} onKeyDownCapture={e => { if (deletingPage && !e.target.closest('.document-access-notice')) { e.preventDefault(); e.stopPropagation() } }}>
-      {deletingPage && <div className="inline-operation-status" role="status"><Loader2 className="animate-spin" size={17} />Updating pages…</div>}
+      {deletingPage && <div className="inline-operation-status" role="status"><Loader2 className="animate-spin" size={17} />{copyingClean ? 'Saving new PDF…' : 'Updating pages…'}</div>}
       {taskNote && <BoardPinTask token={token || shareCredential} kind="whiteboard" boardId={pdfId} note={taskNote}
         beforeSave={saveAnnotations} onClose={() => setTaskNote(null)}
         onCreated={task => { onTaskCreated?.(task); setPinTaskId(task._id) }}/>}
@@ -3003,9 +3031,9 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           canInsert: !!pageBase && pageBase.page === pageNumber && !loading && !inserting && !deletingPage,
         } : null}
         onRuler={()=>{commitText();setRulerGuide(null);setCurrentTool(currentTool==='ruler'?'select':'ruler')}}
-        doc={{whiteboard:isWhiteboard,name:pdfData?.name,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleCleanCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleCleanCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
+        doc={{whiteboard:isWhiteboard,name:pdfData?.name,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
-        pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
+        pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?()=>handleDocumentCopy(true,pageNumber):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
         utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:()=>setShowSettings(previous=>!previous),settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}

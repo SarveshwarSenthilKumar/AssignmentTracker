@@ -151,6 +151,10 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {action(Files,'Side page',view.onReference,{active:view.reference,disabled:!pages.count||pages.busy})}
     <hr/>{action(Plus,'Add blank page after',pages.onAddBlank,{disabled:!pages.canAdd})}
     <p className="pc-menu-note">Import or duplicate pages from Insert → Pages. Drag thumbnails to reorder.</p>
+    {pages.onExtract&&action(Copy,'Save from this page as a new PDF',pages.onExtract,{
+      disabled:pages.current<=1||pages.current>pages.count||pages.busy||doc.copying,
+      detail:pages.current<=1?'Go to page 2 or later to choose a split point.':`Save pages ${pages.current}–${pages.count} with their annotations`
+    })}
     <hr/>{action(Trash2,`Delete page ${pages.current}`,pages.onDelete,{danger:true,disabled:!pages.count||pages.count<=1||pages.busy})}
   </>)
   const utilityMenu=menu('tools','More tools',SlidersHorizontal,<>

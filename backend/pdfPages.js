@@ -30,6 +30,25 @@ async function mergePDFDocuments(files) {
   return { bytes: Buffer.from(await output.save()), annotations };
 }
 
+async function extractPDFPages(bytes, { firstPage, expectedPageCount, annotations = [] }) {
+  const source = await PDFDocument.load(bytes);
+  const count = source.getPageCount();
+  if (count !== expectedPageCount) throw new Error('The PDF page count changed. Reopen the document and try again.');
+  if (!Number.isInteger(firstPage) || firstPage < 2 || firstPage > count) {
+    throw new Error('Choose a starting page after page 1.');
+  }
+
+  const output = await PDFDocument.create();
+  const indices = source.getPageIndices().slice(firstPage - 1);
+  const pages = await output.copyPages(source, indices);
+  for (const page of pages) output.addPage(page);
+
+  const retained = annotations
+    .filter(item => Number.isInteger(item?.page) && item.page >= firstPage && item.page <= count)
+    .map(item => ({ ...item, page: item.page - firstPage + 1 }));
+  return { bytes: Buffer.from(await output.save()), annotations: retained };
+}
+
 async function deletePDFPage(bytes, pageNumber, annotations = []) {
   if (!Number.isInteger(pageNumber) || pageNumber < 1) {
     throw new Error('Choose a valid page number.');
@@ -109,4 +128,4 @@ async function insertPDFPages(bytes, { position, sources = [], range = '', mode 
   return { bytes: Buffer.from(await document.save()), annotations: remaining, numPages: count + added.length, insertedPages: added.length, firstInsertedPage: position + 1 };
 }
 
-module.exports = { deletePDFPage, insertPDFPages, parsePageRange, mergePDFDocuments };
+module.exports = { extractPDFPages, deletePDFPage, insertPDFPages, parsePageRange, mergePDFDocuments };

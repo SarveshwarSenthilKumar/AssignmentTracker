@@ -13,7 +13,7 @@ const shared = /^\/shared-document\/[\w-]{43}(?:\/|$)/i;
 const multipartPaths = /^\/(?:pdfs|documents\/import-onenote|calendar\/(?:import|class-schedule\/import)|jobs\/extract-file|(?:pdf-)?folders\/[^/]+\/attachments)\/?$/i;
 const pdfEdit = /^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43})(?:\/(?:live|document))?\/(?:pages|annotations|content)(?:\/\d+)?\/?$|^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43})\/live\/?$/i;
 const textEdit = /^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43}|shared-folders\/[^/]+\/files\/[^/]+)\/text\/?$/i;
-const storageWrite = /^\/(?:pdfs(?:\/(?:blank-notebook|[^/]+\/(?:copy|clean-copy|content|annotations|text|pages|live(?:\/pages)?)))?|documents\/(?:merge|create-generated)|(?:resumes|cover-letters)\/save-draft|calendar-event-shares\/[^/]+|(?:pdf-)?folders\/[^/]+\/attachments|detective-walls(?:\/[^/]+)?)\/?$/i;
+const storageWrite = /^\/(?:pdfs(?:\/(?:blank-notebook|[^/]+\/(?:copy|clean-copy|extract-pages|content|annotations|text|pages|live(?:\/pages)?)))?|documents\/(?:merge|create-generated)|(?:resumes|cover-letters)\/save-draft|calendar-event-shares\/[^/]+|(?:pdf-)?folders\/[^/]+\/attachments|detective-walls(?:\/[^/]+)?)\/?$/i;
 const aiWork = /^\/(?:assistant\/(?:chat|test)|documents\/generate|presentations\/design|(?:cover-letters|resumes)\/(?:generate|quiz)|calculator\/recognize|(?:pdfs\/[^/]+\/(?:cleanup|recognize-number-line))|study\/(?:answer|practice(?:\/.*)?|[^/]+\/grade)|cold-emails\/generate|jobs\/extract-file|calendar\/class-schedule\/import)\/?$/i;
 const syncWork = /^\/(?:canvas\/(?:test|sync)|jobs\/extract|phone\/(?:reference|compatibility)|calendar\/(?:txst-events\/refresh|sports\/(?:f1|nba|nfl)(?:\/(?:import|teams))?))\/?$/i;
 

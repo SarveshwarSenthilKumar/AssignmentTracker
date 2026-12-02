@@ -15,7 +15,7 @@ const https = require('https');
 const { isIP } = require('node:net');
 const { resolvePublic } = require('./publicNetwork');
 const { documentAction } = require('./documentActions');
-const { deletePDFPage, insertPDFPages, mergePDFDocuments } = require('./pdfPages');
+const { extractPDFPages, deletePDFPage, insertPDFPages, mergePDFDocuments } = require('./pdfPages');
 const {appendHistory}=require('./documentEditHistory');
 const { resetAccountWorkspace } = require('./accountReset');
 const { dependencyChange } = require('./taskDependencies');
@@ -1899,6 +1899,71 @@ app.post('/api/pdfs/:id/copy', authenticateToken, async (req, res) => {
   } catch (error) {
     if (error instanceof DuplicateNameError) return res.status(409).json({ message: error.message });
     res.status(500).json({ message: 'Could not make a copy of this document.' });
+  }
+});
+
+app.post('/api/pdfs/:id/extract-pages', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { firstPage, expectedPageCount } = req.body ?? {};
+  if (!mongoose.isValidObjectId(id) || !Number.isInteger(firstPage) || !Number.isInteger(expectedPageCount) ||
+      firstPage < 2 || firstPage > expectedPageCount) {
+    return res.status(400).json({ message: 'Choose a valid starting page after page 1.' });
+  }
+
+  try {
+    const user = req.user.userId;
+    const account = await User.findById(user).select('lockedSections').lean();
+    if (!account) return res.sendStatus(401);
+    const locks = new Set(account.lockedSections);
+    const lockMessage = 'Remove the applicable document or folder lock before extracting pages.';
+    if (locks.has('documents') || locks.has(`file:${id.toLowerCase()}`)) {
+      return res.status(403).json({ message: lockMessage });
+    }
+
+    const source = await PDF.findOne({ _id: id, user, deletedAt: null })
+      .select('user name originalName mimeType documentKind pdfFolder tags pdfData annotations');
+    if (!source) return res.status(404).json({ message: 'Document not found.' });
+    if (source.documentKind === 'whiteboard' ||
+        (source.mimeType !== 'application/pdf' && !/\.pdf$/i.test(source.originalName || ''))) {
+      return res.status(400).json({ message: 'Only PDF documents support page extraction.' });
+    }
+
+    const seen = new Set();
+    for (let folderId = source.pdfFolder; folderId;) {
+      const key = String(folderId);
+      if (seen.size >= 100 || seen.has(key) || locks.has(`documents:${key}`)) {
+        return res.status(403).json({ message: lockMessage });
+      }
+      seen.add(key);
+      const folder = await PDFFolder.findOne({ _id: folderId, user }).select('parentId').lean();
+      if (!folder) return res.status(409).json({ message: 'The source folder changed. Reopen the document and try again.' });
+      folderId = folder.parentId;
+    }
+
+    let extracted;
+    try {
+      extracted = await extractPDFPages(source.pdfData, { firstPage, expectedPageCount, annotations: source.annotations });
+    } catch {
+      return res.status(422).json({ message: 'Could not extract these pages. Reopen the PDF and check that it is readable and has the same number of pages.' });
+    }
+    if (extracted.bytes.length + Buffer.byteLength(JSON.stringify(extracted.annotations)) > 12 * 1024 * 1024) {
+      return res.status(413).json({ message: 'The extracted PDF and its annotations exceed the 12 MB storage limit.' });
+    }
+
+    const name = await copyName(source, `pages ${firstPage}–${expectedPageCount}`);
+    const filename = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-');
+    const copy = await PDF.create({
+      user, name, originalName: `${filename}.pdf`, mimeType: 'application/pdf',
+      copiedFromName: source.name, pdfFolder: source.pdfFolder, tags: source.tags,
+      pdfData: extracted.bytes, annotations: extracted.annotations
+    });
+    const metadata = copy.toObject();
+    delete metadata.pdfData;
+    delete metadata.originalBackup;
+    res.status(201).json(metadata);
+  } catch (error) {
+    if (error instanceof DuplicateNameError) return res.status(409).json({ message: error.message });
+    res.status(500).json({ message: 'Could not save the extracted pages.' });
   }
 });
 
