@@ -2959,6 +2959,9 @@ function App({onFaviconPage}) {
               fetchPDFs()
             }}
             key={selectedPDF}
+            onMetadataSaved={metadata => setPdfs(previous => previous.map(file =>
+              file._id === metadata._id ? { ...file, ...metadata } : file
+            ))}
             onCleanCopy={(copy, originalUpdatedAt) => {
               setPdfs(previous => [copy, ...previous.map(file =>
                 originalUpdatedAt && file._id === selectedPDF ? { ...file, updatedAt: originalUpdatedAt } : file

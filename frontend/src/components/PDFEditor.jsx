@@ -561,7 +561,7 @@ const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whitebo
 /* ------------------------------------------------------------------ */
 /* Main editor                                                         */
 /* ------------------------------------------------------------------ */
-export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
+export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, onMetadataSaved, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
   const { user } = useAuth()
   const aiEnabled = user?.aiEnabled !== false
   const [showCleanup,setShowCleanup]=useState(false)
@@ -818,6 +818,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [editName, setEditName] = useState('')
   const [pdfFolders, setPdfFolders] = useState(null)
   const [savingMetadata, setSavingMetadata] = useState(false)
+  const metadataSaveLock = useRef(false)
   const [pdfError, setPdfError] = useState(null)
   const [accessDenied,setAccessDenied]=useState(null)
   const [drawingPaths, setDrawingPaths] = useState([])
@@ -1115,7 +1116,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   }, [drawingPaths, saveAnnotations, liveEnabled])
 
   const leave = async (destination) => {
-    if (deletingPageRef.current || insertingRef.current || cleanCopyLock.current) return false
+    if (deletingPageRef.current || insertingRef.current || cleanCopyLock.current || metadataSaveLock.current) return false
     if (!await confirmation.ask('Leave this document? Any pending annotations will be saved before you leave.', 'Leave document', { required: true })) return false
     commitText()
     if (dirtyRef.current || saveStatus === 'saving') {
@@ -1275,29 +1276,38 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     }
   }
 
-  const handleSaveMetadata = async () => {
+  const saveDocumentMetadata = async changes => {
+    if (metadataSaveLock.current) throw new Error('A document change is already being saved.')
+    metadataSaveLock.current = true
     setSavingMetadata(true)
-    setActionError(null)
     try {
       const response = await documentRequest(`/api/pdfs/${pdfId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({
-          name: editName.trim() || pdfData?.name || 'document.pdf',
-          tags: editTags.split(',').map(t => t.trim()).filter(t => t),
-          pdfFolder: editFolder || null
-        })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(changes)
       })
-      if (response.ok) {
-        const data = await response.json()
-        setPdfData(prev => ({ ...prev, ...data, pdfData: prev?.pdfData }))
-        setShowSettings(false)
-      } else { throw new Error('Could not save document settings. Please try again.') }
-    } catch (err) {
-      setActionError(err.message)
-
+      const data = await readApiJson(response)
+      if (!response.ok) throw new Error(data.message || 'Could not save document settings. Please try again.')
+      setPdfData(previous => ({ ...previous, ...data, pdfData: previous?.pdfData }))
+      setEditName(data.name)
+      onMetadataSaved?.({ _id: data._id, name: data.name, tags: data.tags, pdfFolder: data.pdfFolder, updatedAt: data.updatedAt })
     } finally {
+      metadataSaveLock.current = false
       setSavingMetadata(false)
+    }
+  }
+
+  const handleSaveMetadata = async () => {
+    setActionError(null)
+    try {
+      await saveDocumentMetadata({
+        name: editName.trim() || pdfData?.name || 'document.pdf',
+        tags: editTags.split(',').map(tag => tag.trim()).filter(Boolean),
+        pdfFolder: editFolder || null
+      })
+      setShowSettings(false)
+    } catch (error) {
+      setActionError(error.message)
     }
   }
 
@@ -3105,7 +3115,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           canInsert: !!pageBase && pageBase.page === pageNumber && !loading && !inserting && !deletingPage,
         } : null}
         onRuler={()=>{commitText();setRulerGuide(null);setCurrentTool(currentTool==='ruler'?'select':'ruler')}}
-        doc={{whiteboard:isWhiteboard,name:pdfData?.name,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
+        doc={{whiteboard:isWhiteboard,name:pdfData?.name,onRename:token&&!shareToken&&pdfData?.name?name=>saveDocumentMetadata({name}):null,renameDisabled:savingMetadata||deletingPage||inserting,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}

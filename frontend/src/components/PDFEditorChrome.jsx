@@ -1,7 +1,7 @@
 import {StudyPhoneButton} from './StudyPhone'
 import DocumentCopyNote from './DocumentCopyNote'
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react'
-import { FileText, ChevronDown, ChevronLeft, ChevronRight, Pen, Highlighter, Type, Move, Eraser, Undo, Redo, Save, Download, Files, Settings, X, Maximize, Sun, Moon, LineChart, Calculator, Plus, Trash2, RotateCw, ZoomIn, ZoomOut, MessageSquare, SlidersHorizontal, Copy, PanelLeft, Loader2, Minimize2, Maximize2, TextSelect, Ruler, Scissors } from 'lucide-react'
+import { FileText, ChevronDown, ChevronLeft, ChevronRight, Pen, Highlighter, Type, Move, Eraser, Undo, Redo, Save, Download, Files, Settings, X, Maximize, Sun, Moon, LineChart, Calculator, Plus, Trash2, RotateCw, ZoomIn, ZoomOut, MessageSquare, SlidersHorizontal, Copy, PanelLeft, Loader2, Minimize2, Maximize2, TextSelect, Ruler, Scissors, Check } from 'lucide-react'
 import PDFAnnotationKits from './PDFAnnotationKits'
 import PDFEraserControls from './PDFEraserControls'
 import PDFEditorClock from './PDFEditorClock'
@@ -13,6 +13,69 @@ import './PDFEditorChrome.css'
 import { Layers, Palette, Share2 } from 'lucide-react'
 import {openPageFaviconPicker} from '../lib/pageFavicon'
 import {History} from 'lucide-react'
+
+function DocumentName({ name, onRename, disabled }) {
+  const [draft, setDraft] = useState(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const input = useRef(null)
+  const trigger = useRef(null)
+  const restoreFocus = useRef(false)
+  const editing = draft !== null
+
+  useEffect(() => {
+    if (editing) {
+      input.current?.focus()
+      input.current?.select()
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false
+      trigger.current?.focus()
+    }
+  }, [editing])
+
+  const finish = () => {
+    restoreFocus.current = true
+    setDraft(null)
+    setError('')
+  }
+
+  const submit = async event => {
+    event.preventDefault()
+    if (disabled || saving || !draft.trim()) return
+    const nextName = draft.trim()
+    if (nextName === name) { finish(); return }
+    setSaving(true)
+    setError('')
+    try {
+      await onRename(nextName)
+      finish()
+    } catch (failure) {
+      setError(failure.message || 'Could not rename the document.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!onRename) return <strong title={name}>{name || 'Document editor'}</strong>
+  if (!editing) return <button ref={trigger} type="button" className="pc-rename-trigger"
+    aria-label={`Rename ${name}`} title="Rename document" disabled={disabled}
+    onClick={() => setDraft(name)}><strong>{name}</strong></button>
+
+  return <form className="pc-rename-form" onSubmit={submit} data-keep-text-active
+    onKeyDown={event => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!saving) finish()
+    }}>
+    <input ref={input} aria-label="Document name" maxLength={120} value={draft} readOnly={saving}
+      onChange={event => { setDraft(event.target.value); setError('') }} />
+    <button type="submit" aria-label="Save document name" title="Save name"
+      disabled={disabled || saving || !draft.trim()}>{saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}</button>
+    <button type="button" aria-label="Cancel rename" title="Cancel rename" disabled={saving} onClick={finish}><X size={15} /></button>
+    {error && <span className="pc-rename-error" role="alert">{error}</span>}
+  </form>
+}
 
 const annotationTools=[['read','Select text',TextSelect],['pen','Pen',Pen],['highlighter','Highlight',Highlighter],['text','Text',Type],['select','Move',Move],['eraser','Erase',Eraser]]
 
@@ -245,7 +308,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
   const visibleAnnotationTools = annotationTools.filter(([key]) => toolVisible(key))
   return <div ref={root} className={`pdf-chrome is-${toolbarEdge}${view.focus?' is-focus':''}${compact?' is-compact':''}`} data-keep-text-active onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();close();trigger.current?.focus()}}}>
     {!view.focus&&<header className="pc-header">
-      {documentMenu}<div className="pc-file-name"><strong title={doc.name}>{doc.name||'Document editor'}</strong><DocumentCopyNote name={doc.copiedFromName}/><span className={`pc-save-state is-${doc.saveStatus}`} role="status"><i/>{doc.saveStatus==='saving'?'Saving…':doc.saveStatus==='saved'?'Saved':doc.saveStatus==='offline'?'Saved on device':doc.saveStatus==='error'?'Save failed':'Unsaved'}</span></div>
+      {documentMenu}<div className="pc-file-name"><DocumentName name={doc.name} onRename={doc.onRename} disabled={doc.renameDisabled}/><DocumentCopyNote name={doc.copiedFromName}/><span className={`pc-save-state is-${doc.saveStatus}`} role="status"><i/>{doc.saveStatus==='saving'?'Saving…':doc.saveStatus==='saved'?'Saved':doc.saveStatus==='offline'?'Saved on device':doc.saveStatus==='error'?'Save failed':'Unsaved'}</span></div>
       {doc.onShare&&<button type="button" className="pc-button" onClick={doc.onShare} title="Share document"><Share2 size={16}/><span>Share</span></button>}
       {pages.onExtend&&<button type="button" className="pc-button" onClick={pages.onExtend} disabled={!pages.canAdd} title="Add more canvas below"><Plus size={16}/><span>Extend board</span></button>}
       {doc.onHistory&&<button type="button" className="pc-button" onClick={doc.onHistory} title="Edit history"><History size={16}/><span>History</span></button>}
