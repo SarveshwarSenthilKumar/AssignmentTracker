@@ -42,3 +42,46 @@
 .study-grade-result { margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .study-review-actions details { flex: 1 0 100%; }
 .study-review-actions details summary { cursor: pointer; }
+.study-topic-checklist {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+}
+.study-topic-checklist > header, .study-topic-checklist > form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+.study-topic-checklist > header { justify-content: space-between; }
+.study-topic-checklist > header h3 { font-weight: 600; }
+.study-topic-checklist > header p { color: var(--text-secondary); font-size: 0.875rem; }
+.study-topic-checklist > form input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-input);
+  color: var(--text-primary);
+}
+.study-topic-checklist > ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.study-topic-checklist li > label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.study-topic-checklist li > label span { overflow-wrap: anywhere; }
+.study-topic-checklist .is-studied { color: var(--text-secondary); text-decoration: line-through; }
