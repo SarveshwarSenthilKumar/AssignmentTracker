@@ -1,3 +1,4 @@
+import { fileKind } from './lib/documentFormats'
 import PaginatedList from './components/ListPagination'
 import { studyNoteRoute, studyPdfPageRoute } from './lib/studySources'
 import { StudyNoteSource } from './components/StudySources'
@@ -86,10 +87,10 @@ import { cn } from './lib/utils'
 import { useAuth } from './contexts/AuthContext'
 import Auth from './components/Auth'
 
-function deferred(load) {
+function deferred(load, fallback = <p className="py-4 text-center" role="status">Loading...</p>) {
   const Feature = lazy(load)
   return function DeferredFeature(props) {
-    return <Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>
+    return <Suspense fallback={fallback}>
       <Feature {...props} />
     </Suspense>
   }
@@ -118,7 +119,12 @@ const CalendarPage = deferred(() => import('./components/CalendarPage'))
 const TaskVisualization = deferred(() => import('./components/TaskVisualization'))
 const PlatformTutorial = deferred(() => import('./components/PlatformTutorial'))
 const DocumentLibrary = deferred(() => import('./components/DocumentLibrary'))
-const DocumentEditor = deferred(() => import('./components/DocumentEditor'))
+const loadDocumentEditor = () => import('./components/DocumentEditor')
+const DocumentEditor = deferred(loadDocumentEditor,
+  <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-slate-950 text-white" role="status">
+    <Loader2 className="animate-spin" aria-hidden="true" /> Opening document…
+  </div>
+)
 const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
 
 const libraryPages = new Set(['home', 'workspace', 'documents', 'tasks', 'calendar', 'cover-letters', 'prep', 'resumes', 'study', 'whiteboards', 'visualization', 'bookmarks', 'document-discussion'])
@@ -392,6 +398,7 @@ function App({onFaviconPage}) {
     window.addEventListener('beforeunload', confirmExit)
     return () => window.removeEventListener('beforeunload', confirmExit)
   }, [selectedPDF])
+  const pdfOpeningRequest = useRef(null)
   const openDocument = async (id, event) => {
     if (!available('documents')) return false
     if (openInTab(event, documentRoute(id))) return
@@ -399,9 +406,44 @@ function App({onFaviconPage}) {
     if (selectedPDF) {
       await closeEditorForNavigation(selectedPDF, () => setSelectedPDF(id))
     } else {
+      const file = pdfs.find(item => item._id === id)
+      if (page === 'documents' && token && file && fileKind(file.originalName, file.mimeType || '') === 'pdf') {
+        pdfOpeningRequest.current?.controller.abort()
+        const controller = new AbortController()
+        const request = fetch(`/api/pdfs/${id}/live`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal
+        }).then(async response => {
+          const data = await readApiJson(response)
+          return { ok: response.ok, status: response.status, json: async () => data }
+        })
+        // The response can finish before the editor module is ready to consume it.
+        request.catch(() => {})
+        pdfOpeningRequest.current = { id, token, controller, request }
+      }
       setSelectedPDF(id)
     }
   }
+  useEffect(() => {
+    const opening = pdfOpeningRequest.current
+    if (!opening || opening.id !== selectedPDF) return
+    return () => {
+      opening.controller.abort()
+      if (pdfOpeningRequest.current === opening) pdfOpeningRequest.current = null
+    }
+  }, [selectedPDF, token])
+
+  useEffect(() => {
+    if (page !== 'documents' || selectedPDF || !token) return
+    const warm = () => { loadDocumentEditor().catch(() => {}) }
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(warm)
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = window.setTimeout(warm, 250)
+    return () => window.clearTimeout(timer)
+  }, [page, selectedPDF, token])
+
   const [pdfs, setPdfs] = useState([])
   const [pdfFolders, setPdfFolders] = useState([])
   const [selectedPDFFolder, setSelectedPDFFolder] = useState(() => {
@@ -2903,6 +2945,8 @@ function App({onFaviconPage}) {
           const focusPin = available('whiteboards') && pinRoute?.boardId === selectedPDF && pinRoute.page === 'documents' ? pinRoute.noteId : null
           const editor = <DocumentEditor
             documentSummary={pdfs.find(file => file._id === selectedPDF)}
+            openingRequest={pdfOpeningRequest.current?.id === selectedPDF && pdfOpeningRequest.current.token === token
+              ? pdfOpeningRequest.current.request : null}
             onTaskCreated={task=>setTodos(previous=>[task,...previous.filter(item=>item._id!==task._id)])}
             assistantOpen={assistantOpen}
             onToggleAssistant={available('assistant') ? ()=>setAssistantOpen(previous=>!previous) : undefined}

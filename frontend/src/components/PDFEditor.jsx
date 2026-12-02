@@ -561,7 +561,7 @@ const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whitebo
 /* ------------------------------------------------------------------ */
 /* Main editor                                                         */
 /* ------------------------------------------------------------------ */
-export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
+export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
   const { user } = useAuth()
   const aiEnabled = user?.aiEnabled !== false
   const [showCleanup,setShowCleanup]=useState(false)
@@ -661,6 +661,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [loading, setLoading] = useState(true)
   const documentLoad = useRef(null)
   const bootstrapDocument = useRef(initialLiveDocument)
+  const pendingOpen = useRef(openingRequest)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
@@ -1140,9 +1141,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     const { signal } = controller
     try {
       const prepared = initialDocument || bootstrapDocument.current
-      const response = prepared ? { ok: true, json: async () => prepared } : await documentRequest(liveEnabled ? liveUrl : `/api/pdfs/${pdfId}`, {
+      const response = prepared ? { ok: true, json: async () => prepared }
+        : pendingOpen.current ? await pendingOpen.current
+        : await documentRequest(liveEnabled ? liveUrl : `/api/pdfs/${pdfId}`, {
         headers: { 'Authorization': `Bearer ${token}` }, signal
       })
+      if (!signal.aborted) pendingOpen.current = null
       if (response.ok) {
         const data = await response.json()
         if (signal.aborted) return
@@ -1189,7 +1193,10 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       }
     } catch (err) {
 
-      if (!signal.aborted) setPdfError(err.message || 'Failed to fetch PDF')
+      if (!signal.aborted) {
+        pendingOpen.current = null
+        setPdfError(err.message || 'Failed to fetch PDF')
+      }
     } finally {
       if (!signal.aborted) setLoading(false)
     }
