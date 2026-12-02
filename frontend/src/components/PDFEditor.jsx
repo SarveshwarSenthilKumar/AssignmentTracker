@@ -2170,18 +2170,21 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     await saveAnnotations()
   }
 
-  const handleDocumentCopy = async (includeAnnotations = false, firstPage = null) => {
+  const handleDocumentCopy = async (includeAnnotations = false, firstPage = null, removeFromOriginal = false) => {
     const extracting = firstPage !== null
     if (cleanCopyLock.current || deletingPageRef.current || insertingRef.current) return
+    const contentRevision = liveState.current.content
     cleanCopyLock.current = true
     setCopyingClean(true)
     setActionError(null)
     let extractionInProgress = false
     try {
-      const message = extracting
+      const message = removeFromOriginal
+        ? `Move pages ${firstPage}–${numPages} and their annotations to a new PDF? The original will keep pages 1–${firstPage - 1}.`
+        : extracting
         ? `Save pages ${firstPage}–${numPages} with their annotations as a new PDF in this folder? The original keeps all its pages.`
         : `Create a copy ${includeAnnotations ? 'with' : 'without'} editor annotations and open it?`
-      const label = extracting ? 'Save and open new PDF' : 'Create and open copy'
+      const label = removeFromOriginal ? 'Move pages and open new PDF' : extracting ? 'Save and open new PDF' : 'Create and open copy'
       if (!await confirmation.ask(message, label, { required: true })) return
 
       if (extracting) {
@@ -2194,8 +2197,11 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       if (!await saveAnnotations() || (extracting && dirtyRef.current)) {
         throw new Error('Your current edits could not be saved. Retry Save before creating the new PDF.')
       }
+      if (removeFromOriginal && (!contentRevision || contentRevision !== liveState.current.content)) {
+        throw new Error('The original PDF changed. Reopen it before moving pages.')
+      }
       const operation = extracting ? 'extract-pages' : 'copy'
-      const options = extracting ? { firstPage, expectedPageCount: numPages } : { includeAnnotations }
+      const options = extracting ? { firstPage, expectedPageCount: numPages, removeFromOriginal, contentRevision } : { includeAnnotations }
       const response = await documentRequest(`/api/pdfs/${pdfId}/${operation}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -2204,7 +2210,8 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       const copy = await readApiJson(response)
       if (!response.ok || !copy._id) throw new Error(copy.message || 'Could not create the new document.')
       if (document.fullscreenElement === editorRootRef.current) await document.exitFullscreen().catch(() => {})
-      onCleanCopy?.(copy)
+      const { originalUpdatedAt, ...newDocument } = copy
+      onCleanCopy?.(newDocument, originalUpdatedAt)
     } catch (error) {
       setActionError(error.message || 'Could not create the new document.')
     } finally {
@@ -3035,7 +3042,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         onRuler={()=>{commitText();setRulerGuide(null);setCurrentTool(currentTool==='ruler'?'select':'ruler')}}
         doc={{whiteboard:isWhiteboard,name:pdfData?.name,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
-        pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?()=>handleDocumentCopy(true,pageNumber):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
+        pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
         utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:()=>setShowSettings(previous=>!previous),settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}

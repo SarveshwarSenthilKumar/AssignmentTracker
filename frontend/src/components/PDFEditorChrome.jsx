@@ -1,7 +1,7 @@
 import {StudyPhoneButton} from './StudyPhone'
 import DocumentCopyNote from './DocumentCopyNote'
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react'
-import { FileText, ChevronDown, ChevronLeft, ChevronRight, Pen, Highlighter, Type, Move, Eraser, Undo, Redo, Save, Download, Files, Settings, X, Maximize, Sun, Moon, LineChart, Calculator, Plus, Trash2, RotateCw, ZoomIn, ZoomOut, MessageSquare, SlidersHorizontal, Copy, PanelLeft, Loader2, Minimize2, Maximize2, TextSelect, Ruler } from 'lucide-react'
+import { FileText, ChevronDown, ChevronLeft, ChevronRight, Pen, Highlighter, Type, Move, Eraser, Undo, Redo, Save, Download, Files, Settings, X, Maximize, Sun, Moon, LineChart, Calculator, Plus, Trash2, RotateCw, ZoomIn, ZoomOut, MessageSquare, SlidersHorizontal, Copy, PanelLeft, Loader2, Minimize2, Maximize2, TextSelect, Ruler, Scissors } from 'lucide-react'
 import PDFAnnotationKits from './PDFAnnotationKits'
 import PDFEraserControls from './PDFEraserControls'
 import PDFEditorClock from './PDFEditorClock'
@@ -144,6 +144,8 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {action(view.dark?Sun:Moon,view.dark?'Switch to light pages':'Switch to dark pages',view.onDark,{detail:'Display only; exports keep original colors'})}
     {action(Maximize,view.focus?'Exit fullscreen':'Enter fullscreen',view.focus?view.onExitFocus:view.onFocus)}
   </>)
+  const splitRange=pages.current>1&&pages.current<=pages.count?`${pages.current}–${pages.count}`:null
+  const canSplitPages=!!splitRange&&!pages.busy&&!doc.copying
   const pagesMenu=!doc.exportImage&&menu('pages',doc.whiteboard?'Sections':'Pages',Files,<>
     {pages.onExtend&&action(Plus,'Extend whiteboard',pages.onExtend,{disabled:!pages.canAdd,detail:'Add more canvas below · extend again whenever you need more room'})}
     <div className="pc-page-controls">{iconButton(ChevronLeft,'Previous page',()=>pages.onNavigate(pages.current-1),pages.current<=1||pages.busy)}<span>{pages.current} of {pages.count||'…'}</span>{iconButton(ChevronRight,'Next page',()=>pages.onNavigate(pages.current+1),pages.current>=pages.count||pages.busy)}</div>
@@ -151,10 +153,14 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {action(Files,'Side page',view.onReference,{active:view.reference,disabled:!pages.count||pages.busy})}
     <hr/>{action(Plus,'Add blank page after',pages.onAddBlank,{disabled:!pages.canAdd})}
     <p className="pc-menu-note">Import or duplicate pages from Insert → Pages. Drag thumbnails to reorder.</p>
-    {pages.onExtract&&action(Copy,'Save from this page as a new PDF',pages.onExtract,{
-      disabled:pages.current<=1||pages.current>pages.count||pages.busy||doc.copying,
-      detail:pages.current<=1?'Go to page 2 or later to choose a split point.':`Save pages ${pages.current}–${pages.count} with their annotations`
-    })}
+    {pages.onExtract&&<>
+      {action(Copy,'Copy pages to a new PDF',()=>pages.onExtract(false),{
+        disabled:!canSplitPages,detail:splitRange ? `Keep pages ${splitRange} in the original.` : 'Go to page 2 or later.'
+      })}
+      {action(Scissors,'Move pages to a new PDF',()=>pages.onExtract(true),{
+        disabled:!canSplitPages,danger:true,detail:splitRange ? `Remove pages ${splitRange} from the original.` : 'Go to page 2 or later.'
+      })}
+    </>}
     <hr/>{action(Trash2,`Delete page ${pages.current}`,pages.onDelete,{danger:true,disabled:!pages.count||pages.count<=1||pages.busy})}
   </>)
   const utilityMenu=menu('tools','More tools',SlidersHorizontal,<>

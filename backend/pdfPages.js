@@ -30,7 +30,7 @@ async function mergePDFDocuments(files) {
   return { bytes: Buffer.from(await output.save()), annotations };
 }
 
-async function extractPDFPages(bytes, { firstPage, expectedPageCount, annotations = [] }) {
+async function extractPDFPages(bytes, { firstPage, expectedPageCount, annotations = [], removeFromOriginal = false }) {
   const source = await PDFDocument.load(bytes);
   const count = source.getPageCount();
   if (count !== expectedPageCount) throw new Error('The PDF page count changed. Reopen the document and try again.');
@@ -38,15 +38,25 @@ async function extractPDFPages(bytes, { firstPage, expectedPageCount, annotation
     throw new Error('Choose a starting page after page 1.');
   }
 
-  const output = await PDFDocument.create();
-  const indices = source.getPageIndices().slice(firstPage - 1);
-  const pages = await output.copyPages(source, indices);
-  for (const page of pages) output.addPage(page);
-
-  const retained = annotations
-    .filter(item => Number.isInteger(item?.page) && item.page >= firstPage && item.page <= count)
-    .map(item => ({ ...item, page: item.page - firstPage + 1 }));
-  return { bytes: Buffer.from(await output.save()), annotations: retained };
+  const copyPages = async indices => {
+    const output = await PDFDocument.create();
+    for (const page of await output.copyPages(source, indices)) output.addPage(page);
+    return Buffer.from(await output.save());
+  };
+  const indices = source.getPageIndices();
+  const extracted = {
+    bytes: await copyPages(indices.slice(firstPage - 1)),
+    annotations: annotations
+      .filter(item => Number.isInteger(item?.page) && item.page >= firstPage && item.page <= count)
+      .map(item => ({ ...item, page: item.page - firstPage + 1 }))
+  };
+  if (removeFromOriginal) {
+    extracted.remaining = {
+      bytes: await copyPages(indices.slice(0, firstPage - 1)),
+      annotations: annotations.filter(item => (item?.page ?? 1) < firstPage)
+    };
+  }
+  return extracted;
 }
 
 async function deletePDFPage(bytes, pageNumber, annotations = []) {

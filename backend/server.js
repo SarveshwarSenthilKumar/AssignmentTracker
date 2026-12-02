@@ -17,6 +17,7 @@ const { resolvePublic } = require('./publicNetwork');
 const { documentAction } = require('./documentActions');
 const { extractPDFPages, deletePDFPage, insertPDFPages, mergePDFDocuments } = require('./pdfPages');
 const {appendHistory}=require('./documentEditHistory');
+const { presentationMatch } = require('./boardPresentation');
 const { resetAccountWorkspace } = require('./accountReset');
 const { dependencyChange } = require('./taskDependencies');
 const { calendarEntry, validDay: validCalendarDay } = require('./calendarEntries');
@@ -31,7 +32,7 @@ const { canvasIdentity, canvasTaskFields } = require('./canvasTasks');
 const { assignmentDetails, assignmentEstimate } = require('./canvasAssignmentEstimate');
 const { assistantRequest, workspaceContext, responsePayload, responseText, responseSources } = require('./assistant');
 const { diagnostic, AssistantAPIError, safeMessage } = require('./assistantDiagnostics');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { createAssistantCredentials } = require('./assistantCredentials');
 const { registerWorkspaceSettings, NAVIGATION_PAGES } = require('./workspaceSettings');
 const { AssistantConversation, registerConversationRoutes, prepareConversation, finishConversation } = require('./assistantConversations');
@@ -1904,10 +1905,15 @@ app.post('/api/pdfs/:id/copy', authenticateToken, async (req, res) => {
 
 app.post('/api/pdfs/:id/extract-pages', authenticateToken, async (req, res) => {
   const { id } = req.params;
-  const { firstPage, expectedPageCount } = req.body ?? {};
+  const { firstPage, expectedPageCount, removeFromOriginal = false, contentRevision } = req.body ?? {};
   if (!mongoose.isValidObjectId(id) || !Number.isInteger(firstPage) || !Number.isInteger(expectedPageCount) ||
       firstPage < 2 || firstPage > expectedPageCount) {
     return res.status(400).json({ message: 'Choose a valid starting page after page 1.' });
+  }
+
+  if (typeof removeFromOriginal !== 'boolean' ||
+      (removeFromOriginal && (typeof contentRevision !== 'string' || !/^[a-f\d]{64}$/.test(contentRevision)))) {
+    return res.status(400).json({ message: 'Reopen the PDF before moving pages from it.' });
   }
 
   try {
@@ -1921,7 +1927,7 @@ app.post('/api/pdfs/:id/extract-pages', authenticateToken, async (req, res) => {
     }
 
     const source = await PDF.findOne({ _id: id, user, deletedAt: null })
-      .select('user name originalName mimeType documentKind pdfFolder tags pdfData annotations');
+      .select('user name originalName mimeType documentKind pdfFolder tags pdfData annotations updatedAt +editHistory +presentationStops +presentationRevision');
     if (!source) return res.status(404).json({ message: 'Document not found.' });
     if (source.documentKind === 'whiteboard' ||
         (source.mimeType !== 'application/pdf' && !/\.pdf$/i.test(source.originalName || ''))) {
@@ -1940,9 +1946,14 @@ app.post('/api/pdfs/:id/extract-pages', authenticateToken, async (req, res) => {
       folderId = folder.parentId;
     }
 
+    const conflictMessage = 'The original PDF changed. Reopen it before moving pages.';
+    if (removeFromOriginal && createHash('sha256').update(source.pdfData).digest('hex') !== contentRevision) {
+      return res.status(409).json({ message: conflictMessage });
+    }
+
     let extracted;
     try {
-      extracted = await extractPDFPages(source.pdfData, { firstPage, expectedPageCount, annotations: source.annotations });
+      extracted = await extractPDFPages(source.pdfData, { firstPage, expectedPageCount, annotations: source.annotations, removeFromOriginal });
     } catch {
       return res.status(422).json({ message: 'Could not extract these pages. Reopen the PDF and check that it is readable and has the same number of pages.' });
     }
@@ -1952,12 +1963,41 @@ app.post('/api/pdfs/:id/extract-pages', authenticateToken, async (req, res) => {
 
     const name = await copyName(source, `pages ${firstPage}–${expectedPageCount}`);
     const filename = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-');
-    const copy = await PDF.create({
+    const fields = {
       user, name, originalName: `${filename}.pdf`, mimeType: 'application/pdf',
       copiedFromName: source.name, pdfFolder: source.pdfFolder, tags: source.tags,
       pdfData: extracted.bytes, annotations: extracted.annotations
-    });
+    };
+    let originalUpdatedAt;
+    let copy;
+    if (removeFromOriginal) {
+      const { bytes: pdfData, annotations } = extracted.remaining;
+      const revision = source.presentationRevision || 0;
+      const editHistory = appendHistory(source, req.user, {
+        pdfData, annotations, action: 'Moved pages to a new PDF', pages: [firstPage, expectedPageCount]
+      });
+      copy = await mongoose.connection.transaction(async session => {
+        originalUpdatedAt = new Date();
+        const updated = await PDF.updateOne({
+          _id: id, user, deletedAt: null, updatedAt: source.updatedAt,
+          pdfFolder: source.pdfFolder ?? null,
+          ...presentationMatch(revision)
+        }, { $set: {
+          pdfData, annotations, editHistory, updatedAt: originalUpdatedAt,
+          presentationStops: (source.presentationStops || []).filter(stop => stop.page < firstPage),
+          presentationRevision: revision + 1
+        } }, { session, runValidators: true });
+        if (!updated.matchedCount) return null;
+        const newDocument = new PDF(fields);
+        await newDocument.save({ session });
+        return newDocument;
+      });
+      if (!copy) return res.status(409).json({ message: conflictMessage });
+    } else {
+      copy = await PDF.create(fields);
+    }
     const metadata = copy.toObject();
+    if (originalUpdatedAt) metadata.originalUpdatedAt = originalUpdatedAt;
     delete metadata.pdfData;
     delete metadata.originalBackup;
     res.status(201).json(metadata);

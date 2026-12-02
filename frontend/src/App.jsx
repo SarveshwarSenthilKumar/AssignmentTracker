@@ -2914,7 +2914,12 @@ function App({onFaviconPage}) {
               fetchPDFs()
             }}
             key={selectedPDF}
-            onCleanCopy={copy=>{setPdfs(previous=>[copy,...previous]);setSelectedPDF(copy._id)}}
+            onCleanCopy={(copy, originalUpdatedAt) => {
+              setPdfs(previous => [copy, ...previous.map(file =>
+                originalUpdatedAt && file._id === selectedPDF ? { ...file, updatedAt: originalUpdatedAt } : file
+              )])
+              setSelectedPDF(copy._id)
+            }}
             renderFolderNavigation={(leave, disabled) => (
               <DocumentFolderNavigation
                 documentId={selectedPDF}
