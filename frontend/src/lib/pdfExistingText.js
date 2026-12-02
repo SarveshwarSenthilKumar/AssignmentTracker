@@ -12,6 +12,8 @@ export async function existingTextRuns(page, pdfjs, file) {
   const [content,operators,embedded]=await Promise.all([page.getTextContent(),page.getOperatorList(),loadPageFontStyles(file,page.pageNumber-1).catch(()=>new Map())])
   const viewport = page.getViewport({ scale: 1 }),paints=[],stack=[]
   let state={font:'',color:'#000000',charSpacing:0,opacity:1,fontSize:12},paintIndex=0
+  const compact = value => value.replace(/\s/g, '')
+  const context = document.createElement('canvas').getContext('2d')
   const hex=values=>'#'+Array.from(values).slice(0,3).map(value=>Math.max(0,Math.min(255,Math.round(value))).toString(16).padStart(2,'0')).join('')
   for(let index=0;index<operators.fnArray.length;index++){
     const op=operators.fnArray[index],args=operators.argsArray[index]||[],OPS=pdfjs.OPS
@@ -22,7 +24,7 @@ export async function existingTextRuns(page, pdfjs, file) {
     else if(op===OPS.setFillGray)state={...state,color:hex([args[0]*255,args[0]*255,args[0]*255])}
     else if(op===OPS.setCharSpacing)state={...state,charSpacing:args[0]}
     else if(op===OPS.setGState){for(const [key,value]of args[0]||[])if(key==='ca')state={...state,opacity:value}}
-    else if(op===OPS.showText||op===OPS.showSpacedText){const text=(args[0]||[]).map(glyph=>typeof glyph==='object'?glyph?.unicode||'':'').join('');if(text.trim())paints.push({...state,text})}
+    else if(op===OPS.showText||op===OPS.showSpacedText){const text=(args[0]||[]).map(glyph=>typeof glyph==='object'?glyph?.unicode||'':'').join('');if(text.trim())paints.push({...state,text:compact(text)})}
   }
   const runs=(await Promise.all(content.items.map(async (item, index) => {
     if (!item.str?.trim() || !item.transform) return []
@@ -36,9 +38,15 @@ export async function existingTextRuns(page, pdfjs, file) {
     const ascent = Number.isFinite(style.ascent) ? style.ascent : Number.isFinite(style.descent) ? 1 + style.descent : .8
     const width = Math.max(1, item.width * viewport.scale)
     let paint=paints[paintIndex]
-    const compact=value=>value.replace(/\s/g,'')
-    const match=paints.findIndex((entry,i)=>i>=paintIndex&&entry.font===item.fontName&&(compact(entry.text).includes(compact(item.str))||compact(item.str).includes(compact(entry.text))))
-    if(match>=0){paint=paints[match];paintIndex=match+1}
+    const text = compact(item.str)
+    for (let index = paintIndex; index < paints.length; index++) {
+      const entry = paints[index]
+      if (entry.font === item.fontName && (entry.text.includes(text) || text.includes(entry.text))) {
+        paint = entry
+        paintIndex = index + 1
+        break
+      }
+    }
     if(paint?.font!==item.fontName)paint=null
     let nativeFont
     try{nativeFont=page.commonObjs.get(item.fontName)}catch{}
@@ -49,7 +57,6 @@ export async function existingTextRuns(page, pdfjs, file) {
     const textStyle={fontName,fontFamily:face?`"${face}"`:detected.fontFamily,detectedFamily:detected.family,fontCategory:detected.generic,fontWeight,replacementFont:face&&replacementFont?replacementFont:undefined,embedded:!!originalFace,approximate:!originalFace&&!/^(Helvetica|Times-Roman|Times-Bold|Times-Italic|Times-BoldItalic|Courier)(-|$)/i.test(fontName),bold,italic,letterSpacing:(paint?.charSpacing||0)*height/(paint?.fontSize||height),opacity:paint?.opacity??1}
     textStyle.pdfFontId=item.fontName
     textStyle.pdfHorizontalScale=Math.hypot(transform[0],transform[1])/height
-    const canvas=document.createElement('canvas'),context=canvas.getContext('2d')
     context.font=`${face?'normal':italic?'italic':'normal'} ${face?'400':fontWeight} ${height}px ${textStyle.fontFamily}`
     const measured=context.measureText(item.str),natural=measured.width+textStyle.letterSpacing*Math.max(0,item.str.length-1)
     textStyle.horizontalScale=natural>0?width/natural:1

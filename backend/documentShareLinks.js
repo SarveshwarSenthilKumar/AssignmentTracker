@@ -26,7 +26,7 @@ const validId = id => /^[a-f\d]{24}$/i.test(id);
 const editable = file => /\.(md|markdown|txt)$/i.test(file.originalName || '') &&
   /^(text\/plain|text\/markdown|application\/octet-stream)(;|$)/i.test(file.mimeType || '');
 
-module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions, policyStatus, resourceLimits, workspaceFence }) {
+module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDFFolder, Todo, Folder, DetectiveWall, accountSessions, policyStatus, resourceLimits, workspaceFence, sendOwnerDocument }) {
   const collaboratorAccess = require('./documentCollaboratorAccess')({ accountSessions, policyStatus });
   const activity = require('./documentActivity')(PDF, User);
   const friends=require('./friendSharing')(app,auth,{User,PDF,collaboratorAccess,isLocked,activity});
@@ -66,16 +66,18 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
   const editorRevision=(file,annotations,bytes=file.pdfData)=>createHash('sha256').update(bytes)
     .update(JSON.stringify(annotations)).update(file.whiteboardAppearance?JSON.stringify(file.whiteboardAppearance):'').digest('hex');
   const normalized = annotations => (annotations || []).map((item, index) => item.id ? item : { ...item, id: `legacy-${index}-${createHash('sha256').update(JSON.stringify(item)).digest('hex').slice(0, 16)}` });
-  const live = shared => async (req, res) => {
+  const live = (shared, bootstrap = false) => async (req, res) => {
     res.set({ 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' });
     if (shared ? !/^[A-Za-z0-9_-]{43}$/.test(req.params.token) : !validId(req.params.id)) return res.status(404).json({ message: 'Document unavailable.' });
-    const filter = shared ? { deletedAt: null, ...sharedAccess(req, true) } : { _id: req.params.id, user: req.user.userId, deletedAt: null };
+    const filter = shared ? { deletedAt: null, ...sharedAccess(req, true) } : { _id: req.params.id, user: req.user.userId, ...(!bootstrap && { deletedAt: null }) };
     try {
       for (let attempt = 0; attempt < 6; attempt++) {
-        const query = PDF.findOne(filter).select('-originalBackup');
+        const query = PDF.findOne(filter);
+        if (!bootstrap) query.select('-originalBackup');
         if (req.method === 'PUT') query.select('+editHistory');
         const file = await query;
-        if (!file || await isLocked(file)) return res.status(404).json({ message: 'This document or editor link is unavailable.' });
+        if (bootstrap && file && !isPDF(file)) return sendOwnerDocument(res, file);
+        if (!file || file.deletedAt || await isLocked(file)) return res.status(404).json({ message: 'This document or editor link is unavailable.' });
         const content = contentRevision(file);
         let annotations = normalized(file.annotations);
         if (req.method === 'PUT') {
@@ -104,13 +106,19 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
         }
         const revision = editorRevision(file,annotations);
         res.set('X-Share-Revision', revision);
+        if (bootstrap) res.set('X-PDF-Editor-Bootstrap', '1');
         if (req.method === 'GET' && req.query.revision === revision && req.query.contentRevision === content) return res.status(204).end();
         return res.json({ _id: file._id, name: file.name, documentKind:file.documentKind, copiedFromName:file.copiedFromName, originalName: file.originalName, mimeType: file.mimeType, tags: file.tags, whiteboardAppearance:file.whiteboardAppearance, annotations, contentRevision: content, revision, ...(shared ? {} : { pdfFolder: file.pdfFolder }),
+          ...(bootstrap && { updatedAt: file.updatedAt }),
           ...(req.method === 'GET' && req.query.contentRevision !== content && { pdfData: file.pdfData.toString('base64') }) });
       }
       res.status(409).json({ message: 'Other edits are arriving. Retrying will merge your changes.' });
     } catch { res.status(503).json({ message: 'Live synchronization is temporarily unavailable. Your local edits are retained.' }); }
   };
+  app.get('/api/pdfs/:id', (req, res, next) => {
+    if (req.get('X-Document-Editor') === '1') return next();
+    next('route');
+  }, auth, live(false, true));
   app.get('/api/pdfs/:id/live', auth, live(false));
   app.put('/api/pdfs/:id/live', auth, live(false));
   app.get('/api/shared-document/:token/live', live(true));

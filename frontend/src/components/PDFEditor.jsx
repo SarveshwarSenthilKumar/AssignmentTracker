@@ -561,7 +561,7 @@ const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whitebo
 /* ------------------------------------------------------------------ */
 /* Main editor                                                         */
 /* ------------------------------------------------------------------ */
-export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
+export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
   const { user } = useAuth()
   const aiEnabled = user?.aiEnabled !== false
   const [showCleanup,setShowCleanup]=useState(false)
@@ -602,6 +602,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   useDocumentTabTitle(pdfData?.name)
   const [pdfFile, setPdfFile] = useState(null)
   const [loadedPdf, setLoadedPdf] = useState(null)
+  const [paintedFile, setPaintedFile] = useState(null)
   const [numPages, setNumPages] = useState(null)
   const [pageNumber, setPageNumber] = useState(1)
   const [showReference,setShowReference]=useState(false),[referencePage,setReferencePage]=useState(1)
@@ -623,6 +624,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   useEffect(()=>{try{localStorage.setItem('pdf-auto-straight-lines',String(autoStraightLines))}catch{}},[autoStraightLines])
   const [existingRuns,setExistingRuns]=useState({page:null,items:[]})
   const textLoadGeneration=useRef(0)
+  const editableTextCache = useRef(new WeakMap())
   const [baseColor, setCurrentColor] = useState('#000000')
   const [activeKit, setActiveKit] = useState(null)
   const [kitBrushes, setKitBrushes] = useState({})
@@ -658,6 +660,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [activeTextId, setActiveTextId] = useState(null)
   const [loading, setLoading] = useState(true)
   const documentLoad = useRef(null)
+  const bootstrapDocument = useRef(initialLiveDocument)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
@@ -1136,12 +1139,14 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     documentLoad.current = controller
     const { signal } = controller
     try {
-      const response = initialDocument ? { ok: true, json: async () => initialDocument } : await documentRequest(liveEnabled ? liveUrl : `/api/pdfs/${pdfId}`, {
+      const prepared = initialDocument || bootstrapDocument.current
+      const response = prepared ? { ok: true, json: async () => prepared } : await documentRequest(liveEnabled ? liveUrl : `/api/pdfs/${pdfId}`, {
         headers: { 'Authorization': `Bearer ${token}` }, signal
       })
       if (response.ok) {
         const data = await response.json()
         if (signal.aborted) return
+        bootstrapDocument.current = null
         if (liveEnabled) {
           liveState.current = { annotations: data.annotations || [], content: data.contentRevision, busy: false, ready: false }
           sharedRevision.current = data.revision
@@ -1149,14 +1154,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         setPdfData(data)
         if(data.documentKind==='whiteboard'||data.tags?.includes('handwritten-notebook'))setCurrentTool('pen')
 
-        let fontFile
         if (data.pdfData) {
           try {
             const byteCharacters = atob(data.pdfData)
             const bytes = new Uint8Array(byteCharacters.length)
             for (let i = 0; i < byteCharacters.length; i++) bytes[i] = byteCharacters.charCodeAt(i)
-            fontFile = new File([bytes], data.name || 'document.pdf', { type: 'application/pdf' })
-            setPdfFile(fontFile)
+            setPdfFile(new File([bytes], data.name || 'document.pdf', { type: 'application/pdf' }))
           } catch (err) {
 
             setPdfError('Failed to process PDF data')
@@ -1170,21 +1173,6 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           }
           return item
         })
-        // Saved font-family names refer to dynamically registered FontFaces.
-        // Reload the actual PDF font programs before displaying saved text.
-        for(const item of loaded)if(item.textStyle&&!item.textStyle.embedded&&!item.textStyle.fontData){const asset=matchingFontAsset(item.textStyle.fontName);if(asset)item.textStyle={...item.textStyle,replacementFont:asset}}
-        if(fontFile){
-          const pages=[...new Set(loaded.filter(item=>item.textStyle?.embedded).map(item=>(item.page||1)-1))]
-          const fonts=new Map(await Promise.all(pages.map(async index=>[index,await loadPageFontStyles(fontFile,index)])))
-          for(const item of loaded)if(item.textStyle?.fontData||item.textStyle?.replacementFont){
-            const face=await replacementFontFace(item.textStyle).catch(()=>null);if(face)item.textStyle={...item.textStyle,fontFamily:`"${face}"`}
-          }else if(item.textStyle?.embedded){
-            const face=fonts.get((item.page||1)-1)?.get(fontKey(item.textStyle.fontName))
-            if(face)item.textStyle={...item.textStyle,fontFamily:`"${face}"`}
-            else setActionError(`The original font ${item.textStyle.fontName} could not be loaded for this preview. The saved font data has been retained.`)
-          }
-        }
-        if (signal.aborted) return
         updatePaths(loaded, { silent: true })
         if (liveEnabled) liveState.current.ready = true
         dirtyRef.current = false
@@ -1320,13 +1308,65 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const onPageLoadSuccess = (page) => {
     selectablePage.current=page
     calculationPage.current=page
-    const generation=++textLoadGeneration.current
-    setExistingRuns({page:page.pageNumber,items:[],loading:true})
-    existingTextRuns(page,pdfjs,pdfFile).then(items=>{if(generation===textLoadGeneration.current)setExistingRuns({page:page.pageNumber,items})}).catch(()=>{if(generation===textLoadGeneration.current)setExistingRuns({page:page.pageNumber,items:[],failed:true})})
     // Viewport at scale 1 honours the page's own /Rotate, matching what is displayed
     const vp = page.getViewport({ scale: 1 })
     setPageBase({ page: page.pageNumber, w: vp.width, h: vp.height, rotation: page.rotate || 0 })
   }
+
+  const onMainPageRendered = () => setPaintedFile(pdfFile)
+
+  useEffect(() => {
+    if (!pdfFile || paintedFile !== pdfFile || loading || pdfError) return
+    let cancelled = false
+    const paths = pathsRef.current.filter(item => item.textStyle)
+    const restoreFonts = async () => {
+      const styles = new Map()
+      await Promise.all(paths.map(async item => {
+        const original = item.textStyle
+        const asset = !original.embedded && !original.fontData && matchingFontAsset(original.fontName)
+        const style = asset ? { ...original, replacementFont: asset } : original
+        const family = style.fontData || style.replacementFont
+          ? await replacementFontFace(style).catch(() => null)
+          : style.embedded
+            ? (await loadPageFontStyles(pdfFile, (item.page || 1) - 1).catch(() => new Map())).get(fontKey(style.fontName))
+            : null
+        if (family) styles.set(item.id, { original, updated: { ...style, fontFamily: `"${family}"` } })
+      }))
+      if (cancelled || !styles.size) return
+      updatePaths(current => current.map(item => {
+        const font = styles.get(item.id)
+        return font && font.original === item.textStyle ? { ...item, textStyle: font.updated } : item
+      }), { silent: true })
+    }
+    const frame = requestAnimationFrame(() => { void restoreFonts() })
+    return () => { cancelled = true; cancelAnimationFrame(frame) }
+  }, [pdfFile, paintedFile, loading, pdfError, updatePaths])
+
+  const needsEditableText = currentTool === 'text' || assistantOpen
+  useEffect(() => {
+    const page = selectablePage.current
+    if (!needsEditableText || !pdfFile || paintedFile !== pdfFile || pageBase?.page !== pageNumber ||
+        page?.pageNumber !== pageNumber) return
+    const generation = ++textLoadGeneration.current
+    setExistingRuns({ page: pageNumber, items: [], loading: true })
+    let pages = editableTextCache.current.get(pdfFile)
+    if (!pages) {
+      pages = new Map()
+      editableTextCache.current.set(pdfFile, pages)
+    }
+    if (!pages.has(pageNumber)) {
+      pages.set(pageNumber, existingTextRuns(page, pdfjs, pdfFile).catch(error => {
+        pages.delete(pageNumber)
+        throw error
+      }))
+    }
+    pages.get(pageNumber).then(items => {
+      if (generation === textLoadGeneration.current) setExistingRuns({ page: pageNumber, items })
+    }).catch(() => {
+      if (generation === textLoadGeneration.current) setExistingRuns({ page: pageNumber, items: [], failed: true })
+    })
+    return () => { textLoadGeneration.current++ }
+  }, [needsEditableText, pdfFile, paintedFile, pageBase?.page, pageNumber])
 
   useEffect(() => {
     if (!pageBase || !viewerRef.current || initialFitRef.current) return
@@ -2823,7 +2863,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     currentTool === 'text'||currentTool==='read' ? 'text' : currentTool === 'eraser' ? 'cell' : 'crosshair'
   const pageItems=pageIndex.get(pageNumber)||EMPTY_PAGE_ITEMS
 
-  const thumbnailPdf = loadedPdf?.file === pdfFile && loadedPdf?.continuousView === continuousView
+  const thumbnailPdf = paintedFile === pdfFile && loadedPdf?.file === pdfFile && loadedPdf?.continuousView === continuousView
     ? loadedPdf.pdf
     : null
   const activePageView = (
@@ -2849,6 +2889,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
                   renderTextLayer={false}
                   renderAnnotationLayer={false}
                   onLoadSuccess={onPageLoadSuccess}
+                  onRenderSuccess={onMainPageRendered}
                   loading={<div className="text-white">Loading page...</div>}
                   error={<div className="text-red-400">Failed to load page</div>}
                   className="bg-white"
@@ -3147,7 +3188,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
               <button onClick={() => { setPdfError(null); setLoading(true); fetchPDF() }} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white">Retry loading</button>
             </div>
           ) : pdfFile ? (
-            continuousView&&!exportImage ? <PDFContinuousView onExtend={isWhiteboard?extendWhiteboard:null} extending={deletingPage||inserting} reading={currentTool==='read'} key={pdfId} file={pdfFile} count={numPages} currentPage={pageNumber} activePage={activePageView} activePageReady={ready} scale={scale} rotation={rotation} fallback={pageBase||(isWhiteboard?WHITEBOARD_PAGE_SIZE:null)} byPage={previewPageIndex} onActivate={activateContinuousPage} onPageReady={onPageLoadSuccess} onDocumentReady={onDocumentLoadSuccess} onDocumentError={onDocumentLoadError} usePressure={usePressure} viewer={viewerRef}/> : activePageView
+            continuousView&&!exportImage ? <PDFContinuousView onExtend={isWhiteboard?extendWhiteboard:null} extending={deletingPage||inserting} reading={currentTool==='read'} key={pdfId} file={pdfFile} count={numPages} currentPage={pageNumber} activePage={activePageView} activePageReady={ready} scale={scale} rotation={rotation} fallback={pageBase||(isWhiteboard?WHITEBOARD_PAGE_SIZE:null)} byPage={previewPageIndex} onActivate={activateContinuousPage} onPageReady={onPageLoadSuccess} onPageRendered={onMainPageRendered} onDocumentReady={onDocumentLoadSuccess} onDocumentError={onDocumentLoadError} usePressure={usePressure} viewer={viewerRef}/> : activePageView
           ) : (
             <div className="text-slate-400">No document data available</div>
           )}

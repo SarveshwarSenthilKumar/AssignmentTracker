@@ -27,6 +27,7 @@ export default function DocumentEditor({ pdfId, documentSummary, token, onClose,
   const [opensAsPDF] = useState(() => documentSummary &&
     fileKind(documentSummary.originalName, documentSummary.mimeType || '') === 'pdf')
   const [data, setData] = useState(null), [kind, setKind] = useState(opensAsPDF ? 'pdf' : null), [loading, setLoading] = useState(!opensAsPDF)
+  const [initialLiveDocument, setInitialLiveDocument] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [accessDenied,setAccessDenied]=useState(null)
   const [showHistory,setShowHistory]=useState(false)
@@ -53,7 +54,7 @@ export default function DocumentEditor({ pdfId, documentSummary, token, onClose,
     let cancelled = false, url
     const load = async () => {
       try {
-        const response = await fetch(`/api/pdfs/${pdfId}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+        const response = await fetch(`/api/pdfs/${pdfId}`, { headers: { Authorization: `Bearer ${token}`, 'X-Document-Editor': '1' }, signal: controller.signal })
         const document = await response.json().catch(()=>({}))
         if(!cancelled&&[401,403,404,410].includes(response.status))setAccessDenied(document.message||'This document is unavailable.')
         if (!response.ok) throw new Error(document.message || 'Could not load the document.')
@@ -61,7 +62,10 @@ export default function DocumentEditor({ pdfId, documentSummary, token, onClose,
         setData(document)
         const type = fileKind(document.originalName, document.mimeType || '')
         setKind(type)
-        if (type === 'pdf') return
+        if (type === 'pdf') {
+          if (response.headers.get('X-PDF-Editor-Bootstrap') === '1') setInitialLiveDocument(document)
+          return
+        }
         const bytes = fileBytes(document.pdfData); bytesRef.current = bytes
         if (type === 'text' || type === 'table') {
           const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -200,7 +204,7 @@ export default function DocumentEditor({ pdfId, documentSummary, token, onClose,
   const usesVisualEditor = !error && ((kind === 'pdf' && !loading) || (kind === 'image' && imageDocument))
   useDocumentTabTitle(usesVisualEditor || error ? null : data?.name)
   if(accessDenied||liveText.accessDenied)return <DocumentAccessNotice message={accessDenied||liveText.accessDenied} onClose={onClose} onRetry={()=>window.location.reload()} onSaveDraft={data?()=>download():undefined}/>
-  if (kind === 'pdf' && !loading && !error) return <PDFEditor focusPin={focusPin} focusPage={focusPage} hiddenFeatures={hiddenFeatures} onOpenTutorial={onOpenTutorial} assistantOpen={assistantOpen} onToggleAssistant={onToggleAssistant} onAssistantHost={onAssistantHost} onCleanCopy={onCleanCopy} pdfId={pdfId} token={token} onClose={onClose} renderFolderNavigation={renderFolderNavigation} onTaskCreated={onTaskCreated} />
+  if (kind === 'pdf' && !loading && !error) return <PDFEditor initialLiveDocument={initialLiveDocument} focusPin={focusPin} focusPage={focusPage} hiddenFeatures={hiddenFeatures} onOpenTutorial={onOpenTutorial} assistantOpen={assistantOpen} onToggleAssistant={onToggleAssistant} onAssistantHost={onAssistantHost} onCleanCopy={onCleanCopy} pdfId={pdfId} token={token} onClose={onClose} renderFolderNavigation={renderFolderNavigation} onTaskCreated={onTaskCreated} />
   if (kind === 'image' && imageDocument && !error) return <PDFEditor hiddenFeatures={hiddenFeatures} onOpenTutorial={onOpenTutorial} assistantOpen={assistantOpen} onToggleAssistant={onToggleAssistant} onAssistantHost={onAssistantHost} onCleanCopy={onCleanCopy} pdfId={pdfId} token={token} onClose={onClose} renderFolderNavigation={renderFolderNavigation} initialDocument={imageDocument} exportImage />
   const editable = ['text','word','table','workbook'].includes(kind) && !loading && !loadFailed
   const rows = kind === 'workbook' ? gridSize.rows : table.length

@@ -1392,7 +1392,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User,accountSessions,policyStatus});
-require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits,workspaceFence});
+require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits,workspaceFence,sendOwnerDocument});
 require('./folderAttachments')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,PDF,upload});
 // Get all folders
 app.get('/api/folders', authenticateToken, async (req, res) => {
@@ -1844,6 +1844,15 @@ app.get('/api/pdfs', authenticateToken, async (req, res) => {
   }
 });
 
+function sendOwnerDocument(res, pdf) {
+  res.json({
+    ...pdf.toObject(),
+    originalBackup: undefined,
+    hasOriginalBackup: Boolean(pdf.originalBackup),
+    pdfData: pdf.pdfData.toString('base64')
+  });
+}
+
 // Get a single PDF
 app.get('/api/pdfs/:id', authenticateToken, async (req, res) => {
   try {
@@ -1851,14 +1860,7 @@ app.get('/api/pdfs/:id', authenticateToken, async (req, res) => {
     if (!pdf) {
       return res.status(404).json({ message: 'PDF not found' });
     }
-    // Convert PDF buffer to base64 for JSON transmission
-    const pdfResponse = {
-      ...pdf.toObject(),
-      originalBackup: undefined,
-      hasOriginalBackup: Boolean(pdf.originalBackup),
-      pdfData: pdf.pdfData.toString('base64')
-    };
-    res.json(pdfResponse);
+    sendOwnerDocument(res, pdf);
   } catch (error) {
     res.status(500).json({ message: 'Error fetching PDF' });
   }
