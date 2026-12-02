@@ -122,12 +122,16 @@ export function preserveSlideLayout(xml, layouts, deck, size, style, canvas) {
   const occupied = []
   let backdrop = null
   for (const [index, node] of nodes.entries()) {
+    const text = [...(child(node, 'txBody')?.getElementsByTagNameNS(A, 't') || [])].some(run => run.textContent.trim())
+    const placeholder = descendant(node, P, 'ph')
+    const paint = children(child(node, 'spPr')).some(property =>
+      ['solidFill', 'gradFill', 'blipFill', 'pattFill', 'ln'].includes(property.localName))
+    if (placeholder && !text && !paint) continue
     const box = bounds(node) || inheritedBounds(node, layouts)
     if (!box) {
       occupied.push({ x: 0, y: 0, w: size.width, h: size.height })
       continue
     }
-    const text = descendant(child(node, 'txBody'), A, 't')
     const coversCanvas = box.x <= size.width * .025 && box.y <= size.height * .025 &&
       box.x + box.w >= size.width * .975 && box.y + box.h >= size.height * .975
     if (index === 0 && !text && coversCanvas && ['sp', 'pic'].includes(node.localName)) {
@@ -141,7 +145,7 @@ export function preserveSlideLayout(xml, layouts, deck, size, style, canvas) {
 }
 
 export function avoidContent(accent, boxes, size) {
-  if (accent.w === 1 && accent.h === 1) return true
+  if (accent.underlay || (accent.w === 1 && accent.h === 1)) return true
   const x = accent.x * size.width, y = accent.y * size.height
   const w = accent.w * size.width, h = accent.h * size.height
   return !boxes.some(box => box.x < x + w && x < box.x + box.w && box.y < y + h && y < box.y + box.h)
