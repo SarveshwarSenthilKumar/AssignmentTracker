@@ -1,4 +1,4 @@
-const { callAssistantAPI, assertCurrent } = require('./aiProvider');
+const { callAssistantAPI, assertCurrent, testAssistantConnection } = require('./aiProvider');
 const { createAIApprovals, revision: aiRevision } = require('./aiApprovals');
 const {scopePayload}=require('./assistantScope');
 const taskSchedule=require('./taskSchedule');
@@ -710,7 +710,7 @@ app.get('/api/assistant/status', authenticateToken, async (req, res) => {
     res.json({...assistantCredentials.describe(credential),model:safeMessage(aiModel(),[credential.apiKey]),lastResult:state.lastResult,limits:{used:state.count,limit:20,windowSeconds:600,resetAt:new Date(state.start+600000).toISOString(),inProgress:state.busy}});
   }catch{res.status(503).json({message:'Could not load AI connection settings.'})}
 });
-app.post('/api/assistant/test', authenticateToken, async (req,res) => {
+app.post('/api/assistant/test', async (req,res) => {
   res.set('Cache-Control','no-store');
   const state=aiState(String(req.user.userId)),traceId=randomUUID();
   const credential=await aiCredential(req,res,state,traceId);if(!credential)return;
@@ -718,16 +718,23 @@ app.post('/api/assistant/test', authenticateToken, async (req,res) => {
   if (Date.now()-state.testStart>=60000) { state.testStart=Date.now();state.testCount=0; }
   if (state.testCount>=5) return aiFailure(res,state,429,'test_limit','The API connection test limit was reached.','Wait for the test timer before checking again.',{traceId,retryable:true,retryAfterSeconds:Math.ceil((state.testStart+60000-Date.now())/1000),stage:'application'});
   state.testCount++;state.busy=true;
-  let providerReport=null;
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
   const disconnected=()=>{if(!res.writableEnded)controller.abort()};res.on('close',disconnected);
   try {
-    const result=await callAssistantAPI({model:aiModel(),contents:[{role:'user',parts:[{text:'Reply with OK.'}]}],generationConfig:{maxOutputTokens:4096},store:false},{apiKey:credential.apiKey,signal:controller.signal,traceId,request:req,metadata:{kind:'connection_test'}});
-    providerReport=result.diagnostics;
-    responseText(result.data);
-    state.lastResult={...result.diagnostics,httpStatus:200};res.set('X-Assistant-Trace-Id',traceId);res.json({configured:true,model:result.diagnostics.model,diagnostics:state.lastResult});
-  } catch(error) {
-    if(!res.destroyed){if(error instanceof AssistantAPIError){state.lastResult={...error.diagnostics,httpStatus:error.status};res.set('X-Assistant-Trace-Id',traceId);res.status(error.status).json({message:error.message,diagnostics:state.lastResult});}else aiFailure(res,state,502,'empty_response','The API responded without a usable answer.','Check the configured model and its output token requirements.',{traceId,stage:'parse_answer',source:'gemini',providerStatus:providerReport?.providerStatus,providerRequestId:providerReport?.providerRequestId,inputTokens:providerReport?.inputTokens,outputTokens:providerReport?.outputTokens});}
+    const diagnostics = await testAssistantConnection(aiModel(), { apiKey: credential.apiKey, signal: controller.signal, traceId, request: req });
+    state.lastResult = { ...diagnostics, httpStatus: 200 };
+    res.set('X-Assistant-Trace-Id', traceId).json({ configured: true, model: diagnostics.model, diagnostics: state.lastResult });
+  } catch (error) {
+    if (!res.destroyed) {
+      if (error instanceof AssistantAPIError) {
+        const status = error.diagnostics.category === 'timeout' ? 504 : error.status;
+        const { providerMessage, quotaDetails, ...diagnostics } = error.diagnostics;
+        state.lastResult = { ...diagnostics, traceId, httpStatus: status };
+        res.set('X-Assistant-Trace-Id', traceId).status(status).json({ message: error.message, diagnostics: state.lastResult });
+      } else {
+        aiFailure(res, state, 502, 'invalid_response', 'The API connection test could not finish.', 'Check the configured model and try again.', { traceId });
+      }
+    }
   } finally {clearTimeout(timeout);res.off('close',disconnected);state.busy=false;if(res.destroyed&&!res.writableEnded)res.end();}
 });
 registerConversationRoutes(app, authenticateToken);

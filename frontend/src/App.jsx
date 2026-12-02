@@ -474,11 +474,11 @@ function App({onFaviconPage}) {
   }, [isAuthenticated, token, libraryNeeded])
 
   useEffect(() => {
-    if (!(showFolderModal || showProfileModal || showPDFUploadModal || showCommandMenu || selectedTask || contextMenu)) return
+    if (!(showFolderModal || showProfileModal || showCommandMenu || selectedTask || contextMenu)) return
     const panels = document.querySelectorAll('.app-inline-panel')
     const panel = panels[panels.length - 1]
     panel?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-  }, [showFolderModal, showProfileModal, showPDFUploadModal, showCommandMenu, selectedTask, contextMenu])
+  }, [showFolderModal, showProfileModal, showCommandMenu, selectedTask, contextMenu])
 
   useShortcuts('Platform', {
     'nav-tasks': () => navigate('tasks'), 'nav-documents': () => navigate('documents'),
@@ -1882,6 +1882,17 @@ function App({onFaviconPage}) {
     return <Auth />
   }
 
+  const documentUploadPanel = available('documents') && showPDFUploadModal && (
+    <PDFUploadModal
+      onClose={() => setShowPDFUploadModal(false)}
+      token={token}
+      onUploadSuccess={handlePDFUploadSuccess}
+      initialFolder={typeof selectedPDFFolder === 'string' && !['all', 'trash', 'starred', 'shared'].includes(selectedPDFFolder) ? selectedPDFFolder : ''}
+      pdfFolders={pdfFolders}
+      onFolderCreated={folder=>setPdfFolders(previous=>previous.some(item=>item._id===folder._id)?previous:[...previous,folder])}
+    />
+  )
+
   return (
     <div className="platform-viewport min-h-screen py-8 px-4">
       <div ref={pageFindScope} className="app-shell w-full max-w-[1440px] mx-auto">
@@ -1981,7 +1992,7 @@ function App({onFaviconPage}) {
           </div>
         )}
 
-        {page === 'documents' && <DocumentLibrary onSimplifyFile={simplifyFile} navigationTarget={searchLibraryTarget} onNavigationHandled={()=>setSearchLibraryTarget(null)} tasks={todos} onOpenTask={task => { setSelectedFolder('all'); if (page === 'tasks') setSelectedTask(task); else { pendingLibraryTask.current = task; navigate('tasks') } }} keyboardEnabled={!selectedPDF&&!assistantOpen} documents={pdfs} folders={pdfFolders} token={token} onOpen={openDocument} onUpload={() => setShowPDFUploadModal(true)} onDocumentsChange={setPdfs} onFoldersChange={setPdfFolders} selectedFolder={selectedPDFFolder} onSelectFolder={setSelectedPDFFolder} />}
+        {page === 'documents' && <DocumentLibrary onSimplifyFile={simplifyFile} navigationTarget={searchLibraryTarget} onNavigationHandled={()=>setSearchLibraryTarget(null)} tasks={todos} onOpenTask={task => { setSelectedFolder('all'); if (page === 'tasks') setSelectedTask(task); else { pendingLibraryTask.current = task; navigate('tasks') } }} keyboardEnabled={!selectedPDF&&!assistantOpen} documents={pdfs} folders={pdfFolders} token={token} onOpen={openDocument} onUpload={() => setShowPDFUploadModal(true)} uploadPanel={documentUploadPanel} onDocumentsChange={setPdfs} onFoldersChange={setPdfFolders} selectedFolder={selectedPDFFolder} onSelectFolder={setSelectedPDFFolder} />}
 
         {page === 'tasks' && <div className="task-view-tabs" aria-label="Task views">
           <button type="button" aria-pressed={taskView==='active'} onClick={()=>setTaskView('active')}>Tasks</button>
@@ -2873,16 +2884,7 @@ function App({onFaviconPage}) {
             setHandoffFile({ file, page })
           }}/>}
         {available('documents') && handoffFile?.page === page && <DocumentShareLink file={handoffFile.file} token={token} onClose={() => setHandoffFile(null)}/>}
-        {available('documents') && showPDFUploadModal && (
-          <PDFUploadModal
-            onClose={() => setShowPDFUploadModal(false)}
-            token={token}
-            onUploadSuccess={handlePDFUploadSuccess}
-            initialFolder={typeof selectedPDFFolder === 'string' && !['all', 'trash', 'starred', 'shared'].includes(selectedPDFFolder) ? selectedPDFFolder : ''}
-            pdfFolders={pdfFolders}
-            onFolderCreated={folder=>setPdfFolders(previous=>previous.some(item=>item._id===folder._id)?previous:[...previous,folder])}
-          />
-        )}
+        {page !== 'documents' && documentUploadPanel}
 
         {available('assistant')&&!selectedPDF&&!assistantOpen&&page!=='assistant'&&<button data-assistant-ui type="button" className="assistant-launcher" onClick={()=>setAssistantOpen(true)} aria-expanded={false} aria-label="Open workspace assistant"><span>Ask assistant</span><kbd>Alt + J</kbd></button>}
         {available('assistant') && (assistantRequested || assistantVisited) && <AssistantChat starter={assistantStarter} onStarterHandled={starter => setAssistantStarter(previous => previous === starter ? null : previous)} portalTarget={editorAssistantHost} key={`${user?.id}:${assistantGeneration}`} open={assistantOpen||(page==='assistant'&&!selectedPDF)} mode={page==='assistant'&&!selectedPDF?'page':'panel'} routeConversationId={assistantRouteId} onConversationChange={id=>{if(page!=='assistant')return;const hash=id?'#/assistant/'+id:'#/assistant';window.history.replaceState(null,'',hash);setAssistantRouteId(id)}} onOpenPage={()=>{setAssistantOpen(false);navigate('assistant')}} documents={pdfs} onDocumentsChange={setPdfs} onClose={()=>setAssistantOpen(false)} token={token} section={page} documentId={selectedPDF} documentName={pdfs.find(file=>file._id===selectedPDF)?.name} onOpenSource={openAssistantSource}/>}

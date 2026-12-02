@@ -1,9 +1,9 @@
-const { callAssistantAPI: transport, AssistantAPIError, diagnostic } = require('./assistantDiagnostics');
+const { callAssistantAPI: transport, AssistantAPIError, diagnostic, classificationConfig } = require('./assistantDiagnostics');
 const { checkSafety, SUPPORT_REPLY, BLOCKED_REPLY, UNAVAILABLE_REPLY } = require('./assistantSafety');
 const { scopeAllowed, OUT_OF_SCOPE_REPLY } = require('./assistantScope');
 
 const featureGate = new Map([
-  ['chat', null], ['connection_test', null],
+  ['chat', null],
   ['class_schedule_import', 'recognition'], ['job_file_extraction', 'recognition'],
   ['math_recognition', 'recognition'],
   ['cold_email_generation', 'generation'], ['resume_tailoring', 'generation'],
@@ -146,4 +146,17 @@ async function callAssistantAPI(payload, { request, metadata = {}, scope, ...opt
   }
 }
 
-module.exports = { callAssistantAPI, assertCurrent, reviewCareerEdits };
+async function testAssistantConnection(model, { request, ...options }) {
+  await assertCurrent(request, null);
+  // The probe sends a fixed string and only returns transport diagnostics.
+  const result = await transport({
+    model,
+    contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+    generationConfig: classificationConfig(model),
+  }, { ...options, metadata: { kind: 'connection_test' } });
+  await assertCurrent(request, null);
+  moderatedText(result.data, {}, 'connection_test');
+  return result.diagnostics;
+}
+
+module.exports = { callAssistantAPI, assertCurrent, reviewCareerEdits, testAssistantConnection };

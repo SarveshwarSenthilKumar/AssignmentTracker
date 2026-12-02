@@ -1,6 +1,6 @@
 import UploadFolderPicker from './UploadFolderPicker'
 import {readApiJson} from '../lib/apiResponse'
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X, Upload, FileText, Loader2, Tag } from 'lucide-react'
 import { cn } from '../lib/utils'
 import OneNoteImport from './OneNoteImport'
@@ -16,19 +16,29 @@ export default function PDFUploadModal({ onClose, token, onUploadSuccess, pdfFol
   const [folderPending,setFolderPending]=useState(false)
   const [addedFolders,setAddedFolders]=useState([])
   const uploadLock=useRef(false)
+  const panelRef = useRef(null)
+  const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true })
+    panelRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+
   const folders=[...pdfFolders,...addedFolders.filter(folder=>!pdfFolders.some(existing=>existing._id===folder._id))]
   const folderPicker=<UploadFolderPicker folders={folders} value={selectedFolder} onChange={setSelectedFolder} token={token} disabled={uploading} onPendingChange={setFolderPending} onCreated={folder=>{setAddedFolders(previous=>[...previous,folder]);onFolderCreated?.(folder)}}/>
 
   const handleFileChange = (e) => {
     const file = e.target.files[0]
-    if (file && file.size <= 10 * 1024 * 1024) {
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 0 && file.size <= 10 * 1024 * 1024) {
       setPdfFile(file)
       setPdfName(file.name.replace(/\.[^.]+$/, ''))
       setError('')
       if (/\.(one|onepkg)$/i.test(file.name)) setOneNoteFile(file)
     } else {
       setPdfFile(null)
-      setError('Choose a file smaller than 10 MB')
+      setError(file.size === 0 ? 'Choose a non-empty file.' : 'Choose a file up to 10 MB.')
     }
   }
 
@@ -85,7 +95,7 @@ export default function PDFUploadModal({ onClose, token, onUploadSuccess, pdfFol
   </div>
 
   return (
-    <div className="app-inline-panel document-upload-panel">
+    <div ref={panelRef} tabIndex={-1} role="region" aria-label="Upload document" className="app-inline-panel document-upload-panel">
       <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-2xl font-bold text-white">Upload document</h3>
@@ -102,45 +112,46 @@ export default function PDFUploadModal({ onClose, token, onUploadSuccess, pdfFol
         <form onSubmit={handleUpload} className="space-y-4">
           {/* File Upload */}
           <div>
-            <label className="block text-slate-400 text-sm mb-2">Document file</label>
             <div className="relative">
               <input
+                ref={fileInputRef}
                 type="file"
-                accept="*/*"
                 onChange={handleFileChange}
                 disabled={uploading}
                 className="hidden"
-                id="pdf-upload"
               />
-              <label
-                htmlFor="pdf-upload"
+              <button
+                type="button"
+                aria-label={pdfFile ? `Change document file, selected: ${pdfFile.name}` : 'Choose a document file'}
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
                 className={cn(
-                  "flex items-center justify-center gap-3 px-4 py-8 border-2 border-dashed rounded-xl cursor-pointer transition-all",
+                  "flex w-full items-center justify-center gap-3 px-4 py-8 border-2 border-dashed rounded-xl cursor-pointer transition-all",
                   pdfFile ? "border-blue-500 bg-blue-500/10" : "border-slate-600 hover:border-slate-500 hover:bg-slate-800"
                 )}
               >
                 {pdfFile ? (
                   <>
                     <FileText size={32} className="text-blue-400" />
-                    <div className="text-left">
-                      <p className="text-white font-medium">{pdfFile.name}</p>
-                      <p className="text-slate-400 text-sm">{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</p>
-                    </div>
+                    <span className="text-left">
+                      <span className="block text-white font-medium">{pdfFile.name}</span>
+                      <span className="block text-slate-400 text-sm">{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</span>
+                    </span>
                   </>
                 ) : (
                   <>
                     <Upload size={32} className="text-slate-400" />
-                    <div className="text-center">
-                      <p className="text-white font-medium">Click to upload a document</p>
-                      <p className="text-slate-400 text-sm">PDF, OneNote (.one / .onepkg), images, DOCX, XLSX, text, code, CSV, and other files · up to 10 MB. OneNote files automatically open the notes importer.</p>
-                    </div>
+                    <span className="text-center">
+                      <span className="block text-white font-medium">Choose a document file</span>
+                      <span className="block text-slate-400 text-sm">PDF, OneNote (.one / .onepkg), images, DOCX, XLSX, text, code, CSV, and other files · up to 10 MB. OneNote files automatically open the notes importer.</span>
+                    </span>
                   </>
                 )}
-              </label>
+              </button>
             </div>
           </div>
 
-          <button type="button" disabled={uploading} onClick={() => { setPdfFile(new File([''], 'Untitled.txt', { type: 'text/plain' })); setPdfName('Untitled'); setError('') }} className="w-full rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">Create a blank text document</button>
+          <button type="button" disabled={uploading} onClick={() => { setPdfFile(new File(['\n'], 'Untitled.txt', { type: 'text/plain' })); setPdfName('Untitled'); setError('') }} className="w-full rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">Create a blank text document</button>
           {/* Document name */}
           <div>
             <label htmlFor="upload-pdfName" className="block text-slate-400 text-sm mb-2">Document name</label>
