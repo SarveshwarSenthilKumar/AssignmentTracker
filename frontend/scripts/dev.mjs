@@ -38,7 +38,6 @@ try {
     api.once('exit',finish(()=>reject(new Error('The backend exited before it was ready. The actual startup error is printed above.'))))
     api.on('message', message => {
       if (message?.type === 'api-ready') finish(resolve)()
-      if (message?.type === 'api-startup-failed') finish(reject)(new Error('The backend could not connect to MongoDB. See the connection guidance above.'))
     })
   })
   api.on('error', error => {

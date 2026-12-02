@@ -50,28 +50,17 @@ if (Number.isInteger(proxyHops) && proxyHops >= 1 && proxyHops <= 5) app.set('tr
 // File upload configuration
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8, fieldSize: 16 * 1024, parts: 10, headerPairs: 32 } });
 
-// Keep the health endpoint available, but only announce dev readiness after
-// the application database is connected.
-const databaseStartup = (async () => {
-  const uri = process.env.MONGODB_URI?.trim();
-  if (!uri) {
-    console.error('MongoDB startup failed. Set MONGODB_URI in backend/.env.');
-    return false;
+function databaseStartupGuidance(error) {
+  const cause = error.cause ?? error;
+  if (error.name === 'MongoParseError') return 'Check the format of MONGODB_URI in backend/.env.';
+  if ([13, 18, 8000].includes(error.code) || [13, 18, 8000].includes(cause.code)) {
+    return 'Check the database username, password, and permissions.';
   }
-  try {
-    await mongoose.connect(uri);
-    return true;
-  } catch (error) {
-    const reason = error.name === 'MongoParseError'
-      ? 'Check the format of MONGODB_URI in backend/.env.'
-      : [13, 18].includes(error.code)
-        ? 'Check the database username, password, and permissions in MongoDB.'
-        : 'Check that MongoDB is running and reachable. For Atlas, check the cluster status, network access list, and connection settings.';
-    // Driver errors can contain connection details. Log only fixed guidance.
-    console.error(`MongoDB startup failed. ${reason}`);
-    return false;
+  if (['ENOTFOUND', 'ENODATA', 'EAI_AGAIN', 'ESERVFAIL'].includes(cause.code)) {
+    return 'Check DNS resolution and confirm the cluster hostname in MONGODB_URI.';
   }
-})();
+  return 'Check that MongoDB is reachable. For Atlas, check the cluster status and confirm your current public IP is allowed under Network Access.';
+}
 
 // User Schema
 const TERMS_VERSION='1.15';
@@ -2446,18 +2435,46 @@ app.use((error,req,res,next)=>{
   res.status(status>=400&&status<=599?status:500).json({message:error.type==='entity.parse.failed'?'The request body is not valid JSON.':'The API could not complete this request. Try again.',requestId:res.get('X-Request-Id')});
 });
 
-const server = app.listen(PORT,async()=>{
-  process.stderr.write(`Backend API listening on port ${PORT}.\n`);
-  const databaseReady = await databaseStartup;
-  if(process.connected)process.send({type:databaseReady?'api-ready':'api-startup-failed'});
-}).on('error',error=>{
-  process.stderr.write(error.code==='EADDRINUSE'
-    ? `Backend port ${PORT} is already in use. Stop the other backend before restarting, or configure another PORT and matching API_PROXY_TARGET.\n`
-    : `Backend could not listen (${error.code || 'startup error'}). Check the configured PORT.\n`);
-  process.exitCode=1;
-  mongoose.disconnect().finally(()=>process.exit(1));
-});
+async function startServer() {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (!uri) {
+    console.error('MongoDB startup failed. Set MONGODB_URI in backend/.env.');
+    process.exitCode = 1;
+    return;
+  }
 
-server.requestTimeout = 60000;
-server.headersTimeout = 15000;
-server.keepAliveTimeout = 5000;
+  try {
+    await mongoose.connect(uri);
+  } catch (error) {
+    // Driver errors can contain connection details. Log only fixed guidance.
+    console.error(`MongoDB startup failed. ${databaseStartupGuidance(error)}`);
+    process.exitCode = 1;
+    await mongoose.disconnect();
+    return;
+  }
+
+  mongoose.connection.on('disconnected', () => {
+    console.error('MongoDB disconnected. Requests may return 503 until the driver reconnects.');
+  });
+  mongoose.connection.on('reconnected', () => console.error('MongoDB reconnected.'));
+
+  const server = app.listen(PORT, () => {
+    process.stderr.write(`Backend API listening on port ${PORT}. MongoDB connected.\n`);
+    if (process.connected) process.send({ type: 'api-ready' });
+  }).on('error', error => {
+    process.stderr.write(error.code === 'EADDRINUSE'
+      ? `Backend port ${PORT} is already in use. Stop the other backend before restarting, or configure another PORT and matching API_PROXY_TARGET.\n`
+      : `Backend could not listen (${error.code || 'startup error'}). Check the configured PORT.\n`);
+    process.exitCode = 1;
+    mongoose.disconnect().finally(() => process.exit(1));
+  });
+
+  server.requestTimeout = 60000;
+  server.headersTimeout = 15000;
+  server.keepAliveTimeout = 5000;
+}
+
+startServer().catch(() => {
+  console.error('Backend startup failed while closing the MongoDB connection.');
+  process.exit(1);
+});
