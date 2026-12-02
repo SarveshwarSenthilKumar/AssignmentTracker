@@ -40,8 +40,19 @@ export function standardTextFont(name,bold=false,italic=false){
 }
 export async function loadPageFontStyles(file,pageIndex){
   if(!file)return new Map()
-  if(!documents.has(file))documents.set(file,file.arrayBuffer().then(bytes=>PDFDocument.load(bytes)))
-  const programs=pageFontPrograms(await documents.get(file),pageIndex),loaded=new Map()
+  let cached = documents.get(file)
+  if (!cached) {
+    cached = { document: file.arrayBuffer().then(bytes => PDFDocument.load(bytes)), pages: new Map() }
+    documents.set(file, cached)
+  }
+  if (!cached.pages.has(pageIndex)) {
+    cached.pages.set(pageIndex, cached.document.then(doc => loadPageFontFaces(doc, pageIndex)))
+  }
+  return cached.pages.get(pageIndex)
+}
+
+async function loadPageFontFaces(doc, pageIndex) {
+  const programs = pageFontPrograms(doc, pageIndex), loaded = new Map()
   for(const [key,bytes]of programs){
     // Include the font bytes in the identity to isolate equally named subsets.
     let hash=2166136261;for(const byte of bytes)hash=Math.imul(hash^byte,16777619)>>>0

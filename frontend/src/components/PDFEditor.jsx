@@ -531,7 +531,7 @@ function TextAnnotation({
 }
 
 // Render previews as they approach the sidebar viewport, keeping long PDFs responsive.
-const PagePreview=memo(function PagePreview({ pageNumber, items=[], whiteboard=false, usePressure=true }) {
+const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whiteboard=false, usePressure=true }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(false)
   const [size,setSize]=useState(null)
@@ -547,7 +547,7 @@ const PagePreview=memo(function PagePreview({ pageNumber, items=[], whiteboard=f
   }, [])
   return <div ref={ref} className="pdf-thumbnail-surface" style={{width:136,height}}>
     {visible&&<>
-      <Page pageNumber={pageNumber} width={136} renderTextLayer={false} renderAnnotationLayer={false} onLoadSuccess={page=>{const viewport=page.getViewport({scale:1});setSize(previous=>previous?.w===viewport.width&&previous?.h===viewport.height?previous:{w:viewport.width,h:viewport.height})}} loading={<div style={{height,background:'#e2e8f0'}}/>}/>
+      <Page pdf={pdf} pageNumber={pageNumber} width={136} renderTextLayer={false} renderAnnotationLayer={false} onLoadSuccess={page=>{const viewport=page.getViewport({scale:1});setSize(previous=>previous?.w===viewport.width&&previous?.h===viewport.height?previous:{w:viewport.width,h:viewport.height})}} loading={<div style={{height,background:'#e2e8f0'}}/>}/>
       <div className="pdf-thumbnail-annotations" aria-hidden="true">
         {items.filter(item=>item.sourceText).map(item=><div key={`cover-${item.id}`} style={{position:'absolute',left:item.sourceText.x*previewScale,top:item.sourceText.y*previewScale,width:item.sourceText.width*previewScale,height:item.sourceText.height*previewScale,background:item.sourceText.background||'#fff'}}/>)}
         <PDFInkLayer items={items} width={base.w} height={base.h} scale={previewScale} usePressure={usePressure}/>
@@ -601,6 +601,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [pdfData, setPdfData] = useState(null)
   useDocumentTabTitle(pdfData?.name)
   const [pdfFile, setPdfFile] = useState(null)
+  const [loadedPdf, setLoadedPdf] = useState(null)
   const [numPages, setNumPages] = useState(null)
   const [pageNumber, setPageNumber] = useState(1)
   const [showReference,setShowReference]=useState(false),[referencePage,setReferencePage]=useState(1)
@@ -656,6 +657,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [fontSize, setFontSize] = useState(16)
   const [activeTextId, setActiveTextId] = useState(null)
   const [loading, setLoading] = useState(true)
+  const documentLoad = useRef(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchFocusRequest, setSearchFocusRequest] = useState(0)
@@ -810,7 +812,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [editTags, setEditTags] = useState('')
   const [editFolder, setEditFolder] = useState('')
   const [editName, setEditName] = useState('')
-  const [pdfFolders, setPdfFolders] = useState([])
+  const [pdfFolders, setPdfFolders] = useState(null)
   const [savingMetadata, setSavingMetadata] = useState(false)
   const [pdfError, setPdfError] = useState(null)
   const [accessDenied,setAccessDenied]=useState(null)
@@ -1123,20 +1125,23 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   /* ---------- loading ---------- */
   useEffect(() => {
-    if (pdfId) {
-      fetchPDF()
-      if (!shareToken) fetchPDFFolders()
-    }
+    if (pdfId) fetchPDF()
+    return () => documentLoad.current?.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfId])
 
   const fetchPDF = async () => {
+    documentLoad.current?.abort()
+    const controller = new AbortController()
+    documentLoad.current = controller
+    const { signal } = controller
     try {
       const response = initialDocument ? { ok: true, json: async () => initialDocument } : await documentRequest(liveEnabled ? liveUrl : `/api/pdfs/${pdfId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}` }, signal
       })
       if (response.ok) {
         const data = await response.json()
+        if (signal.aborted) return
         if (liveEnabled) {
           liveState.current = { annotations: data.annotations || [], content: data.contentRevision, busy: false, ready: false }
           sharedRevision.current = data.revision
@@ -1150,9 +1155,8 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
             const byteCharacters = atob(data.pdfData)
             const bytes = new Uint8Array(byteCharacters.length)
             for (let i = 0; i < byteCharacters.length; i++) bytes[i] = byteCharacters.charCodeAt(i)
-            const blob = new Blob([bytes], { type: 'application/pdf' })
-            fontFile=blob
-            setPdfFile(new File([blob], data.name || 'document.pdf', { type: 'application/pdf' }))
+            fontFile = new File([bytes], data.name || 'document.pdf', { type: 'application/pdf' })
+            setPdfFile(fontFile)
           } catch (err) {
 
             setPdfError('Failed to process PDF data')
@@ -1180,6 +1184,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
             else setActionError(`The original font ${item.textStyle.fontName} could not be loaded for this preview. The saved font data has been retained.`)
           }
         }
+        if (signal.aborted) return
         updatePaths(loaded, { silent: true })
         if (liveEnabled) liveState.current.ready = true
         dirtyRef.current = false
@@ -1190,14 +1195,15 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         if (!data.pdfData) setPdfError('This document has no PDF data. Please upload it again.')
       } else {
         const errorData = await response.json().catch(() => ({}))
+        if (signal.aborted) return
         if([401,403,404,410].includes(response.status))setAccessDenied(errorData.message||'This document is unavailable.')
         setPdfError(errorData.message || 'Failed to fetch PDF')
       }
     } catch (err) {
 
-      setPdfError(err.message || 'Failed to fetch PDF')
+      if (!signal.aborted) setPdfError(err.message || 'Failed to fetch PDF')
     } finally {
-      setLoading(false)
+      if (!signal.aborted) setLoading(false)
     }
   }
 
@@ -1257,6 +1263,11 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     return () => { controller.abort(); clearTimeout(timer); syncNowRef.current = null }
   }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths, bumpHistory, rebaseEditHistory, saveAnnotations,liveInk.accessRevoked,accessDenied])
 
+  const toggleDocumentSettings = () => {
+    if (!showSettings && !pdfFolders) fetchPDFFolders()
+    setShowSettings(!showSettings)
+  }
+
   const fetchPDFFolders = async () => {
     try {
       const response = await fetch('/api/pdf-folders', {
@@ -1296,7 +1307,10 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   }
 
   /* ---------- react-pdf callbacks ---------- */
-  const onDocumentLoadSuccess = ({ numPages }) => setNumPages(numPages)
+  const onDocumentLoadSuccess = pdf => {
+    setLoadedPdf({ pdf, file: pdfFile, continuousView })
+    setNumPages(pdf.numPages)
+  }
 
   const onDocumentLoadError = (error) => {
 
@@ -2809,6 +2823,9 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     currentTool === 'text'||currentTool==='read' ? 'text' : currentTool === 'eraser' ? 'cell' : 'crosshair'
   const pageItems=pageIndex.get(pageNumber)||EMPTY_PAGE_ITEMS
 
+  const thumbnailPdf = loadedPdf?.file === pdfFile && loadedPdf?.continuousView === continuousView
+    ? loadedPdf.pdf
+    : null
   const activePageView = (
             <div
               className={`relative shrink-0 ${continuousView&&!exportImage?'pdf-editor-active-page':'pdf-page-surface'}`}
@@ -3045,7 +3062,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
-        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:()=>setShowSettings(previous=>!previous),settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
+        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:toggleDocumentSettings,settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
         input={{scroll:fingerScroll,onChange:setFingerInputMode,pageLocked,onPageLock:locked=>{if(locked)setFingerInputMode(false);setPageLocked(locked)},activity:inputActivity,scrollSettings,onScrollSettings:changeScrollSettings}}
         insert={<InsertPanel onPages={exportImage?undefined:handleAddPages} pageNumber={pageNumber} onFiles={insertFiles} onInsert={insertGenerated} color={currentColor} busy={inserting||!pageBase||pageBase.page!==pageNumber||deletingPage}/>}
       />
@@ -3080,7 +3097,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           <aside className="pdf-pages w-48 sm:w-56 shrink-0 overflow-y-auto border-r border-white/10 bg-slate-900/90" aria-label={isWhiteboard?'Whiteboard sections':'Document pages'}>
             <div className="sticky top-0 z-10 bg-slate-900 px-4 py-4 border-b border-white/5 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-widest text-slate-300">{isWhiteboard?'Sections':'Pages'}</span><span className="text-xs text-slate-500">{numPages || '…'} total</span></div>
             <p className="px-4 py-2 text-xs text-slate-400">{isWhiteboard?'Click to jump · Drag sections to reorder':'Drag pages to reorder · Alt+↑/↓'}</p>
-            <Document options={PDF_OPTIONS} file={pdfFile} loading={<p className="p-4 text-xs text-slate-400">Loading previews…</p>}>
+            {thumbnailPdf ? (
               <PaginatedList items={Array.from({ length: numPages || 0 }, (_, index) => index + 1)}
                 label={isWhiteboard ? 'Section thumbnails' : 'Page thumbnails'} pageSize={THUMBNAILS_PER_PAGE}
                 resetKey={`${pdfId}:${pageNumber}`} initialPage={Math.ceil(pageNumber / THUMBNAILS_PER_PAGE)}>
@@ -3095,14 +3112,14 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
                     title="Drag to move this page here; Alt+Up/Down also reorders"
                     style={{outline:pageDropTarget===n?'2px solid #8fa5b9':undefined,outlineOffset:-2,cursor:deletingPage||inserting?'wait':'grab'}}
                     onClick={() => goToPage(n)} aria-label={`Go to ${isWhiteboard?'section':'page'} ${n}${count ? `, ${count} annotations` : ''}`} aria-current={pageNumber === n ? 'page' : undefined} className={cn('pdf-page-tile', pageNumber === n && 'is-selected')}>
-                    <div className="pdf-page-preview"><PagePreview pageNumber={n} items={previewPageIndex.get(n)||EMPTY_PAGE_ITEMS} whiteboard={isWhiteboard} usePressure={usePressure}/>{count > 0 && <span className="pdf-page-badge">{count} {count === 1 ? 'edit' : 'edits'}</span>}</div>
+                    <div className="pdf-page-preview"><PagePreview pdf={thumbnailPdf} pageNumber={n} items={previewPageIndex.get(n)||EMPTY_PAGE_ITEMS} whiteboard={isWhiteboard} usePressure={usePressure}/>{count > 0 && <span className="pdf-page-badge">{count} {count === 1 ? 'edit' : 'edits'}</span>}</div>
                     <span className="flex items-center justify-between mt-3 text-xs"><span>{isWhiteboard?'Section':'Page'} {n}</span>{pageNumber === n && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />}</span>
                   </button>
                   <button type="button" className="pdf-thumbnail-delete" draggable={false} disabled={numPages<=1||deletingPage||inserting} aria-label={`Delete page ${n}`} title={numPages<=1?'Keep at least one page in the PDF':`Delete page ${n} and its annotations`} onClick={()=>handleDeletePage(n)}><Trash2 size={13}/></button>
                   </div>
                 }}
               </PaginatedList>
-            </Document>
+            ) : <p className="p-4 text-xs text-slate-400">Loading previews…</p>}
           </aside>
         )}
       {/* PDF Viewer */}
@@ -3187,7 +3204,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
                     className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none"
                   >
                     <option value="">Unfiled</option>
-                    {pdfFolders.map((folder) => (
+                    {pdfFolders?.map((folder) => (
                       <option key={folder._id} value={folder._id}>{folder.name}</option>
                     ))}
                   </select>

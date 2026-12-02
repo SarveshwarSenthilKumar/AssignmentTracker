@@ -72,7 +72,9 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
     const filter = shared ? { deletedAt: null, ...sharedAccess(req, true) } : { _id: req.params.id, user: req.user.userId, deletedAt: null };
     try {
       for (let attempt = 0; attempt < 6; attempt++) {
-        const file = await PDF.findOne(filter).select('+editHistory');
+        const query = PDF.findOne(filter).select('-originalBackup');
+        if (req.method === 'PUT') query.select('+editHistory');
+        const file = await query;
         if (!file || await isLocked(file)) return res.status(404).json({ message: 'This document or editor link is unavailable.' });
         const content = contentRevision(file);
         let annotations = normalized(file.annotations);
@@ -103,7 +105,7 @@ module.exports = function registerDocumentShareLinks(app, auth, { User, PDF, PDF
         const revision = editorRevision(file,annotations);
         res.set('X-Share-Revision', revision);
         if (req.method === 'GET' && req.query.revision === revision && req.query.contentRevision === content) return res.status(204).end();
-        return res.json({ _id: file._id, name: file.name, documentKind:file.documentKind, copiedFromName:file.copiedFromName, originalName: file.originalName, mimeType: file.mimeType, tags: file.tags, whiteboardAppearance:file.whiteboardAppearance, annotations, contentRevision: content, revision,
+        return res.json({ _id: file._id, name: file.name, documentKind:file.documentKind, copiedFromName:file.copiedFromName, originalName: file.originalName, mimeType: file.mimeType, tags: file.tags, whiteboardAppearance:file.whiteboardAppearance, annotations, contentRevision: content, revision, ...(shared ? {} : { pdfFolder: file.pdfFolder }),
           ...(req.method === 'GET' && req.query.contentRevision !== content && { pdfData: file.pdfData.toString('base64') }) });
       }
       res.status(409).json({ message: 'Other edits are arriving. Retrying will merge your changes.' });

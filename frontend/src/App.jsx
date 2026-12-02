@@ -2902,6 +2902,7 @@ function App({onFaviconPage}) {
         {available('documents') && selectedPDF && (() => {
           const focusPin = available('whiteboards') && pinRoute?.boardId === selectedPDF && pinRoute.page === 'documents' ? pinRoute.noteId : null
           const editor = <DocumentEditor
+            documentSummary={pdfs.find(file => file._id === selectedPDF)}
             onTaskCreated={task=>setTodos(previous=>[task,...previous.filter(item=>item._id!==task._id)])}
             assistantOpen={assistantOpen}
             onToggleAssistant={available('assistant') ? ()=>setAssistantOpen(previous=>!previous) : undefined}

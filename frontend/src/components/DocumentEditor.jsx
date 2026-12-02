@@ -21,9 +21,12 @@ import './DocumentEditor.css'
 const cellText = value => value == null ? '' : typeof value === 'object' ? value.formula ? `=${value.formula}` : value.richText ? value.richText.map(run => run.text).join('') : String(value.text ?? value.result ?? value.error ?? '') : String(value)
 const typedValue = value => value.startsWith('=') ? { formula: value.slice(1) } : /^(?:0|-?[1-9]\d*)(?:\.\d+)?$/.test(value) ? Number(value) : value
 
-export default function DocumentEditor({ pdfId, token, onClose, onCleanCopy, assistantOpen, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
+export default function DocumentEditor({ pdfId, documentSummary, token, onClose, onCleanCopy, assistantOpen, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
   const confirmation = useInlineConfirm()
-  const [data, setData] = useState(null), [kind, setKind] = useState(null), [loading, setLoading] = useState(true)
+  // Use the library's file type when it is available at open time.
+  const [opensAsPDF] = useState(() => documentSummary &&
+    fileKind(documentSummary.originalName, documentSummary.mimeType || '') === 'pdf')
+  const [data, setData] = useState(null), [kind, setKind] = useState(opensAsPDF ? 'pdf' : null), [loading, setLoading] = useState(!opensAsPDF)
   const [loadFailed, setLoadFailed] = useState(false)
   const [accessDenied,setAccessDenied]=useState(null)
   const [showHistory,setShowHistory]=useState(false)
@@ -45,17 +48,20 @@ export default function DocumentEditor({ pdfId, token, onClose, onCleanCopy, ass
   const separator = extensionOf(filename) === 'tsv' ? '\t' : ','
 
   useEffect(() => {
+    if (opensAsPDF) return
+    const controller = new AbortController()
     let cancelled = false, url
     const load = async () => {
       try {
-        const response = await fetch(`/api/pdfs/${pdfId}`, { headers: { Authorization: `Bearer ${token}` } })
+        const response = await fetch(`/api/pdfs/${pdfId}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
         const document = await response.json().catch(()=>({}))
         if(!cancelled&&[401,403,404,410].includes(response.status))setAccessDenied(document.message||'This document is unavailable.')
         if (!response.ok) throw new Error(document.message || 'Could not load the document.')
         if (cancelled) return
         setData(document)
-        const type = fileKind(document.originalName, document.mimeType)
+        const type = fileKind(document.originalName, document.mimeType || '')
         setKind(type)
+        if (type === 'pdf') return
         const bytes = fileBytes(document.pdfData); bytesRef.current = bytes
         if (type === 'text' || type === 'table') {
           const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -99,8 +105,8 @@ export default function DocumentEditor({ pdfId, token, onClose, onCleanCopy, ass
       finally { if (!cancelled) setLoading(false) }
     }
     load()
-    return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
-  }, [pdfId, token])
+    return () => { cancelled = true; controller.abort(); if (url) URL.revokeObjectURL(url) }
+  }, [pdfId, token, opensAsPDF])
   useEffect(() => {
     if (loading || !data || loadFailed) return
     const key = `document-draft:${pdfId}`
