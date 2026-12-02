@@ -1,4 +1,4 @@
-import { avoidContent, improveSlideLayout } from './slideLayout'
+import { avoidContent, preserveSlideLayout } from './slideLayout'
 import { slideArtwork } from './slideArtwork'
 
 const MB = 1024 * 1024
@@ -55,7 +55,7 @@ const signaturePatterns = {
 }
 
 export function quickMakeover(preset) {
-  return { pattern: signaturePatterns[preset] || 'bands', wash: true, replaceFonts: true, vary: true }
+  return { pattern: signaturePatterns[preset] || 'bands', wash: true, replaceFonts: false, vary: true }
 }
 
 export const slideFonts = ['Aptos', 'Aptos Display', 'Arial', 'Georgia', 'Trebuchet MS', 'Verdana', 'Times New Roman', 'Courier New']
@@ -155,7 +155,7 @@ const add = (parent, namespace, tag, attributes = {}) => {
   return node
 }
 
-function restyleTheme(xml, style) {
+function restyleTheme(xml, style, replaceFonts) {
   const colors = nodes(xml, drawing, 'clrScheme')[0]
   if (colors) style.colors.forEach((color, index) => {
     const slot = nodes(colors, drawing, 'accent' + (index + 1))[0]
@@ -164,6 +164,7 @@ function restyleTheme(xml, style) {
       add(slot, drawing, 'a:srgbClr', { val: color })
     }
   })
+  if (!replaceFonts) return
   for (const [section, typeface] of [['majorFont', style.title], ['minorFont', style.body]]) {
     const group = nodes(xml, drawing, section)[0]
     const latin = group && nodes(group, drawing, 'latin')[0]
@@ -202,7 +203,7 @@ function addAccent(tree, id, colors, accent, size, anchor) {
   return shape
 }
 
-function restyleSlide(xml, style, size, layouts, context, options) {
+function restyleSlide(xml, style, size, layouts, deck, context, options) {
   const tree = nodes(xml, presentation, 'spTree')[0]
   if (!tree) return
   if (options.replaceFonts) {
@@ -214,8 +215,8 @@ function restyleSlide(xml, style, size, layouts, context, options) {
       }
     }
   }
-  const { occupied, backdrop, panel } = improveSlideLayout(xml, layouts, size, style, context, options.level)
-  const accents = slideArtwork({ ...options, boxes: occupied, size, panel })
+  const { occupied, backdrop } = preserveSlideLayout(xml, layouts, deck, size, style, context)
+  const accents = slideArtwork({ ...options, boxes: occupied, size })
     .filter(accent => avoidContent(accent, occupied, size))
   let anchor = backdrop || [...tree.children].find(node => node.localName === 'grpSpPr')
   let id = nodes(xml, presentation, 'cNvPr').reduce((max, node) => Math.max(max, Number(node.getAttribute('id')) || 0), 0)
@@ -321,7 +322,7 @@ export async function restylePresentation(file, styleName, decoration, onProgres
     sizes.set(path, new TextEncoder().encode(updated).length)
     zip.file(path, updated)
   }
-  for (const path of themePaths) await update(path, xml => restyleTheme(xml, style))
+  for (const path of themePaths) await update(path, xml => restyleTheme(xml, style, options.replaceFonts))
   const slidePositions = new Map(slidePaths.map((path, index) => [path, index]))
   try {
     const links = await readXml(zip, sizes, 'ppt/_rels/presentation.xml.rels')
@@ -337,7 +338,7 @@ export async function restylePresentation(file, styleName, decoration, onProgres
   } catch { /* Fall back to the archive order if slide relationships cannot be read. */ }
   for (const path of slidePaths) {
     const layouts = await preview.layoutsFor(path).catch(() => [])
-    await update(path, xml => restyleSlide(xml, style, size, layouts, context, {
+    await update(path, xml => restyleSlide(xml, style, size, layouts, deck, context, {
       ...options, level: decoration, pattern, index: slidePositions.get(path),
     }))
   }

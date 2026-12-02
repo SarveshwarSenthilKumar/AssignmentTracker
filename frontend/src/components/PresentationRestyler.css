@@ -53,3 +53,8 @@
 .slide-restyler-advanced[open] > :not(summary) { margin-top:12px; }
 
 .slide-restyler-sample-copy { display:grid; gap:12px; width:63%; }
+.restyled-slide-text-viewport { position:absolute; display:flex; flex-direction:column; }
+.restyled-slide-text-content { flex:0 0 auto; width:100%; min-width:0; }
+.restyled-slide-paragraph { display:flex; min-width:0; box-sizing:border-box; }
+.restyled-slide-bullet { flex:0 0 auto; padding-right:.25em; color:inherit; white-space:pre; text-align:left; }
+.restyled-slide-runs { flex:1; min-width:0; }

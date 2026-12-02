@@ -51,13 +51,133 @@ function placeholder(node) {
 function matchingPlaceholder(tree, marker) {
   if (!marker) return null
   const shapes = [...(tree?.children || [])].filter(node => node.localName === 'sp')
-  return shapes.find(node => {
+  const exact = shapes.find(node => {
     const candidate = placeholder(node)
     return candidate && (marker.index !== null ? marker.index === candidate.index : marker.type === candidate.type)
   })
+  return exact || shapes.find(node => placeholder(node)?.type === marker.type)
 }
 
 const treeFor = xml => child(child(xml?.documentElement, 'cSld'), 'spTree')
+
+export function slideTextStyle(node, layouts, deck, style, palette = {}) {
+  const [layout, master, theme] = layouts
+  const marker = placeholder(node)
+  const inherited = matchingPlaceholder(treeFor(layout), marker)
+  const layoutMarker = placeholder(inherited)
+  const inheritedType = layoutMarker?.type || marker?.type
+  const title = ['title', 'ctrTitle', 'subTitle'].includes(inheritedType)
+  const masterMarker = layoutMarker || marker
+  const masterShape = matchingPlaceholder(treeFor(master), masterMarker) ||
+    (masterMarker && matchingPlaceholder(treeFor(master), { index: null, type: title ? 'title' : 'body' }))
+  const bodies = [node, inherited, masterShape].map(shape => child(shape, 'txBody'))
+  const masterStyle = child(child(master?.documentElement, 'txStyles'),
+    title ? 'titleStyle' : marker ? 'bodyStyle' : 'otherStyle')
+  const lists = [...bodies.map(body => child(body, 'lstStyle')), masterStyle, child(deck?.documentElement, 'defaultTextStyle')]
+  const fontScheme = all(theme, drawing, 'fontScheme')[0]
+  const themeFont = (major, script = 'latin') => attr(child(child(fontScheme, major ? 'majorFont' : 'minorFont'), script), 'typeface')
+  const roleFont = title ? style.title : style.body
+  const bodyOptions = bodies.map(body => child(body, 'bodyPr')).filter(Boolean)
+  const bodyValue = key => bodyOptions.map(body => attr(body, key)).find(value => value != null)
+  const autofit = bodyOptions.flatMap(body => [...body.children]).find(node => ['normAutofit', 'noAutofit', 'spAutoFit'].includes(node.localName))
+  const fontScale = Math.min(1, Math.max(.01, Number(attr(autofit, 'fontScale') ?? 100000) / 100000 || 1))
+  const autoLineReduction = Number(attr(autofit, 'lnSpcReduction') ?? 0) / 100000
+  const insets = ['tIns', 'rIns', 'bIns', 'lIns'].map((key, index) => Number(bodyValue(key) ?? (index % 2 ? 91440 : 45720)))
+  const counters = []
+
+  const paragraphs = [...(bodies[0]?.children || [])].filter(item => item.localName === 'p').map(paragraph => {
+    const properties = child(paragraph, 'pPr')
+    const level = Math.max(0, Math.min(8, Number(attr(properties, 'lvl')) || 0))
+    const inheritedParagraphs = bodies.slice(1).map(body => [...(body?.children || [])]
+      .filter(item => item.localName === 'p').map(item => child(item, 'pPr')).find(item => item && (Number(attr(item, 'lvl')) || 0) === level))
+    const cascade = [properties, child(lists[0], 'lvl' + (level + 1) + 'pPr'), child(lists[0], 'defPPr')]
+    for (let index = 1; index < lists.length; index++) {
+      cascade.push(inheritedParagraphs[index - 1], child(lists[index], 'lvl' + (level + 1) + 'pPr'), child(lists[index], 'defPPr'))
+    }
+    const numberOf = (items, key, fallback = 0) => {
+      const found = items.map(item => attr(item, key)).find(value => value != null)
+      return found == null || !Number.isFinite(Number(found)) ? fallback : Number(found)
+    }
+    const valueOf = (items, key) => items.map(item => attr(item, key)).find(value => value != null)
+    const elementOf = (items, key) => items.map(item => child(item, key)).find(Boolean)
+    const defaults = cascade.map(item => child(item, 'defRPr'))
+    const format = run => {
+      const styles = [child(run, 'rPr'), ...defaults, child(paragraph, 'endParaRPr')]
+      const font = attr(elementOf(styles, 'latin'), 'typeface')
+      const reference = attr(child(child(node, 'style'), 'fontRef'), 'idx')
+      const baseFont = themeFont(reference === 'major' || (reference !== 'minor' && title))
+      const family = font?.startsWith('+') ? themeFont(font.startsWith('+mj'), { ea: 'ea', cs: 'cs' }[font.slice(-2)] || 'latin') : font
+      return {
+        points: Math.max(1, numberOf(styles, 'sz', title ? 3000 : 1800) / 100),
+        font: family || baseFont || roleFont,
+        color: styles.map(item => fill(item, palette)).find(Boolean) || palette.tx1,
+        bold: ['1', 'true'].includes(valueOf(styles, 'b')),
+        italic: ['1', 'true'].includes(valueOf(styles, 'i')),
+        underline: ![undefined, 'none'].includes(valueOf(styles, 'u')),
+        strike: ![undefined, 'noStrike'].includes(valueOf(styles, 'strike')),
+        letterSpacing: numberOf(styles, 'spc') / 100,
+        baseline: numberOf(styles, 'baseline') / 1000,
+      }
+    }
+
+    const runs = [...paragraph.children].filter(run => ['r', 'fld', 'br'].includes(run.localName))
+      .map(run => ({ ...format(run), text: run.localName === 'br' ? '\n' : child(run, 't')?.textContent || '' }))
+    const bulletTypes = ['buNone', 'buChar', 'buAutoNum', 'buBlip']
+    const bulletNode = cascade.flatMap(item => [...(item?.children || [])]).find(item => bulletTypes.includes(item.localName))
+    const bulletType = bulletNode?.localName
+    const bulletFormat = runs.find(run => run.text.trim()) || format(null)
+    let bullet
+    counters.length = level + 1
+    if (bulletType === 'buAutoNum') {
+      const type = attr(bulletNode, 'type') || 'arabicPeriod'
+      const previous = counters[level]
+      const start = Math.max(1, Math.min(32767, parseInt(attr(bulletNode, 'startAt'), 10) || 1))
+      const ordinal = previous?.type === type && (bulletNode !== child(properties, 'buAutoNum') || !bulletNode.hasAttribute('startAt'))
+        ? previous.ordinal + 1 : start
+      counters[level] = { type, ordinal }
+      bullet = numberLabel(type, ordinal)
+    } else {
+      counters[level] = undefined
+      if (bulletType === 'buChar') bullet = attr(bulletNode, 'char')
+      else if (bulletType === 'buBlip') bullet = '•'
+    }
+    const spacing = name => {
+      const node = elementOf(cascade, name)?.firstElementChild
+      return node ? { points: node.localName === 'spcPts', value: Number(attr(node, 'val')) || 0 } : null
+    }
+    const sizePercent = attr(elementOf(cascade, 'buSzPct'), 'val')
+    const sizePoints = attr(elementOf(cascade, 'buSzPts'), 'val')
+    const bulletPoints = sizePercent != null ? bulletFormat.points * Number(sizePercent) / 100000
+      : sizePoints != null ? Number(sizePoints) / 100 : bulletFormat.points
+    const margin = numberOf(cascade, 'marL')
+    return {
+      align: { ctr: 'center', r: 'right', just: 'justify', dist: 'justify' }[valueOf(cascade, 'algn')] || 'left',
+      runs, points: format(null).points, margin, right: numberOf(cascade, 'marR'), indent: numberOf(cascade, 'indent'),
+      before: spacing('spcBef'), after: spacing('spcAft'), line: spacing('lnSpc'),
+      ...(bullet != null && { bullet: { ...bulletFormat, text: bullet, points: bulletPoints,
+        font: attr(elementOf(cascade, 'buFont'), 'typeface') || bulletFormat.font,
+        color: colorValue(elementOf(cascade, 'buClr')?.firstElementChild, palette) || bulletFormat.color } }),
+    }
+  })
+  return { paragraphs, insets, fontScale, autoLineReduction, anchor: bodyValue('anchor'), wrap: bodyValue('wrap') }
+}
+
+function numberLabel(type, ordinal) {
+  let label = String(ordinal)
+  if (type.startsWith('alpha')) {
+    label = ''
+    for (let index = ordinal; index > 0; index = Math.floor((index - 1) / 26)) label = String.fromCharCode(65 + (index - 1) % 26) + label
+  } else if (type.startsWith('roman') && ordinal < 4000) {
+    label = ''
+    for (const [amount, numeral] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]) {
+      label += numeral.repeat(Math.floor(ordinal / amount)); ordinal %= amount
+    }
+  }
+  if (type.startsWith('alphaLc') || type.startsWith('romanLc')) label = label.toLowerCase()
+  if (type.endsWith('ParenBoth')) return '(' + label + ')'
+  if (type.endsWith('ParenR')) return label + ')'
+  return type.endsWith('Plain') ? label : label + '.'
+}
 
 export function createPresentationParts({ readXml, has, deck }) {
   const ids = all(deck, presentation, 'sldId').map(node => node.getAttributeNS(relationships, 'id'))
@@ -146,35 +266,19 @@ export function createSlidePreview({ readXml, readImage, has, deck, size, style 
         continue
       }
       if (node.localName !== 'sp') continue
-      const title = ['title', 'ctrTitle'].includes(marker?.type)
-      const paragraphs = all(child(node, 'txBody'), drawing, 'p').slice(0, 150).map(paragraph => {
-        const properties = child(paragraph, 'pPr')
-        const defaultRun = child(properties, 'defRPr')
-        const align = { ctr: 'center', r: 'right', just: 'justify' }[attr(properties, 'algn')] || 'left'
-        const runs = [...paragraph.children].slice(0, 200).flatMap(run => {
-          if (run.localName === 'br') return [{ text: '\n' }]
-          const text = child(run, 't')?.textContent?.slice(0, 8000)
-          if (!text) return []
-          const formatting = child(run, 'rPr') || defaultRun
-          const font = attr(child(formatting, 'latin'), 'typeface')
-          const points = Math.max(6, Math.min(150, (numeric(formatting, 'sz') || numeric(defaultRun, 'sz')) / 100 || (title ? 30 : 18)))
-          return [{ text, points, font: font && !font.startsWith('+') ? font : (title ? style.title : style.body),
-            color: fill(formatting, palette) || palette.tx1, bold: title || attr(formatting, 'b') === '1', italic: attr(formatting, 'i') === '1' }]
-        })
-        return { align, runs }
-      })
-      const body = child(child(node, 'txBody'), 'bodyPr')
-      const insets = ['tIns', 'rIns', 'bIns', 'lIns'].map((key, index) =>
-        body?.hasAttribute(key) ? numeric(body, key) : index % 2 ? 91440 : 45720)
+      const text = slideTextStyle(node, [layout.xml, master.xml, theme.xml], deck, style, palette)
       const color = shapeFill(child(node, 'spPr'), palette)
-      if (color || paragraphs.some(paragraph => paragraph.runs.length)) items.push({ bounds, color, paragraphs, insets, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst') })
+      if (color || text.paragraphs.some(paragraph => paragraph.runs.length)) items.push({
+        bounds, color, ...text, geometry: attr(child(child(node, 'spPr'), 'prstGeom'), 'prst')
+      })
     }
     return { size, background, items }
   }
   async function layoutsFor(slidePart) {
     const layout = await related(slidePart, 'slideLayout')
     const master = await related(layout.part, 'slideMaster')
-    return [layout.xml, master.xml]
+    const theme = await related(master.part, 'theme')
+    return [layout.xml, master.xml, theme.xml]
   }
 
   return { load, layoutsFor }

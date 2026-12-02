@@ -275,7 +275,7 @@ export default function PresentationRestyler({ token, aiEnabled }) {
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.wash}
           onChange={event => customize({ wash: event.target.checked })}/> Add a soft background tint</label>
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.replaceFonts}
-          onChange={event => customize({ replaceFonts: event.target.checked })}/> Replace fonts set directly on slides</label>
+          onChange={event => customize({ replaceFonts: event.target.checked })}/> Replace theme and slide fonts</label>
         <label className="slide-restyler-check"><input type="checkbox" checked={custom.vary}
           onChange={event => customize({ vary: event.target.checked })}/> Mirror the same artwork on alternating slides</label>
         <button type="button" onClick={() => changeRecipe(recipeFor(style))}>Reset to design defaults</button>

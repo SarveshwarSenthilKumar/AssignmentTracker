@@ -1,19 +1,14 @@
+import { slideTextStyle } from './slidePreview'
+
 const P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 const EMU_PER_POINT = 12700
 const children = node => [...(node?.children || [])]
 const child = (node, name) => children(node).find(item => item.localName === name)
-const descendants = (node, ns, name) => [...(node?.getElementsByTagNameNS(ns, name) || [])]
-const value = (node, name) => node?.getAttribute(name)
-const number = (node, name) => Number(value(node, name)) || 0
+const descendant = (node, ns, name) => node?.getElementsByTagNameNS(ns, name)[0]
+const attr = (node, name) => node?.getAttribute(name)
+const number = (node, name) => Number(attr(node, name)) || 0
 const tree = xml => child(child(xml?.documentElement, 'cSld'), 'spTree')
-const titleTypes = new Set(['title', 'ctrTitle', 'subTitle'])
-
-function element(parent, ns, tag, attributes = {}) {
-  const item = parent.ownerDocument.createElementNS(ns, tag)
-  for (const [key, val] of Object.entries(attributes)) item.setAttribute(key, String(val))
-  return item
-}
 
 function bounds(node) {
   const transform = child(child(node, 'spPr'), 'xfrm') ||
@@ -24,236 +19,130 @@ function bounds(node) {
 }
 
 function inheritedBounds(node, layouts) {
-  const placeholder = descendants(node, P, 'ph')[0]
-  if (!placeholder) return null
+  const marker = descendant(node, P, 'ph')
+  if (!marker) return null
   const match = (document, reference) => {
-    const index = value(reference, 'idx')
-    const kind = value(reference, 'type') || 'body'
-    return children(tree(document)).find(item => {
-      const marker = descendants(item, P, 'ph')[0]
-      return marker && (index != null ? value(marker, 'idx') === index : (value(marker, 'type') || 'body') === kind)
-    })
+    const index = attr(reference, 'idx')
+    const kind = attr(reference, 'type') || 'body'
+    const shapes = children(tree(document)).filter(item => descendant(item, P, 'ph'))
+    const matchingType = item => (attr(descendant(item, P, 'ph'), 'type') || 'body') === kind
+    return (index != null && shapes.find(item => attr(descendant(item, P, 'ph'), 'idx') === index)) ||
+      shapes.find(matchingType)
   }
-  const layout = match(layouts[0], placeholder)
-  return bounds(layout) || bounds(match(layouts[1], descendants(layout, P, 'ph')[0] || placeholder))
+  const layout = match(layouts[0], marker)
+  return bounds(layout) || bounds(match(layouts[1], descendant(layout, P, 'ph') || marker))
 }
 
-function setBounds(node, box) {
-  const props = child(node, 'spPr')
-  if (!props) return
-  let transform = child(props, 'xfrm')
-  if (!transform) {
-    transform = element(props, A, 'a:xfrm')
-    props.prepend(transform)
-  }
-  let offset = child(transform, 'off')
-  let extent = child(transform, 'ext')
-  if (!offset) { offset = element(transform, A, 'a:off'); transform.prepend(offset) }
-  if (!extent) { extent = element(transform, A, 'a:ext'); transform.append(extent) }
-  for (const [key, val] of Object.entries({ x: box.x, y: box.y })) offset.setAttribute(key, String(Math.round(val)))
-  for (const [key, val] of Object.entries({ cx: box.w, cy: box.h })) extent.setAttribute(key, String(Math.max(1, Math.round(val))))
-}
-
-function textInfo(node, box, style) {
-  const body = child(node, 'txBody')
-  const paragraphs = children(body).filter(item => item.localName === 'p')
-  const marker = descendants(node, P, 'ph')[0]
-  const kind = value(marker, 'type')
-  if (!body || !paragraphs.some(paragraph => descendants(paragraph, A, 't').some(item => item.textContent.trim()))) return null
-  if (['dt', 'sldNum', 'ftr', 'hdr'].includes(kind)) return null
-  const title = titleTypes.has(kind)
-  const defaultFont = title ? style.title : style.body
-  return {
-    node, body, box, title,
-    paragraphs: paragraphs.map(paragraph => {
-      const props = child(paragraph, 'pPr')
-      const defaults = child(props, 'defRPr')
-      const size = number(defaults, 'sz') / 100 || (title ? 30 : 18)
-      const runs = children(paragraph).filter(item => ['r', 'fld', 'br'].includes(item.localName)).map(run => {
-        const props = child(run, 'rPr')
-        const font = value(child(props || defaults, 'latin'), 'typeface')
-        return { run, props, points: number(props, 'sz') / 100 || size,
-          text: run.localName === 'br' ? '\n' : child(run, 't')?.textContent || '',
-          font: font && !font.startsWith('+') ? font : defaultFont,
-          bold: title || value(props || defaults, 'b') === '1' }
-      })
-      return { paragraph, props, defaults, size, runs }
-    }),
-  }
-}
-
-function heightFor(info, width, scale, context) {
+function measure(text, width, scale, canvas) {
   let height = 0
-  for (const paragraph of info.paragraphs) {
-    let line = 0, lineHeight = 0
-    const finish = () => { height += Math.max(lineHeight, paragraph.size * scale) * 1.17; line = 0; lineHeight = 0 }
+  for (const paragraph of text.paragraphs) {
+    const [before, after] = [paragraph.before, paragraph.after].map(spacing => !spacing ? 0 :
+      spacing.points ? spacing.value / 100 * scale : paragraph.points * scale * spacing.value / 100000)
+    const hanging = paragraph.bullet ? Math.max(0, -paragraph.indent) / EMU_PER_POINT : 0
+    const bulletExtra = paragraph.bullet ? Math.max(0, paragraph.bullet.points * scale - hanging) : 0
+    const lineWidth = Math.max(1, width - (paragraph.margin + paragraph.right) / EMU_PER_POINT - bulletExtra)
+    let available = Math.max(1, lineWidth - (paragraph.bullet ? 0 : paragraph.indent / EMU_PER_POINT))
+    let used = 0
+    let largest = 0
+    height += before + after
+    const finish = () => {
+      const points = largest || paragraph.points * scale
+      const line = paragraph.line
+      height += line?.points ? line.value / 100 * scale :
+        points * 1.17 * Math.max(.5, (line ? line.value / 100000 : 1) - text.autoLineReduction)
+      available = lineWidth
+      used = 0
+      largest = 0
+    }
     for (const run of paragraph.runs) {
       const points = run.points * scale
-      context.font = (run.bold ? 'bold ' : '') + points + 'px ' + JSON.stringify(run.font)
-      for (const word of run.text.split(/(\n|[^\S\n]+)/).filter(Boolean)) {
-        if (word === '\n') { finish(); continue }
-        if (!line && !word.trim()) continue
-        const length = context.measureText(word).width
-        if (line && line + length > width) finish()
-        if (length > width) {
-          height += (Math.ceil(length / width) - 1) * points * 1.17
-          line = length % width
-        } else line += length
-        lineHeight = Math.max(lineHeight, points)
+      canvas.font = `${run.italic ? 'italic ' : ''}${run.bold ? 'bold ' : ''}${points}px ${JSON.stringify(run.font)}`
+      for (const token of run.text.split(/(\n|[^\S\n]+)/).filter(Boolean)) {
+        if (token === '\n') { finish(); continue }
+        if (!used && !token.trim()) continue
+        const length = Math.max(0, canvas.measureText(token).width + run.letterSpacing * scale * (token.length - 1))
+        if (text.wrap === 'none' && used + length > available) return Infinity
+        if (used && used + length > available) finish()
+        if (!used && !token.trim()) continue
+        let remaining = length
+        if (remaining > available) {
+          const extra = remaining - available
+          const wrapped = Math.ceil(extra / lineWidth)
+          largest = Math.max(largest, points)
+          finish()
+          if (wrapped > 1) {
+            largest = points
+            const initialHeight = height
+            finish()
+            height += (height - initialHeight) * (wrapped - 2)
+          }
+          remaining = ((extra - 1e-7) % lineWidth) + 1e-7
+        }
+        used += remaining
+        largest = Math.max(largest, points)
       }
     }
     finish()
-    const after = child(child(paragraph.props, 'spcAft'), 'spcPts')
-    height += Math.min(24, number(after, 'val') / 100) * scale
   }
-  return height * EMU_PER_POINT
+  return height
 }
 
-function fit(info, box, context, moved = false) {
-  if (box.w < EMU_PER_POINT * 10 || box.h < EMU_PER_POINT * 8) return box
-  const body = child(info.body, 'bodyPr')
-  if (!body) return box
-  const inset = (key, fallback) => body.hasAttribute(key) ? number(body, key) : fallback
-  const paddingX = moved ? 0 : inset('lIns', 91440) + inset('rIns', 91440)
-  const paddingY = moved ? 0 : inset('tIns', 45720) + inset('bIns', 45720)
-  const width = Math.max(8, (box.w - paddingX) / EMU_PER_POINT * .95)
-  const usable = (box.h - paddingY) * .93
-  let scale = 1
-  if (heightFor(info, width, scale, context) > usable) {
-    let lower = .35, upper = 1
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const middle = (lower + upper) / 2
-      if (heightFor(info, width, middle, context) <= usable) lower = middle
-      else upper = middle
-    }
-    scale = lower
+function fitText(node, box, layouts, deck, style, size, canvas) {
+  const body = child(child(node, 'txBody'), 'bodyPr')
+  if (!body || number(child(child(node, 'spPr'), 'xfrm'), 'rot') ||
+      !['', 'horz'].includes(attr(body, 'vert') || '') ||
+      !['', '1'].includes(attr(body, 'numCol') || '') ||
+      (attr(body, 'prstTxWarp') || child(body, 'prstTxWarp'))) return
+  const text = slideTextStyle(node, layouts, deck, style)
+  if (!text.paragraphs.some(paragraph => paragraph.runs.some(run => run.text.trim()))) return
+  const [top, right, bottom, left] = text.insets
+  const width = (Math.min(box.w, size.width - box.x) - left - right) / EMU_PER_POINT
+  const height = (Math.min(box.h, size.height - box.y) - top - bottom) / EMU_PER_POINT
+  if (width < 2 || height < 2) return
+  const existing = Math.min(1, Math.max(.01, text.fontScale || 1))
+  if (measure(text, width, existing, canvas) <= height) return
+  let lower = .01, upper = existing
+  for (let iteration = 0; iteration < 12; iteration++) {
+    const middle = (lower + upper) / 2
+    if (measure(text, width, middle, canvas) <= height * .98) lower = middle
+    else upper = middle
   }
-  const properties = child(info.node, 'spPr')
-  const fill = children(properties).some(node => ['solidFill', 'gradFill', 'blipFill', 'pattFill'].includes(node.localName))
-  const placeholder = descendants(info.node, P, 'ph')[0]
-  const textBox = value(descendants(info.node, P, 'cNvSpPr')[0], 'txBox') === '1'
-  const topAligned = moved || !['ctr', 'b', 'just', 'dist'].includes(value(body, 'anchor'))
-  const cleanText = !number(child(properties, 'xfrm'), 'rot') &&
-    !children(body).some(node => ['scene3d', 'sp3d'].includes(node.localName))
-  const occupied = !fill && topAligned && cleanText && (placeholder || textBox || child(properties, 'noFill'))
-    ? { ...box, h: Math.min(box.h, heightFor(info, width, scale, context) * 1.24 + paddingY) }
-    : box
-  if (!moved && scale === 1) return occupied
-  body.setAttribute('wrap', 'square')
-  if (moved) {
-    setBounds(info.node, box)
-    for (const key of ['lIns', 'rIns', 'tIns', 'bIns']) body.setAttribute(key, '0')
-    body.setAttribute('anchor', 't')
+  const current = children(body).find(node => ['noAutofit', 'spAutoFit', 'normAutofit'].includes(node.localName))
+  const normal = current?.localName === 'normAutofit' ? current : body.ownerDocument.createElementNS(A, 'a:normAutofit')
+  normal.setAttribute('fontScale', String(Math.max(1000, Math.floor(lower * 100000))))
+  if (text.autoLineReduction) normal.setAttribute('lnSpcReduction', String(Math.round(text.autoLineReduction * 100000)))
+  if (normal !== current) {
+    if (current) current.replaceWith(normal)
+    else body.insertBefore(normal, children(body).find(node => ['scene3d', 'sp3d', 'flatTx', 'extLst'].includes(node.localName)) || null)
   }
-  const auto = children(body).find(node => ['noAutofit', 'spAutoFit', 'normAutofit'].includes(node.localName))
-  const normal = element(body, A, 'a:normAutofit')
-  if (auto) auto.replaceWith(normal)
-  else {
-    const next = children(body).find(node => ['scene3d', 'sp3d', 'flatTx', 'extLst'].includes(node.localName))
-    body.insertBefore(normal, next || null)
-  }
-  for (const paragraph of info.paragraphs) {
-    for (const run of paragraph.runs) {
-      let props = run.props
-      if (!props) { props = element(run.run, A, 'a:rPr'); run.run.prepend(props) }
-      props.setAttribute('sz', String(Math.max(500, Math.round(run.points * scale * 100))))
-    }
-  }
-  return occupied
 }
 
-const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-function pictureFit(picture, cell) {
-  const scale = Math.min(cell.w / picture.box.w, cell.h / picture.box.h)
-  const w = picture.box.w * scale, h = picture.box.h * scale
-  const box = { x: cell.x + (cell.w - w) / 2, y: cell.y + (cell.h - h) / 2, w, h }
-  setBounds(picture.node, box)
-  return box
-}
-
-export function improveSlideLayout(xml, layouts, size, style, context, level) {
-  const original = children(tree(xml)).filter(node => !['nvGrpSpPr', 'grpSpPr', 'extLst'].includes(node.localName))
-  const texts = [], pictures = [], otherBoxes = []
-  let complex = false, backdrop = null
-  for (const node of original) {
+export function preserveSlideLayout(xml, layouts, deck, size, style, canvas) {
+  const nodes = children(tree(xml)).filter(node => !['nvGrpSpPr', 'grpSpPr', 'extLst'].includes(node.localName))
+  const occupied = []
+  let backdrop = null
+  for (const [index, node] of nodes.entries()) {
     const box = bounds(node) || inheritedBounds(node, layouts)
-    const text = node.localName === 'sp' && textInfo(node, box, style)
-    const placeholder = descendants(node, P, 'ph')[0]
-    const hasText = descendants(child(node, 'txBody'), A, 't').some(run => run.textContent.trim())
-    const hasPaint = children(child(node, 'spPr')).some(item => ['solidFill', 'gradFill', 'pattFill', 'blipFill'].includes(item.localName))
-    if (placeholder && !hasText && !hasPaint) continue
-    const coversCanvas = box && box.x <= size.width * .025 && box.y <= size.height * .025 &&
-      box.x + box.w >= size.width * .975 && box.y + box.h >= size.height * .975
-    if (!text && node === original[0] && coversCanvas && ['sp', 'pic'].includes(node.localName)) {
-      backdrop = node
-    } else if (text) texts.push(text)
-    else if (node.localName === 'pic' && box) pictures.push({ node, box })
-    else {
-      complex = true
-      if (box) otherBoxes.push(box)
+    if (!box) {
+      occupied.push({ x: 0, y: 0, w: size.width, h: size.height })
+      continue
     }
-    if (number(child(child(node, 'spPr'), 'xfrm'), 'rot')) complex = true
+    const text = descendant(child(node, 'txBody'), A, 't')
+    const coversCanvas = box.x <= size.width * .025 && box.y <= size.height * .025 &&
+      box.x + box.w >= size.width * .975 && box.y + box.h >= size.height * .975
+    if (index === 0 && !text && coversCanvas && ['sp', 'pic'].includes(node.localName)) {
+      backdrop = node
+      continue
+    }
+    if (canvas && text && node.localName === 'sp') fitText(node, box, layouts, deck, style, size, canvas)
+    occupied.push(box)
   }
-  const originalBoxes = [...texts, ...pictures].map(item => item.box).filter(Boolean).concat(otherBoxes)
-  if (!context || !texts.length) return { occupied: originalBoxes, backdrop }
-  const title = texts.find(item => item.title) || texts[0]
-  const crowded = pictures.some((item, index) => pictures.slice(index + 1).some(other => intersects(item.box, other.box))) || texts.some((item, index) => !item.box ||
-    heightFor(item, Math.max(8, item.box.w / EMU_PER_POINT * .9), 1, context) > item.box.h * .89 ||
-    [...texts.slice(index + 1), ...pictures].some(other => other.box && intersects(item.box, other.box)))
-  const simple = !complex && texts.length <= 5 && pictures.length <= 6 && (texts.length > 1 || pictures.length)
-  const editorial = !complex && !pictures.length && texts.length <= 5 &&
-    (level === 'bold' || level === 'accented')
-  if ((!crowded || !simple) && !editorial) {
-    if (texts.some(text => !text.box)) return { occupied: [{ x: 0, y: 0, w: size.width, h: size.height }], backdrop }
-    return { occupied: texts.map(text => fit(text, text.box, context)).concat(pictures.map(item => item.box), otherBoxes), backdrop }
-  }
-
-  const { width, height } = size
-  const margin = width * .072, top = height * .075, gap = height * .035
-  const usable = width - margin * 2
-  const body = texts.filter(item => item !== title)
-  const sideWidth = usable * .64
-  const sideDemand = texts.reduce((sum, item) => sum + heightFor(item, sideWidth / EMU_PER_POINT * .95, 1, context), 0)
-  const sidePanel = editorial && sideDemand + gap * texts.length < height * .7
-  const panel = sidePanel ? { x: .67, y: .115, w: .28, h: .77 }
-    : editorial ? { x: .072, y: .768, w: .856, h: .182 } : undefined
-  const bottom = height * (editorial && !sidePanel ? .738 : .91)
-  const headingWidth = sidePanel ? sideWidth : usable
-  const headingHeight = Math.min(height * .24, Math.max(height * .105, heightFor(title, headingWidth / EMU_PER_POINT * .95, 1, context) * 1.18))
-  const titleBox = { x: margin, y: top, w: headingWidth, h: headingHeight }
-  const headingInk = fit(title, titleBox, context, true)
-  const contentTop = top + headingHeight + gap
-  const contentHeight = bottom - contentTop
-  const bodyWidth = sidePanel ? sideWidth : pictures.length && body.length ? usable * .55 : usable
-  const weights = body.map(item => Math.max(height * .09, heightFor(item, bodyWidth / EMU_PER_POINT * .95, 1, context)))
-  const totalWeight = weights.reduce((sum, value) => sum + value, 0)
-  const occupied = [headingInk]
-  let y = contentTop
-  body.forEach((item, index) => {
-    const available = contentHeight - gap * (body.length - 1)
-    const box = { x: margin, y, w: bodyWidth, h: available * weights[index] / totalWeight }
-    occupied.push(fit(item, box, context, true))
-    y += box.h + gap
-  })
-  if (pictures.length) {
-    const x = margin + (body.length ? bodyWidth + width * .04 : 0)
-    const panelWidth = width - margin - x
-    const columns = pictures.length > 3 || (!body.length && pictures.length > 1) ? 2 : 1
-    const rows = Math.ceil(pictures.length / columns)
-    const gutter = Math.min(width, height) * .025
-    const cellWidth = (panelWidth - gutter * (columns - 1)) / columns
-    const cellHeight = (contentHeight - gutter * (rows - 1)) / rows
-    pictures.forEach((picture, index) => occupied.push(pictureFit(picture, {
-      x: x + (cellWidth + gutter) * (index % columns), y: contentTop + (cellHeight + gutter) * Math.floor(index / columns),
-      w: cellWidth, h: cellHeight,
-    })))
-  }
-  return { occupied, backdrop, panel }
+  return { occupied, backdrop }
 }
 
 export function avoidContent(accent, boxes, size) {
   if (accent.w === 1 && accent.h === 1) return true
-  return !boxes.some(box => intersects(box, {
-    x: accent.x * size.width, y: accent.y * size.height, w: accent.w * size.width, h: accent.h * size.height,
-  }))
+  const x = accent.x * size.width, y = accent.y * size.height
+  const w = accent.w * size.width, h = accent.h * size.height
+  return !boxes.some(box => box.x < x + w && x < box.x + box.w && box.y < y + h && y < box.y + box.h)
 }
