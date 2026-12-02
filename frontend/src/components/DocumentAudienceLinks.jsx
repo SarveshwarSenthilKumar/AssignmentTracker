@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link2, Plus } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
@@ -87,8 +88,8 @@ export default function DocumentAudienceLinks({ documentId, token, onBusy }) {
     <p>Give each group its own link. Anyone with that link can use its saved permissions.</p>
     {!links && !error && <p role="status">Loading audience links…</p>}
     {links && <div className="library-sharing-actions">
-      {links.map(link => <button key={link.id} type="button" aria-pressed={link.id === draft?.id} disabled={busy}
-        onClick={() => edit(draftFor(link))}>{link.label} · {link.expiresAt && Date.parse(link.expiresAt) <= Date.now() ? 'Expired' : link.role === 'edit' ? 'Editor' : 'Viewer'}</button>)}
+      <PaginatedList items={links} label="Document share links" pageSize={15}>{link => <button key={link.id} type="button" aria-pressed={link.id === draft?.id} disabled={busy}
+        onClick={() => edit(draftFor(link))}>{link.label} · {link.expiresAt && Date.parse(link.expiresAt) <= Date.now() ? 'Expired' : link.role === 'edit' ? 'Editor' : 'Viewer'}</button>}</PaginatedList>
       <button type="button" disabled={busy || links.length >= 24} onClick={() => edit(empty())}><Plus size={15}/>New audience link</button>
     </div>}
     {draft && <form onSubmit={event => { event.preventDefault(); save(draft.id ? 'PUT' : 'POST') }}>

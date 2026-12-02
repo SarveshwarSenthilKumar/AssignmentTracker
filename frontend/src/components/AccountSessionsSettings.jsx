@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
@@ -56,11 +57,11 @@ export default function AccountSessionsSettings() {
     <h3>Active sessions</h3>
     <p>Review signed-in browsers and sign out any session you no longer use.</p>
     {!sessions && !error && <p role="status">Loading sessions…</p>}
-    {!!sessions?.length && <ul>{sessions.map(session => <li key={session._id}>
+    {!!sessions?.length && <ul><PaginatedList items={sessions} label="Sessions" as="li">{session => <li key={session._id}>
       <strong>{session.current ? 'This browser' : session.device}</strong>
       <div>Last active {new Date(session.lastSeen).toLocaleString()}</div>
       <button type="button" disabled={busy} onClick={() => revoke(session)}>Sign out this session</button>
-    </li>)}</ul>}
+    </li>}</PaginatedList></ul>}
     <button type="button" disabled={busy} onClick={() => revoke(null)}>Sign out on all devices</button>
     <button type="button" disabled={busy} onClick={clearDeviceStorage}>Clear offline storage</button>
     {storageNotice && <p role="status">{storageNotice}</p>}

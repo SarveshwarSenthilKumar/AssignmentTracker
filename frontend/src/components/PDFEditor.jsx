@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useAuth } from '../contexts/AuthContext'
 import BoardPresentation from './BoardPresentation'
 import { useSavedDocumentViews } from '../lib/useSavedDocumentViews'
@@ -127,6 +128,7 @@ const strokeHit = (stroke, pt, radius) => {
 }
 
 const normalizeRotation=angle=>(angle%360+540)%360-180
+const THUMBNAILS_PER_PAGE = 20
 const EMPTY_STICKY_INK=[]
 const noteInkTarget=event=>event.target.closest?.('[data-sticky-note-writing]')
 
@@ -3072,24 +3074,27 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
             <div className="sticky top-0 z-10 bg-slate-900 px-4 py-4 border-b border-white/5 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-widest text-slate-300">{isWhiteboard?'Sections':'Pages'}</span><span className="text-xs text-slate-500">{numPages || '…'} total</span></div>
             <p className="px-4 py-2 text-xs text-slate-400">{isWhiteboard?'Click to jump · Drag sections to reorder':'Drag pages to reorder · Alt+↑/↓'}</p>
             <Document options={PDF_OPTIONS} file={pdfFile} loading={<p className="p-4 text-xs text-slate-400">Loading previews…</p>}>
-              {Array.from({ length: numPages || 0 }, (_, index) => {
-                const n = index + 1
-                const count = pageIndex.get(n)?.length||0
-                return <div key={n} className="pdf-page-entry"><button type="button" disabled={deletingPage||inserting} draggable={!deletingPage&&!inserting&&numPages>1}
-                  onDragStart={event=>{pageDragRef.current=n;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(n))}}
-                  onDragOver={event=>{if(!pageDragRef.current||deletingPage||inserting)return;event.preventDefault();event.dataTransfer.dropEffect='move';setPageDropTarget(n)}}
-                  onDrop={event=>handlePageDrop(event,n)}
-                  onDragEnd={()=>{pageDragRef.current=null;setPageDropTarget(null)}}
-                  onKeyDown={event=>{if(event.altKey&&(event.key==='ArrowUp'||event.key==='ArrowDown')){event.preventDefault();const target=n+(event.key==='ArrowUp'?-1:1);if(target>=1&&target<=numPages)handleAddPages({mode:'reorder',sourcePage:n,targetIndex:target-1})}}}
-                  title="Drag to move this page here; Alt+Up/Down also reorders"
-                  style={{outline:pageDropTarget===n?'2px solid #8fa5b9':undefined,outlineOffset:-2,cursor:deletingPage||inserting?'wait':'grab'}}
-                  onClick={() => goToPage(n)} aria-label={`Go to ${isWhiteboard?'section':'page'} ${n}${count ? `, ${count} annotations` : ''}`} aria-current={pageNumber === n ? 'page' : undefined} className={cn('pdf-page-tile', pageNumber === n && 'is-selected')}>
-                  <div className="pdf-page-preview"><PagePreview pageNumber={n} items={previewPageIndex.get(n)||EMPTY_PAGE_ITEMS} whiteboard={isWhiteboard} usePressure={usePressure}/>{count > 0 && <span className="pdf-page-badge">{count} {count === 1 ? 'edit' : 'edits'}</span>}</div>
-                  <span className="flex items-center justify-between mt-3 text-xs"><span>{isWhiteboard?'Section':'Page'} {n}</span>{pageNumber === n && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />}</span>
-                </button>
-                <button type="button" className="pdf-thumbnail-delete" draggable={false} disabled={numPages<=1||deletingPage||inserting} aria-label={`Delete page ${n}`} title={numPages<=1?'Keep at least one page in the PDF':`Delete page ${n} and its annotations`} onClick={()=>handleDeletePage(n)}><Trash2 size={13}/></button>
-                </div>
-              })}
+              <PaginatedList items={Array.from({ length: numPages || 0 }, (_, index) => index + 1)}
+                label={isWhiteboard ? 'Section thumbnails' : 'Page thumbnails'} pageSize={THUMBNAILS_PER_PAGE}
+                resetKey={`${pdfId}:${pageNumber}`} initialPage={Math.ceil(pageNumber / THUMBNAILS_PER_PAGE)}>
+                {n => {
+                  const count = pageIndex.get(n)?.length||0
+                  return <div key={n} className="pdf-page-entry"><button type="button" disabled={deletingPage||inserting} draggable={!deletingPage&&!inserting&&numPages>1}
+                    onDragStart={event=>{pageDragRef.current=n;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(n))}}
+                    onDragOver={event=>{if(!pageDragRef.current||deletingPage||inserting)return;event.preventDefault();event.dataTransfer.dropEffect='move';setPageDropTarget(n)}}
+                    onDrop={event=>handlePageDrop(event,n)}
+                    onDragEnd={()=>{pageDragRef.current=null;setPageDropTarget(null)}}
+                    onKeyDown={event=>{if(event.altKey&&(event.key==='ArrowUp'||event.key==='ArrowDown')){event.preventDefault();const target=n+(event.key==='ArrowUp'?-1:1);if(target>=1&&target<=numPages)handleAddPages({mode:'reorder',sourcePage:n,targetIndex:target-1})}}}
+                    title="Drag to move this page here; Alt+Up/Down also reorders"
+                    style={{outline:pageDropTarget===n?'2px solid #8fa5b9':undefined,outlineOffset:-2,cursor:deletingPage||inserting?'wait':'grab'}}
+                    onClick={() => goToPage(n)} aria-label={`Go to ${isWhiteboard?'section':'page'} ${n}${count ? `, ${count} annotations` : ''}`} aria-current={pageNumber === n ? 'page' : undefined} className={cn('pdf-page-tile', pageNumber === n && 'is-selected')}>
+                    <div className="pdf-page-preview"><PagePreview pageNumber={n} items={previewPageIndex.get(n)||EMPTY_PAGE_ITEMS} whiteboard={isWhiteboard} usePressure={usePressure}/>{count > 0 && <span className="pdf-page-badge">{count} {count === 1 ? 'edit' : 'edits'}</span>}</div>
+                    <span className="flex items-center justify-between mt-3 text-xs"><span>{isWhiteboard?'Section':'Page'} {n}</span>{pageNumber === n && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />}</span>
+                  </button>
+                  <button type="button" className="pdf-thumbnail-delete" draggable={false} disabled={numPages<=1||deletingPage||inserting} aria-label={`Delete page ${n}`} title={numPages<=1?'Keep at least one page in the PDF':`Delete page ${n} and its annotations`} onClick={()=>handleDeletePage(n)}><Trash2 size={13}/></button>
+                  </div>
+                }}
+              </PaginatedList>
             </Document>
           </aside>
         )}

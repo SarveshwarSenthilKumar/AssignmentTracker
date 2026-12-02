@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadPdf } from '../lib/pdfRuntime'
 import { X } from 'lucide-react'
@@ -75,9 +76,9 @@ export default function PDFSearch({ file, annotations, actions, focusRequest, on
     </div>
     {filter !== 'file' && tools.length > 0 && <section aria-label="Editor tools"><h4>Tools and actions</h4><ul>{tools.map(action=><li key={action.label}><button type="button" disabled={action.disabled} onClick={()=>{onClose();action.run?.()}}><strong>{action.label}</strong>{action.description&&<span>{action.description}</span>}</button></li>)}</ul></section>}
     <p role="status">{filter==='tools' ? query.trim() ? `${tools.length} tools found` : 'Search editor tools and actions.' : status || (query.trim() ? `${results.length}${results.length === 500 ? '+' : ''} file matches` : 'Search all pages, text annotations and sticky notes.')}</p>
-    {filter !== 'tools' && <ul>{results.map((result, index) => <li key={index}><button type="button" onClick={() => onPage(result.page)}>
+    {filter !== 'tools' && <ul><PaginatedList items={results} label="PDF matches" as="li" resetKey={JSON.stringify([query, filter])} pageSize={15}>{(result, index) => <li key={index}><button type="button" onClick={() => onPage(result.page)}>
       <strong>Page {result.page} · {result.kind}</strong><span>{result.snippet}</span>
-    </button></li>)}</ul>}
+    </button></li>}</PaginatedList></ul>}
     {filter !== 'tools' && <small>Scanned pages, handwriting and image contents need OCR to become searchable.</small>}
   </aside>
 }

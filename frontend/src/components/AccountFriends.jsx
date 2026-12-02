@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { FriendInviteLink } from './FriendInvite'
 import {useRef,useState} from 'react'
 import useFriends,{friendRequest,refreshFriends} from '../hooks/useFriends'
@@ -58,7 +59,7 @@ export default function AccountFriends({token}){
       return <section key={status}>
         <h3>{title}</h3>
         {!entries.length&&!loading&&!error&&<p>None yet.</p>}
-        {entries.length>0&&<ul>{entries.map(friend=><li key={friend.id}>
+        {entries.length>0&&<ul><PaginatedList items={entries} label={title} as="li" pageSize={15}>{friend=><li key={friend.id}>
           <strong>{friend.username}</strong>
           {friend.message && <p className="friend-request-note">{friend.message}</p>}
           {status==='incoming'&&<button type="button" disabled={busy} onClick={()=>run(
@@ -69,7 +70,7 @@ export default function AccountFriends({token}){
               status==='friend'?'Friend removed. Private shares between you were revoked.':'Request removed.')}>
             {status==='friend'?'Remove':status==='incoming'?'Decline':'Cancel request'}
           </button>
-        </li>)}</ul>}
+        </li>}</PaginatedList></ul>}
       </section>
     })}
   </section>

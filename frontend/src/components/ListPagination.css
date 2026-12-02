@@ -1,0 +1,32 @@
+.list-pagination {
+  grid-column: 1 / -1;
+  flex: 0 0 100%;
+  list-style: none;
+  min-width: 0;
+}
+
+.list-pagination > nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.list-pagination > nav > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: auto;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+}
+
+.list-pagination > nav > button:disabled {
+  opacity: 0.5;
+}

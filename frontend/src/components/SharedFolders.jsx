@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useState } from 'react'
 import { Download, FolderOpen, Users } from 'lucide-react'
 import { downloadBlob } from '../lib/documentFormats'
@@ -103,7 +104,7 @@ export default function SharedFolders({ token, selectedFolder, folderName,receiv
           <label>Permission <select value={role} onChange={event => setRole(event.target.value)}><option value="view">Viewer</option><option value="edit">Editor</option></select></label>
           <button type="submit" disabled={busy || members === null}>Save access</button>
         </form>
-        {members?.length > 0 && <ul>{members.map(member => <li key={member._id}>
+        {members?.length > 0 && <ul><PaginatedList items={members} label="Folder members" as="li" resetKey={active?._id}>{member => <li key={member._id}>
           <span>{member.username} ({member.email})</span>
           <select aria-label={`Permission for ${member.email}`} value={member.role} disabled={busy} onChange={event => {
             const permission = event.target.value
@@ -116,20 +117,20 @@ export default function SharedFolders({ token, selectedFolder, folderName,receiv
             await request(`/${ownerFolder}/members/${member._id}`, { method: 'DELETE' })
             setMembers(previous => previous?.filter(item => item._id !== member._id))
           })}>Revoke</button>
-        </li>)}</ul>}
+        </li>}</PaginatedList></ul>}
       </section>}
       {panel === 'received' && <section aria-label="Folders shared with me">
         <h3>{receivedOnly?'Shared folders':'Shared with me'}</h3>
         {!folders.length && <p>No folders shared with you.</p>}
-        <ul>{folders.map(folder => <li key={folder._id}><button type="button" disabled={busy || !!editing} onClick={() => openFolder(folder._id)}>{folder.name}</button></li>)}</ul>
+        <ul><PaginatedList items={folders} label="Shared folders" as="li" resetKey={panel}>{folder => <li key={folder._id}><button type="button" disabled={busy || !!editing} onClick={() => openFolder(folder._id)}>{folder.name}</button></li>}</PaginatedList></ul>
       </section>}
         {active && <div>
           <h4>{active.name}</h4>
           {!active.files.length && <p>No available documents in this folder.</p>}
-          <ul>{active.files.map(file => <li key={file._id}><span>{file.name}</span>{file.canEdit && <button type="button" disabled={!!editing} onClick={() => setEditing(file)}>Edit live</button>}<button type="button" disabled={busy} onClick={() => run(async () => {
+          <ul><PaginatedList items={active.files} label="Shared folder files" as="li" resetKey={active._id}>{file => <li key={file._id}><span>{file.name}</span>{file.canEdit && <button type="button" disabled={!!editing} onClick={() => setEditing(file)}>Edit live</button>}<button type="button" disabled={busy} onClick={() => run(async () => {
             const response = await request(`/${active.id}/files/${file._id}`)
             await downloadBlob(await response.blob(), file.originalName)
-          })}><Download size={15} aria-hidden="true"/> Download</button></li>)}</ul>
+          })}><Download size={15} aria-hidden="true"/> Download</button></li>}</PaginatedList></ul>
           {editing && <SharedTextEditor token={token} name={editing.name} url={`${base}/${active.id}/files/${editing._id}/text`} onClose={() => setEditing(null)}/>}
         </div>}
       {error && <p role="alert" className="library-error">{error}</p>}

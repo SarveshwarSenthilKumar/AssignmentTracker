@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import useAccountBookmarks from '../hooks/useAccountBookmarks'
 import { bookmarkHTML, bookmarkUrl, maxBookmarkImportBytes, mergeBookmarkLibraries, parseBookmarkImport } from '../lib/bookmarkLibrary'
 import { saveDownload } from '../lib/download'
@@ -281,7 +282,7 @@ export default function BookmarksPage({ userId, token, tasks, folders, documentF
     {savedView && <section className="bookmark-list" aria-labelledby="saved-bookmarks-title">
       <h2 id="saved-bookmarks-title">{currentFolder?.name ?? (folderFilter === 'all' ? "Saved bookmarks" : "Unfiled")}</h2>
       {bookmarks.length > 0 && <label>Find a bookmark<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>}
-      {shown.length ? <ul>{shown.map(item => {
+      {shown.length ? <ul><PaginatedList items={shown} label="Bookmarks" as="li" resetKey={JSON.stringify([folderFilter, query])}>{item => {
         const newTab = opensInNewTab(item.url)
         return <li key={item.id}>
           <a href={item.url} target={newTab ? '_blank' : undefined} rel={newTab ? 'noopener noreferrer' : undefined}>
@@ -299,7 +300,7 @@ export default function BookmarksPage({ userId, token, tasks, folders, documentF
             }}><Trash2 size={15} aria-hidden="true" /></button>
           </div>
         </li>
-      })}</ul> : <p>{query.trim() ? 'No bookmarks match your search.' : folderFilter !== 'all' ? 'This folder is empty.' : 'Add a link to keep it handy.'}</p>}
+      }}</PaginatedList></ul> : <p>{query.trim() ? 'No bookmarks match your search.' : folderFilter !== 'all' ? 'This folder is empty.' : 'Add a link to keep it handy.'}</p>}
       <p className="bookmark-note">Bookmarks and folders sync with your account.</p>
     </section>}
 

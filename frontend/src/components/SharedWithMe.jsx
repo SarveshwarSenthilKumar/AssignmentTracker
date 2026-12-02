@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import DocumentShareMessage from './DocumentShareMessage'
 import {useEffect,useState} from 'react'
 import {RefreshCw,ExternalLink,Link2,Search} from 'lucide-react'
@@ -36,7 +37,7 @@ export default function SharedWithMe({token}) {
     <section><h3>Shared documents</h3><label className="shared-document-search"><Search size={16}/><input type="search" aria-label="Search shared documents" placeholder="Search names, owners, or roles…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       {loading&&<p role="status">Loading shared documents…</p>}
       {!loading&&!error&&!visible.length&&<p>{query?'No matching documents.':'No shared documents yet. Files shared by friends appear here. You can also add a sharing link above.'}</p>}
-      <ul className="shared-document-list">{visible.map(file=><li key={file._id}>
+      <ul className="shared-document-list"><PaginatedList items={visible} label="Shared documents" as="li" resetKey={query}>{file=><li key={file._id}>
         <DocumentFileIcon file={file} size={24}/><div><strong>{file.name}</strong><small>Shared by {file.owner} · {file.role}</small><DocumentShareMessage message={file.friendMessage} label="Private message"/><DocumentShareMessage message={file.shareMessage} label="Link message"/>
           {!!file.alternateLinks?.length && <details><summary>Other saved links</summary>
             {file.alternateLinks.map((link, index) => <div className="shared-document-actions" key={link.path}>
@@ -45,7 +46,7 @@ export default function SharedWithMe({token}) {
             </div>)}
           </details>}</div>
         <div className="shared-document-actions"><a href={'#/document-discussion/'+file._id}>Comments</a>{file.friendShare&&<FriendDocumentDownload file={file} token={token}/>} {file.openPath&&<a href={file.openPath} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>{file.openPath.startsWith('#')?'Open document':'View / download'}</a>}{file.canManageLinks&&<button type="button" onClick={()=>setShare(file)}>Manage links</button>}</div>
-      </li>)}</ul>
+      </li>}</PaginatedList></ul>
     </section>
     <SharedFolders token={token} receivedOnly refreshKey={version}/>
     {share&&<DocumentShareLink file={share} token={token} onClose={()=>{setShare(null);setVersion(value=>value+1)}}/>}

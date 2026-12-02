@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import BoardPresentation from './BoardPresentation'
 import BoardPinTask from './BoardPinTask'
 import { boardPinRoute } from '../lib/boardPinRoute'
@@ -141,7 +142,7 @@ export default function DetectiveWalls({token,userId,onTaskCreated}){
     <button className="detective-sample-boards" type="button" disabled={busy||generating} onClick={()=>openPicker()}><BookOpen size={16}/>Sample boards</button>
     {error&&<p role="alert">{error} <button onClick={()=>setVersion(value=>value+1)}>Retry</button></p>}{(busy||generating)&&<p role="status">{generating?'Assembling the case…':'Loading…'}</p>}
     {deleting&&<div className="detective-notice" role="region" aria-label="Confirm wall deletion">Delete “{deleting.name}” and all its items and strings? This cannot be undone.<button disabled={busy} onClick={deleteWall}>Delete wall</button><button disabled={busy} onClick={()=>setDeleting(null)}>Cancel</button></div>}
-    <div className="detective-wall-list">{walls.map(wall=><div key={wall._id}><a href={`#/detective-wall/${wall._id}`}><Pin size={22}/><strong>{wall.name}</strong><small>Updated {new Date(wall.updatedAt).toLocaleDateString()}</small><span>Open wall →</span></a><button className="detective-wall-delete" type="button" disabled={busy} aria-label={`Delete ${wall.name}`} onClick={()=>setDeleting(wall)}><Trash2 size={15}/></button></div>)}</div>
+    <div className="detective-wall-list"><PaginatedList items={walls} label="Detective walls">{wall=><div key={wall._id}><a href={`#/detective-wall/${wall._id}`}><Pin size={22}/><strong>{wall.name}</strong><small>Updated {new Date(wall.updatedAt).toLocaleDateString()}</small><span>Open wall →</span></a><button className="detective-wall-delete" type="button" disabled={busy} aria-label={`Delete ${wall.name}`} onClick={()=>setDeleting(wall)}><Trash2 size={15}/></button></div>}</PaginatedList></div>
     {!busy&&!error&&!walls.length&&<p>Create a wall to start connecting your ideas.</p>}
   </section>
 }

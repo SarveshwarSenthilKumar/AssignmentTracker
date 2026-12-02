@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import DocumentFileIcon from './DocumentFileIcon'
 import { useId, useRef, useState } from 'react'
 import { ChevronDown, EyeOff, FilePlus, FileText, Folder, FolderOpen, Library } from 'lucide-react'
@@ -127,13 +128,13 @@ export default function DocumentFolderNavigation({ documentId, documents, folder
                 <FileText size={16} aria-hidden="true" /> Files in folder <ChevronDown size={14} aria-hidden="true" />
               </summary>
               <div className="document-folder-options" aria-label="Files in folder">
-                {siblings.map(file => file._id === documentId ? (
+                <PaginatedList items={siblings} label="Files in folder" pageSize={15} resetKey={documentId}>{file => file._id === documentId ? (
                   <span key={file._id} aria-current="page"><DocumentFileIcon file={file}/> {file.name}</span>
                 ) : (
                   <button key={file._id} type="button" disabled={unavailable} onClick={event => navigate(onOpenDocument, file._id, event)}>
                     <DocumentFileIcon file={file}/> {file.name}
                   </button>
-                ))}
+                )}</PaginatedList>
               </div>
             </details>
           )}

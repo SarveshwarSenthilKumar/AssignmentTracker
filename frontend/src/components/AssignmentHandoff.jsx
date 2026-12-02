@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, Download, Package, Share2, X } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
@@ -11,13 +12,13 @@ function SelectionList({ title, items, selected, onChange, limit, disabled }) {
     <legend>{title} ({selected.length} selected)</legend>
     <input type="search" aria-label={'Search ' + title.toLowerCase()} value={query} onChange={event => setQuery(event.target.value)} />
     <div className="handoff-choices">
-      {visible.map(item => {
+      <PaginatedList items={visible} label={title} resetKey={query} pageSize={15}>{item => {
         const checked = selected.includes(item.id)
         return <label key={item.id}><input type="checkbox" checked={checked} disabled={!checked && selected.length >= limit}
           onChange={() => onChange(checked ? selected.filter(id => id !== item.id) : [...selected, item.id])}/>
           <span>{item.label}</span>
         </label>
-      })}
+      }}</PaginatedList>
       {!visible.length && <p>{query.trim() ? 'No matches.' : 'Nothing available to select.'}</p>}
     </div>
   </fieldset>

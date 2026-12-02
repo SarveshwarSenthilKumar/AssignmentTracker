@@ -31,8 +31,18 @@ module.exports = function registerAdminAccountAccess(app, auth, mongoose, limits
     const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     try {
       const filter = search ? { $or: [{ username: { $regex: escaped, $options: 'i' } }, { email: { $regex: escaped, $options: 'i' } }] } : {};
-      const accounts = await User.find(filter).select('username email deactivatedAt').sort({ _id: -1 }).limit(100).lean();
-      res.json({ accounts });
+      const results = User.find(filter).select('username email deactivatedAt').sort({ _id: -1 });
+      if (req.query.page === undefined) return res.json({ accounts: await results.limit(100).lean() });
+
+      const requested = typeof req.query.page === 'string' && /^\d+$/.test(req.query.page) ? Number(req.query.page) : 0;
+      if (!Number.isSafeInteger(requested) || requested < 1) return res.status(400).json({ message: 'Choose a valid page.' });
+      const pageSize = 25;
+      const total = await User.countDocuments(filter);
+      const pageCount = Math.max(1, Math.ceil(total / pageSize));
+      const page = Math.min(requested, pageCount);
+      const start = (page - 1) * pageSize;
+      const accounts = await results.skip(start).limit(pageSize).lean();
+      res.json({ accounts, pagination: { total, page, pageCount, start, end: start + accounts.length } });
     } catch {
       res.status(503).json({ message: 'Could not load accounts.' });
     }

@@ -1,3 +1,4 @@
+import PaginatedList from './components/ListPagination'
 import { studyNoteRoute, studyPdfPageRoute } from './lib/studySources'
 import { StudyNoteSource } from './components/StudySources'
 import useWorkspaceLayout from './hooks/useWorkspaceLayout'
@@ -2275,7 +2276,7 @@ function App({onFaviconPage}) {
         </div>
 
         <p className="task-reorder-hint" role="status">{savingSort?'Saving sort preference…':reordering?'Saving task order…':'Default: earliest due date first, then newest created; tasks without dates come last. Dragging switches to Custom order and saves it to your account. Drag a task above or below another to arrange it. Scroll with your mouse wheel or trackpad, or hold near the top or bottom for automatic scrolling. Drop into another column to change its status.'}</p>
-        {!loading&&filteredTodos.length>0&&<div className={cn("task-bulk-actions",filteredTodos.some(task=>selectedTaskIds.has(task._id))&&"has-selection")} role="group" aria-label="Bulk task actions"><label><input type="checkbox" disabled={bulkDeleting} checked={filteredTodos.every(task=>selectedTaskIds.has(task._id))} ref={element=>{if(element)element.indeterminate=filteredTodos.some(task=>selectedTaskIds.has(task._id))&&!filteredTodos.every(task=>selectedTaskIds.has(task._id))}} onChange={event=>setSelectedTaskIds(event.target.checked?new Set(filteredTodos.map(task=>task._id)):new Set())}/>Select all</label><span className="task-selection-count" aria-live="polite">{filteredTodos.filter(task=>selectedTaskIds.has(task._id)).length} selected</span><div className="task-selection-actions"><button className="task-selection-delete" type="button" disabled={bulkDeleting||!filteredTodos.some(task=>selectedTaskIds.has(task._id))} onClick={deleteSelectedTasks}><Trash2 size={15}/>{bulkDeleting?'Deleting…':'Delete selected'}</button><button className="task-selection-clear" type="button" disabled={bulkDeleting||!selectedTaskIds.size} onClick={()=>setSelectedTaskIds(new Set())}><X size={14}/>Clear</button></div></div>}
+        {!loading&&filteredTodos.length>0&&<div className={cn("task-bulk-actions",filteredTodos.some(task=>selectedTaskIds.has(task._id))&&"has-selection")} role="group" aria-label="Bulk task actions"><label><input type="checkbox" disabled={bulkDeleting} checked={filteredTodos.every(task=>selectedTaskIds.has(task._id))} ref={element=>{if(element)element.indeterminate=filteredTodos.some(task=>selectedTaskIds.has(task._id))&&!filteredTodos.every(task=>selectedTaskIds.has(task._id))}} onChange={event=>setSelectedTaskIds(event.target.checked?new Set(filteredTodos.map(task=>task._id)):new Set())}/>Select all matching tasks</label><span className="task-selection-count" aria-live="polite">{filteredTodos.filter(task=>selectedTaskIds.has(task._id)).length} selected</span><div className="task-selection-actions"><button className="task-selection-delete" type="button" disabled={bulkDeleting||!filteredTodos.some(task=>selectedTaskIds.has(task._id))} onClick={deleteSelectedTasks}><Trash2 size={15}/>{bulkDeleting?'Deleting…':'Delete selected'}</button><button className="task-selection-clear" type="button" disabled={bulkDeleting||!selectedTaskIds.size} onClick={()=>setSelectedTaskIds(new Set())}><X size={14}/>Clear</button></div></div>}
         {stageFolder && <TaskStageSettings key={stageFolder._id} folder={stageFolder} token={token} labels={columnNames} onSave={folder => {
           setFolders(previous => previous.map(item => item._id === folder._id ? folder : item))
           const stages = new Map(folder.stages.map(stage => [stage.id, stage]))
@@ -2348,7 +2349,12 @@ function App({onFaviconPage}) {
                   </label>
                 )}
                 <div className="space-y-2">
-                  {ordered.length ? ordered.map(task => renderTaskCard(task, statusColor)) :
+                  {ordered.length ? (
+                    <PaginatedList items={ordered} label={stage.name} pageSize={15}
+                      resetKey={JSON.stringify([selectedFolder, taskSearch, taskSearchAll, taskStarFilter, sortBy, sortOrder, stage.complete ? completedSort : null])}>
+                      {task => renderTaskCard(task, statusColor)}
+                    </PaginatedList>
+                  ) :
                     <div className="rounded-xl border-2 border-dashed border-slate-700 py-6 text-center text-sm text-slate-500">Drop tasks here</div>}
                 </div>
               </div>

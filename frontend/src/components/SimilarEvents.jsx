@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CALENDAR_LABELS, dayLabel } from '../lib/calendar'
 import './SimilarEvents.css'
@@ -28,7 +29,7 @@ export default function SimilarEvents({target,items,onRemove,onClose}){
     <label>Event name<input value={query} disabled={busy} onChange={event=>{setQuery(event.target.value);setExcluded(new Set())}}/></label>
     <label>Match<select value={mode} disabled={busy} onChange={event=>{setMode(event.target.value);setExcluded(new Set())}}><option value="similar">Same or similar name</option><option value="exact">Same name only</option></select></label>
     <p>Review matches across all loaded dates. Case and punctuation are ignored; similar names must share most words. Items are removed from your calendar and can be restored later.</p>
-    <div className="similar-events-list">{candidates.map(item=><label key={item.id}><input type="checkbox" disabled={busy} checked={!excluded.has(item.id)} onChange={()=>setExcluded(previous=>{const next=new Set(previous);next.has(item.id)?next.delete(item.id):next.add(item.id);return next})}/><span><strong>{item.title}</strong><small>{dayLabel(item.startDate,{month:'short',day:'numeric',year:'numeric'})} · {CALENDAR_LABELS[item.source]}</small></span></label>)}{!candidates.length&&<p>No matching events.</p>}</div>
+    <div className="similar-events-list"><PaginatedList items={candidates} label="Matching events" pageSize={15} resetKey={JSON.stringify([query, mode])}>{item=><label key={item.id}><input type="checkbox" disabled={busy} checked={!excluded.has(item.id)} onChange={()=>setExcluded(previous=>{const next=new Set(previous);next.has(item.id)?next.delete(item.id):next.add(item.id);return next})}/><span><strong>{item.title}</strong><small>{dayLabel(item.startDate,{month:'short',day:'numeric',year:'numeric'})} · {CALENDAR_LABELS[item.source]}</small></span></label>}</PaginatedList>{!candidates.length&&<p>No matching events.</p>}</div>
     {error&&<p role="alert">{error}</p>}
     <div><button type="button" disabled={busy} onClick={onClose}>Cancel</button><button type="button" disabled={busy||!selected.length} onClick={remove}>{busy?'Removing…':`Remove ${selected.length} ${selected.length===1?'event':'events'}`}</button></div>
   </section>

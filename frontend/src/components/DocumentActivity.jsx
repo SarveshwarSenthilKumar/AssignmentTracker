@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Bell, Link2, MessageSquare, Shield } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
@@ -85,7 +86,7 @@ export function DocumentActivityInbox({ token }) {
       const entries = visible.filter(item => item.kind === kind)
       return entries.length > 0 && <section key={kind} className="document-activity-group">
         <h3><Icon size={16} aria-hidden="true"/>{label}</h3>
-        <ul>{entries.map(item => <li key={item.id}>
+        <ul><PaginatedList items={entries} label={label} as="li" resetKey={unreadOnly} pageSize={15}>{item => <li key={item.id}>
           <div>{item.documentId ? <a href={'#/document-discussion/' + item.documentId}>{item.name}<ArrowUpRight size={14} aria-hidden="true"/></a> : <strong>{item.name}</strong>}
             <p>{item.actor} · {item.detail}</p>
             <time dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time>
@@ -96,7 +97,7 @@ export function DocumentActivityInbox({ token }) {
           {!item.read && <button type="button" disabled={busy || loading} onClick={() => markRead(item.id)}
             aria-label={'Mark activity for ' + item.name + ' as read'}>Mark read</button>}
           </div>
-        </li>)}</ul>
+        </li>}</PaginatedList></ul>
       </section>
     })}
     {!loading && !error && !visible.length && <p>{unreadOnly ? 'No unread activity.' : 'New shares, access changes, and comments will appear here.'}</p>}
@@ -152,9 +153,9 @@ export function DocumentDiscussion({ token, documentId }) {
         <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Posting…' : 'Post comment'}</button>
       </form>
       <h3>Comments</h3>
-      {data.comments.length ? <ul className="document-comments">{data.comments.map(item => <li key={item.id}>
+      {data.comments.length ? <ul className="document-comments"><PaginatedList items={data.comments} label="Comments" as="li" resetKey={documentId}>{item => <li key={item.id}>
         <strong>{item.author}</strong> <time dateTime={item.createdAt}>{dateLabel(item.createdAt)}</time><p>{item.text}</p>
-      </li>)}</ul> : <p>No comments yet.</p>}
+      </li>}</PaginatedList></ul> : <p>No comments yet.</p>}
     </>}
   </section>
 }

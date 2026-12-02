@@ -1,3 +1,4 @@
+import PaginatedList from './ListPagination'
 import { useEffect, useState } from 'react'
 import { sharedDocumentRequest } from '../lib/sharedDocumentRequest'
 
@@ -113,14 +114,14 @@ export default function DocumentRevisionComparison({ items, url, token, onBack }
         </section>}
         {result.changes.some(change => change.partial) && <p className="revision-note">Some edits have only a summary or include more changes than history retained.</p>}
         {!changes.length && !values.length && <p>No recorded {group === 'all' ? '' : groups[group].toLowerCase() + ' '}changes in this range.</p>}
-        {changes.map(change => <section key={change.id} className="revision-edit">
+        <PaginatedList items={changes} label="Revision changes" pageSize={15} resetKey={JSON.stringify([from, to, group])}>{change => <section key={change.id} className="revision-edit">
           <h3>{change.action}</h3>
           <p className="revision-note">{change.actor} · {timestamp(change.at)}{change.pages.length > 0 && ' · Pages ' + change.pages.join(', ')}</p>
           {change.rows.map((row, index) => <article key={row.key || index}>
             <h4>{row.label} <span>{groups[row.group]}</span></h4>
             {row.kind === 'note' ? <p className="revision-note">{row.text}</p> : <ChangeValues row={row}/>}
           </article>)}
-        </section>)}
+        </section>}</PaginatedList>
       </>}
     </div>
   </>
