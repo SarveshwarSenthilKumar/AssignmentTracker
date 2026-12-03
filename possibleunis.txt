@@ -1,0 +1,29 @@
+University calendar candidates
+Research reviewed December 2, 2026
+
+Built into the Calendar picker
+- Texas State University. Existing Bobcat Organization Hub integration.
+- Princeton University. Princeton CampusGroups links a university-wide public iCalendar subscription.
+  Source: https://my.princeton.edu/ics_helper?club_id=&mode=set
+  Feed: https://my.princeton.edu/ical/princeton/ical_princeton.ics?calid=2
+- Yale University. Yale Connect links a university-wide public iCalendar subscription.
+  Source: https://yaleconnect.yale.edu/ics_helper?mode=set
+  Feed: https://yaleconnect.yale.edu/ical/yale/ical_yale.ics?calid=2
+
+Good next presets
+- Stanford University. The official events calendar documents a featured-events iCal feed and feeds by category and organization. Start with the featured feed.
+  Source: https://events-prod2.stanford.edu/about//rss
+  Published feed link: https://events-prod2.stanford.edu/eventlist.ics
+- University of California, San Francisco. Its Localist calendar offers iCal subscriptions for filtered event results. Pick the campus or student view and copy the subscription link.
+  Source: https://calendar.ucsf.edu/help/about
+- University of Pennsylvania, Perelman School of Medicine. Official instructions cover iCal subscriptions for all school events or selected calendars.
+  Source: https://www.med.upenn.edu/calendar-user-guide/
+- Massachusetts Institute of Technology, LIDS. MIT documents a direct public feed for LIDS events. This covers a department. A campus-wide MIT preset would need its own subscription link.
+  Source: https://www.mit.edu/~lids/resources/subscribing-calendar-feeds.html
+  Published feed link: webcal://lids.mit.edu/news-and-events/all-lids-events/feed.ics
+- Middlebury College. The campus calendar guide documents a Subscribe option on calendar listings. Use the subscription for the chosen campus or calendar, rather than an individual event download.
+  Source: https://www.middlebury.edu/sites/default/files/2024-10/Subscribe%20to%20Events%20and%20Locations.pdf?fv=GV9O2DqM
+- University of Portland. Its official Localist guide documents iCal subscriptions for filtered pages. Pick the desired event scope before adding a preset.
+  Source: https://www.up.edu/events/files/localist-calendar-training-guide.pdf#page=4
+
+These candidates publish subscription instructions or links. Feed availability and event coverage still need checking in AssignmentTracker before promotion to a preset.
