@@ -1,8 +1,7 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {X} from 'lucide-react'
-import {previewPageFavicon} from '../lib/pageFavicon'
-import './FaviconColorDialog.css'
+import {previewPageFavicon, readPageFaviconColor, faviconColorScopes} from '../lib/pageFavicon'
 
 const colors=[
   ['Blue','#245a78'],['Teal','#087f80'],['Green','#3c784e'],
@@ -11,10 +10,12 @@ const colors=[
 
 export default function FaviconColorDialog({page,color,defaultColor,mode,onSave,onClose}){
   const dialog=useRef(null)
+  const [scope,setScope]=useState('page')
+  const savedColor=readPageFaviconColor(page,scope)
   const [draft,setDraft]=useState(color??defaultColor)
   useLayoutEffect(()=>{dialog.current.showModal()},[])
   const finish=value=>{
-    onSave(value)
+    onSave(value,scope)
     dialog.current.close()
   }
   const close=()=>dialog.current.close()
@@ -23,9 +24,19 @@ export default function FaviconColorDialog({page,color,defaultColor,mode,onSave,
     onClose={onClose} onKeyDown={event=>event.stopPropagation()}>
     <form onSubmit={event=>{event.preventDefault();finish(draft)}}>
       <header>
-        <div><h2 id="favicon-color-title">Tab icon color</h2><p>Choose a color for this page in this browser.</p></div>
+        <div><h2 id="favicon-color-title">Tab icon color</h2><p>Choose where to use the color in this browser.</p></div>
         <button type="button" className="favicon-dialog-close" aria-label="Close tab icon color" onClick={close}><X size={19}/></button>
       </header>
+      <label className="favicon-color-scope">Apply to
+        <select value={scope} onChange={event=>{
+          const next=event.target.value
+          setScope(next)
+          setDraft(readPageFaviconColor(page,next) ?? color ?? defaultColor)
+        }}>
+          {faviconColorScopes.map((value,index)=><option key={value} value={value}>{['This page','This section','All pages'][index]}</option>)}
+        </select>
+      </label>
+      {scope!=='page'&&<p className="favicon-color-note">Colors saved for a specific page or section take priority over broader settings.</p>}
       <div className="favicon-color-preview">
         <img src={previewPageFavicon(page,draft)} width="32" height="32" alt=""/>
         <span>Tab preview</span>
@@ -38,7 +49,7 @@ export default function FaviconColorDialog({page,color,defaultColor,mode,onSave,
       </div>
       {mode!=='page'&&<p className="favicon-color-note">Saved colors appear when Browser tab icon is set to Match the page in Appearance.</p>}
       <footer>
-        {color&&<button type="button" onClick={()=>finish(null)}>Reset color</button>}
+        {savedColor&&<button type="button" onClick={()=>finish(null)}>Reset color</button>}
         <button type="button" onClick={close}>Cancel</button>
         <button type="submit" className="favicon-save-color">Save color</button>
       </footer>

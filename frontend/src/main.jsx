@@ -1,9 +1,12 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { createPortal } from 'react-dom'
+import { Palette } from 'lucide-react'
+import './components/FaviconColorDialog.css'
 import App from './App.jsx'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
-import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, readPageFaviconColor, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
+import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
 import { canTogglePlatformFullscreen, togglePlatformFullscreen } from './lib/platformFullscreen'
 import './index.css'
 import './components/AssistantLauncher.css'
@@ -29,13 +32,19 @@ const FaviconColorDialog = React.lazy(() => import('./components/FaviconColorDia
 function Root() {
   const [faviconPage,setFaviconPage]=React.useState(null)
   const [colorEditor,setColorEditor]=React.useState(null)
+  const [fullscreenHost,setFullscreenHost]=React.useState(()=>document.fullscreenElement)
+  React.useEffect(()=>{
+    const change=()=>setFullscreenHost(document.fullscreenElement)
+    document.addEventListener('fullscreenchange',change)
+    return()=>document.removeEventListener('fullscreenchange',change)
+  },[])
   const hash=React.useSyncExternalStore(subscribeToHash,readHash)
   const publicPage=hash.startsWith('#/shared-document/')||hash.startsWith('#/shared-task-folder/')
   const route=publicPage?hash:faviconPage??hash
   const currentRoute=React.useRef(route)
   currentRoute.current=route
   const faviconMode=React.useSyncExternalStore(subscribeToFaviconPreferences,readFaviconMode)
-  const faviconColor=React.useSyncExternalStore(subscribeToFaviconPreferences,()=>readPageFaviconColor(route))
+  const faviconColor=React.useSyncExternalStore(subscribeToFaviconPreferences,()=>effectivePageFaviconColor(route))
   React.useEffect(()=>updatePageFavicon(route,faviconMode,faviconColor),[route,faviconMode,faviconColor])
   React.useEffect(()=>{setColorEditor(previous=>previous===route?previous:null)},[route])
   React.useLayoutEffect(()=>{
@@ -84,8 +93,11 @@ function Root() {
   }
   return <>
     <React.Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>{content}</React.Suspense>
+    {createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
+      title="Tab icon color" onClick={()=>setColorEditor(route)}><Palette size={18} aria-hidden="true"/></button>,
+      fullscreenHost || document.body)}
     <React.Suspense fallback={null}>{colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
-      onSave={color=>savePageFaviconColor(route,color)} onClose={()=>setColorEditor(null)}/>}</React.Suspense>
+      onSave={(color,scope)=>savePageFaviconColor(route,color,scope)} onClose={()=>setColorEditor(null)}/>}</React.Suspense>
   </>
 }
 

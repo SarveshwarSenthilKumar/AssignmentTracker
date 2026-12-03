@@ -27,6 +27,11 @@ const pages={
   'admin/stats':['#694960','M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6l-8-3ZM9 14v-3m3 3V8m3 6v-4'],
   logbook:['#685744','M7 3h12v18H7ZM4 7h5m-5 5h5m-5 5h5m3-10h4m-4 5h4'],
   handbook:['#5b537b','M5 4h14v16H7a2 2 0 0 1-2-2V4Zm0 13h14M9 8h6m-6 4h6'],
+  bookmarks:['#62527c','M6 3h12v18l-6-4-6 4z'],
+  'document-activity':['#3c6175','M4 5h16l2 11v4H2v-4L4 5Zm-1 11h5l2 2h4l2-2h5'],
+  'document-discussion':['#496a68','M4 4h16v12H9l-5 4zM8 8h8m-8 4h6'],
+  'friend-invite':['#655278','M11 19H3v-2a4 4 0 0 1 4-4h4m-2-3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 1v8m-4-4h8'],
+  'shared-calendar-event':['#5c527f','M4 5h16v15H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5'],
   'shared-document':['#386b74','M5 3h9l4 4v4m-4-8v4h4M5 3v18h6m3-3 4-4m-1-3h4v4m-8 0h-1v5h5v-1'],
   'shared-task-folder':['#427152','M3 6h6l2 2h10v12H3zM8 14l3 3 5-5'],
 }
@@ -72,19 +77,25 @@ function pageIdentity(hash){
   return search?path+'?'+search:path
 }
 
-function faviconColorKey(hash){
+export const faviconColorScopes = ['page', 'section', 'browser']
+
+function faviconColorKey(hash, scope){
+  if (scope === 'browser') return colorKeyPrefix + 'browser'
+  const identity = pageIdentity(hash)
+  const path = scope === 'section' ? identity.split(/[/?]/)[0] :
+    identity.replace(/^whiteboards\/(?=[a-f0-9]{24}$)/i, 'documents/')
   // Fingerprint the URL so bearer tokens from shared pages are never saved as keys.
   let fingerprint=14695981039346656037n
-  for(const character of pageIdentity(hash)){
+  for(const character of path){
     fingerprint=BigInt.asUintN(64,(fingerprint^BigInt(character.codePointAt(0)))*1099511628211n)
   }
-  return colorKeyPrefix+fingerprint.toString(16)
+  return colorKeyPrefix+(scope==='section'?'section:':'')+fingerprint.toString(16)
 }
 
 const validColor=color=>typeof color==='string'&&/^#[a-f\d]{6}$/i.test(color)
 
-export function readPageFaviconColor(hash){
-  const key=faviconColorKey(hash)
+export function readPageFaviconColor(hash, scope = 'page'){
+  const key=faviconColorKey(hash, scope)
   if(sessionColors.has(key))return sessionColors.get(key)
   try{
     const color=localStorage.getItem(key)
@@ -92,15 +103,20 @@ export function readPageFaviconColor(hash){
   }catch{return null}
 }
 
-export function savePageFaviconColor(hash,color){
+export function savePageFaviconColor(hash,color,scope = 'page'){
+  if (!faviconColorScopes.includes(scope)) return
   if(color!==null&&!validColor(color))return
-  const key=faviconColorKey(hash)
+  const key=faviconColorKey(hash, scope)
   try{
     if(color===null)localStorage.removeItem(key)
     else localStorage.setItem(key,color)
     sessionColors.delete(key)
   }catch{sessionColors.set(key,color)}
   window.dispatchEvent(new Event(preferenceChanged))
+}
+
+export function effectivePageFaviconColor(hash) {
+  return faviconColorScopes.map(scope => readPageFaviconColor(hash, scope)).find(Boolean) || null
 }
 
 function iconForPage(hash){

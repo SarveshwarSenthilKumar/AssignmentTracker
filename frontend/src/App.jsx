@@ -450,13 +450,17 @@ function App({onFaviconPage}) {
     const folder = window.location.hash.match(/^#\/documents\/folder\/([a-f\d]{24}|all|inbox|trash|starred|shared)$/i)?.[1]
     return folder === 'inbox' ? null : folder || 'all'
   })
+  const activeFileIsWhiteboard = !!selectedPDF && pdfs.some(file => file._id === selectedPDF && file.documentKind === 'whiteboard')
   useLayoutEffect(()=>{
     const folder=page==='documents'?selectedPDFFolder:page==='tasks'?selectedFolder:null
-    const path=selectedPDF?documentRoute(selectedPDF):
-      folder&&/^[a-f\d]{24}$/i.test(folder)?page+'/folder/'+folder:null
+    const activeFolder = folder && /^(?:[a-f\d]{24}|trash|starred|shared)$/i.test(folder)
+    const path = selectedPDF
+      ? (activeFileIsWhiteboard ? `whiteboards/${encodeURIComponent(selectedPDF)}` : documentRoute(selectedPDF))
+      : page === 'tasks' && selectedTask?._id ? `tasks/${encodeURIComponent(selectedTask._id)}`
+      : activeFolder ? `${page}/folder/${folder}` : null
     onFaviconPage?.(path?'#/'+path:null)
     return()=>onFaviconPage?.(null)
-  },[page,selectedPDF,selectedFolder,selectedPDFFolder,onFaviconPage])
+  },[page,selectedPDF,activeFileIsWhiteboard,selectedTask?._id,selectedFolder,selectedPDFFolder,onFaviconPage])
 
   const [assistantOpen,setAssistantOpen]=useState(false),[assistantGeneration,setAssistantGeneration]=useState(0),[assistantCalendarId,setAssistantCalendarId]=useState(()=>new URLSearchParams(window.location.hash.split('?')[1]).get('event'))
   useEffect(()=>{
