@@ -5,10 +5,15 @@ Built into the Calendar picker
 - Texas State University. Existing Bobcat Organization Hub integration.
 - Princeton University. Princeton CampusGroups links a university-wide public iCalendar subscription.
   Source: https://my.princeton.edu/ics_helper?club_id=&mode=set
-  Feed: https://my.princeton.edu/ical/princeton/ical_princeton.ics?calid=2
-- Yale University. Yale Connect links a university-wide public iCalendar subscription.
+  Feed: https://my.princeton.edu/ical/princeton/ical_princeton.ics
+  Fallback scope: Princeton University Library events and workshops.
+  Source: https://libcal.princeton.edu/calendar
+  Fallback feed: https://libcal.princeton.edu/ical_subscribe.php?src=p&cid=12260
+- Yale University. Uses the official Localist public events calendar, with Yale Connect as a fallback.
+  Public calendar: https://events.yale.edu/
+  Yale documentation: https://yalesites.yale.edu/localist-event-management-and-calendaring
   Source: https://yaleconnect.yale.edu/ics_helper?mode=set
-  Feed: https://yaleconnect.yale.edu/ical/yale/ical_yale.ics?calid=2
+  Feed: https://yaleconnect.yale.edu/ical/yale/ical_yale.ics
 
 Good next presets
 - Stanford University. The official events calendar documents a featured-events iCal feed and feeds by category and organization. Start with the featured feed.
