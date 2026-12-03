@@ -220,15 +220,31 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, documents, fol
     }
     setNotice({ text: modal.type === 'new-folder' ? 'Folder created.' : 'Name updated.' }); setModal(null)
   })
-  const drop = (e, folderId) => {
-    e.preventDefault(); setDropTarget(null)
-    try {
-      const ids = JSON.parse(e.dataTransfer.getData('application/x-assignment-documents'))
+  const folderDrop = destination => ({
+    onDragOver: event => {
+      if (busyRef.current || !event.dataTransfer.types.includes('application/x-assignment-documents')) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      setDropTarget(destination)
+    },
+    onDragLeave: event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) {
+        setDropTarget(previous => previous === destination ? null : previous)
+      }
+    },
+    onDrop: event => {
+      if (!event.dataTransfer.types.includes('application/x-assignment-documents')) return
+      event.preventDefault()
+      setDropTarget(null)
+      if (busyRef.current) return
+      let ids
+      try { ids = JSON.parse(event.dataTransfer.getData('application/x-assignment-documents')) }
+      catch { return }
       if (!Array.isArray(ids) || !ids.length || ids.some(id => !active.some(file => file._id === id))) return
-      run(() => action('move', ids, folderId))
-    } catch { /* Ignore drops that did not originate in this library. */ }
-  }
-  const folderDrop = id => ({ onDragOver: e => { if (e.dataTransfer.types.includes('application/x-assignment-documents')) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDropTarget(id) } }, onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setDropTarget(null) }, onDrop: e => drop(e, id) })
+      if (destination === 'trash') run(() => action('trash', ids))
+      else run(() => action('move', ids, destination === 'unfiled' ? null : destination))
+    },
+  })
   const download = file => run(async () => {
     const response = await fetch(`/api/pdfs/${file._id}/download`, { headers: { Authorization: `Bearer ${token}` } })
     if (!response.ok) throw new Error('Could not download the document.')
@@ -286,13 +302,13 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, documents, fol
         <button type="button" aria-label="New folder" title="New folder" disabled={busy}
           onClick={()=>{setValue('');setModal({type:'new-folder'})}}><FolderPlus size={17}/></button>
       </div>
-      <button className={selectedFolder==='all'?'is-active':''} onClick={event=>{if(!openInTab(event, `documents/folder/all`))onSelectFolder('all')}}><Files size={17}/><span>All documents</span><small>{active.length}</small></button><button className={`${selectedFolder===null?'is-active':''} ${dropTarget==='unfiled'?'is-drop-target':''}`} {...folderDrop('unfiled')} onDrop={e=>drop(e,null)} onClick={event=>{if(!openInTab(event, `documents/folder/inbox`))onSelectFolder(null)}}><Folder size={17}/><span>Unfiled</span><small>{active.filter(file=>!file.pdfFolder).length}</small></button>
+      <button className={selectedFolder==='all'?'is-active':''} onClick={event=>{if(!openInTab(event, `documents/folder/all`))onSelectFolder('all')}}><Files size={17}/><span>All documents</span><small>{active.length}</small></button><button className={`${selectedFolder===null?'is-active':''} ${dropTarget==='unfiled'?'is-drop-target':''}`} {...folderDrop('unfiled')} onClick={event=>{if(!openInTab(event, `documents/folder/inbox`))onSelectFolder(null)}}><Folder size={17}/><span>Unfiled</span><small>{active.filter(file=>!file.pdfFolder).length}</small></button>
       <button type="button" className={inStarred ? 'is-active' : ''} aria-current={inStarred ? 'true' : undefined} onClick={event => { if (!openInTab(event, 'documents/folder/starred')) onSelectFolder('starred') }}><Star size={17} aria-hidden="true"/><span>Starred</span><small>{active.filter(file => file.starred).length}</small></button>
       <button type="button" className={inShared?'is-active':''} aria-current={inShared?'page':undefined} onClick={event=>{if(!openInTab(event,'documents/folder/shared'))onSelectFolder('shared')}}><Users size={17}/><span>Shared with me</span></button>
       <p className="library-sidebar-label">Folders</p>
       {folders.length===0 && <p className="library-sidebar-help">Create a folder to organize your files.</p>}
       {folderTree(folders).map(folder=><div key={folder._id} style={{marginLeft:folder.depth*12}} className={`library-folder ${selectedFolder===folder._id?'is-active':''} ${dropTarget===folder._id?'is-drop-target':''}`} {...folderDrop(folder._id)}><button className="library-folder-open" onClick={event=>{if(!openInTab(event, `documents/folder/${folder._id}`))onSelectFolder(folder._id)}}><Folder size={16} style={{color:folder.color}}/><span title={folder.path}>{folder.name}</span><small>{active.filter(file=>file.pdfFolder===folder._id).length}</small></button><button className="library-icon" disabled={busy} aria-label={`Rename folder ${folder.name}`} onClick={()=>{setValue(folder.name);setModal({type:'rename-folder',folder})}}><Edit2 size={13}/></button><button className="library-icon" disabled={busy} aria-label={`Remove folder ${folder.name}`} onClick={()=>setModal({type:'delete-folder',folder})}><X size={14}/></button></div>)}
-      <button className={`library-trash ${inTrash?'is-active':''}`} onClick={event=>{if(!openInTab(event, `documents/folder/trash`))onSelectFolder('trash')}}><Trash2 size={17}/><span>Trash</span><small>{trashed.length}</small></button><p className="library-sidebar-help">Drag documents onto a folder to move them.</p>
+      <button type="button" className={`library-trash ${inTrash?'is-active':''} ${dropTarget==='trash'?'is-drop-target':''}`} {...folderDrop('trash')} onClick={event=>{if(!openInTab(event, `documents/folder/trash`))onSelectFolder('trash')}}><Trash2 size={17}/><span>Trash</span><small>{trashed.length}</small></button><p className="library-sidebar-help">Drag documents to a folder or Trash.</p>
     </aside><div className="library-content">
       {inShared?<SharedWithMe token={token}/>:<>
       <div className="library-content-top">

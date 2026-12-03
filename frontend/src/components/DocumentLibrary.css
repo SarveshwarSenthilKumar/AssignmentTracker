@@ -164,3 +164,7 @@
 .file-converter form input, .file-converter form select { max-width:100%; padding:6px 8px; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-input); color:var(--text-primary); }
 .file-converter form input[type=number] { width:90px; }
 .file-converter p, .file-converter-result strong { overflow-wrap:anywhere; }
+.document-library .library-trash.is-drop-target {
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface-base));
+  outline-color: var(--danger);
+}
