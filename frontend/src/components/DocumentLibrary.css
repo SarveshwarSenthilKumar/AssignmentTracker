@@ -64,7 +64,6 @@
 .library-table time { white-space: nowrap; font-size: 11px; color: var(--text-muted); }
 .library-check-column { width: 28px; }
 .document-library .library-file-open { display: flex; width: 100%; justify-content: flex-start; text-align: left; padding: 2px 0; min-width: 180px; }
-.library-file-open .library-file-glyph { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:1px solid var(--border); border-radius:7px; background:var(--surface-raised); color:var(--text-secondary); }
 .library-file-open span { display: block; min-width: 0; }
 .library-file-open strong { display: block; color: var(--text-primary); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 .library-file-open small { display: block; color: var(--text-muted); font-size: 10px; overflow-wrap: anywhere; margin-top: 2px; }
@@ -168,3 +167,10 @@
   background: color-mix(in srgb, var(--danger) 16%, var(--surface-base));
   outline-color: var(--danger);
 }
+.document-library .library-file-glyph { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:1px solid var(--border); border-radius:7px; background:color-mix(in srgb, var(--document-icon-color, transparent) 17%, var(--surface-raised)); color:var(--document-icon-color, var(--text-secondary)); }
+.library-icon-color-preview, .library-icon-swatches { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:10px; }
+.library-icon-color-preview strong { overflow-wrap:anywhere; }
+.document-library .library-icon-swatches > button[aria-pressed] { width:30px; height:30px; padding:0; background:var(--swatch); border:1px solid var(--border-strong); border-radius:50%; }
+.library-icon-swatches > button[aria-pressed=true] { outline:2px solid var(--text-primary); outline-offset:2px; }
+.library-icon-swatches label { display:inline-flex; align-items:center; gap:5px; margin:0; }
+.library-icon-swatches input[type=color] { width:34px; height:30px; padding:3px; cursor:pointer; }

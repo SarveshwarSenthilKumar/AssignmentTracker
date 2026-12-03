@@ -347,6 +347,7 @@ const pdfSchema = new mongoose.Schema({
   },
   deletedAt: { type: Date, default: null },
   starred: { type: Boolean, default: false },
+  iconColor: { type: String, default: null, match: /^#[a-f\d]{6}$/i },
   mimeType: { type: String, default: 'application/pdf' },
   originalBackup: { type: Buffer, default: null },
   copiedFromName: { type: String, default: '' },
@@ -2285,6 +2286,22 @@ app.delete('/api/pdfs/:id/pages/:pageNumber', authenticateToken, async (req, res
     res.json({ pdfData: result.bytes.toString('base64'), annotations: result.annotations, numPages: result.numPages });
   } catch (error) {
     res.status(500).json({ message: 'Could not delete the page. Please try again.' });
+  }
+});
+
+app.put('/api/pdfs/:id/icon-color', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { color } = req.body || {};
+  if (!mongoose.isValidObjectId(id) || (color !== null && (typeof color !== 'string' || !/^#[a-f\d]{6}$/i.test(color)))) {
+    return res.status(400).json({ message: 'Choose a valid document and icon color.' });
+  }
+  try {
+    const updated = await PDF.findOneAndUpdate({ _id: id, user: req.user.userId, deletedAt: null },
+      { $set: { iconColor: color?.toLowerCase() ?? null } }, { new: true, runValidators: true }).select('iconColor').lean();
+    if (!updated) return res.status(404).json({ message: 'Document not found.' });
+    return res.json(updated);
+  } catch {
+    return res.status(500).json({ message: 'Could not save the icon color.' });
   }
 });
 
