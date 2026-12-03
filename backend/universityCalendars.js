@@ -4,12 +4,21 @@ const { createHash } = require('node:crypto');
 const { resolvePublic } = require('./publicNetwork');
 const { parseCalendarICS } = require('./calendarICS');
 
+const localistUniversity = (label, site) => ({ label, site, localist: new URL('/api/2/events', site).href });
+
 const universities = Object.freeze({
   txst: { label: 'Texas State University' },
+  cornell: localistUniversity('Cornell University', 'https://events.cornell.edu/'),
+  mit: localistUniversity('Massachusetts Institute of Technology', 'https://calendar.mit.edu/'),
+  ucsf: localistUniversity('University of California, San Francisco', 'https://calendar.ucsf.edu/'),
+  ucsd: localistUniversity('University of California San Diego', 'https://calendar.ucsd.edu/'),
+  colorado: localistUniversity('University of Colorado Boulder', 'https://calendar.colorado.edu/'),
+  rochester: localistUniversity('University of Rochester', 'https://events.rochester.edu/'),
   princeton: { label: 'Princeton University', url: 'https://my.princeton.edu/ical/princeton/ical_princeton.ics', site: 'https://www.princeton.edu/events', fallback: 'https://libcal.princeton.edu/ical_subscribe.php?src=p&cid=12260', fallbackSite: 'https://libcal.princeton.edu/calendar' },
   yale: { label: 'Yale University', url: 'https://yaleconnect.yale.edu/ical/yale/ical_yale.ics', site: 'https://events.yale.edu/', localist: 'https://events.yale.edu/api/2/events' },
 });
-const choices = Object.entries(universities).map(([id, { label }]) => ({ id, label }));
+const choices = Object.entries(universities).map(([id, { label }]) => ({ id, label }))
+  .sort((a, b) => a.label.localeCompare(b.label));
 const selection = value => value === 'custom' || Object.hasOwn(universities, value) ? value : 'none';
 
 function publicCalendarUrl(value) {
@@ -100,7 +109,8 @@ async function readLocalist(url) {
     if (!Array.isArray(data.events)) throw new Error('The public events response was unavailable.');
     for (const record of data.events) {
       const event = record?.event;
-      if (typeof event?.title !== 'string' || !event.title.trim() || !Array.isArray(event.event_instances)) continue;
+      const title = event?.title || event?.name;
+      if (typeof title !== 'string' || !title.trim() || !Array.isArray(event.event_instances)) continue;
       for (const record of event.event_instances) {
         const instance = record?.event_instance;
         const startDate = new Date(instance?.start);
@@ -108,7 +118,7 @@ async function readLocalist(url) {
         const endDate = instance.end ? new Date(instance.end) : undefined;
         const allDay = instance.all_day === true;
         events.push({
-          uid: String(instance.id || event.id), summary: event.title,
+          uid: String(instance.id || event.id), summary: title,
           startDate, endDate: Number.isFinite(+endDate) ? endDate : undefined, allDay,
           calendarDate: allDay ? instance.start.slice(0, 10) : undefined,
           description: typeof event.description_text === 'string' ? event.description_text : undefined,
@@ -125,7 +135,10 @@ async function readLocalist(url) {
 async function loadUniversityEvents(url, zone, preset) {
   if (preset?.localist) {
     try { return { events: await readLocalist(preset.localist) }; }
-    catch { /* Try the university's published iCalendar subscription. */ }
+    catch (error) {
+      if (!preset.url) throw error;
+      // Try the university's published iCalendar subscription when available.
+    }
   }
   try {
     return { events: await readFeed(url, zone) };
