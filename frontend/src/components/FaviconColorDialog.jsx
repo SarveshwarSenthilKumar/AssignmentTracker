@@ -8,7 +8,7 @@ const colors=[
   ['Purple','#6e51a2'],['Rose','#b14163'],['Amber','#bf791b']
 ]
 
-export default function FaviconColorDialog({page,color,defaultColor,mode,onSave,onClose}){
+export default function FaviconColorDialog({page,color,defaultColor,mode,disabled,onToggleDisabled,onSave,onClose}){
   const dialog=useRef(null)
   const [scope,setScope]=useState('page')
   const savedColor=readPageFaviconColor(page,scope)
@@ -48,10 +48,12 @@ export default function FaviconColorDialog({page,color,defaultColor,mode,onSave,
         <label className="favicon-custom-color">Custom<input type="color" value={draft} onChange={event=>setDraft(event.target.value)}/></label>
       </div>
       {mode!=='page'&&<p className="favicon-color-note">Saved colors appear when Browser tab icon is set to Match the page in Appearance.</p>}
+      {disabled&&<p className="favicon-color-note">Tab icon color is off for this page. Saved colors are kept.</p>}
       <footer>
+        <button type="button" onClick={()=>{onToggleDisabled();close()}}>{disabled?'Turn on for this page':'Turn off for this page'}</button>
         {savedColor&&<button type="button" onClick={()=>finish(null)}>Reset color</button>}
         <button type="button" onClick={close}>Cancel</button>
-        <button type="submit" className="favicon-save-color">Save color</button>
+        <button type="submit" className="favicon-save-color" disabled={disabled&&scope==='page'}>Save color</button>
       </footer>
     </form>
   </dialog>,document.fullscreenElement||document.body)

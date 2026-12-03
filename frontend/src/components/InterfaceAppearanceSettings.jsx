@@ -1,3 +1,4 @@
+import FaviconPageSettings from './FaviconPageSettings'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { Globe, ImagePlus, Monitor, Moon, Palette, SlidersHorizontal, Sun } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
@@ -142,6 +143,7 @@ export default function InterfaceAppearanceSettings() {
               <option value="page">Match the page</option><option value="default">Assignment Tracker icon</option><option value="hidden">Off</option>
             </select>
           </label>
+          <FaviconPageSettings />
         </div>
       </div>
       <div className="personalization-preview-column">

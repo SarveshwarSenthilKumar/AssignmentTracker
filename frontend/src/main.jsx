@@ -6,7 +6,7 @@ import './components/FaviconColorDialog.css'
 import App from './App.jsx'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
-import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
+import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, isPageFaviconDisabled, setPageFaviconDisabled, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
 import { canTogglePlatformFullscreen, togglePlatformFullscreen } from './lib/platformFullscreen'
 import './index.css'
 import './components/AssistantLauncher.css'
@@ -45,7 +45,9 @@ function Root() {
   currentRoute.current=route
   const faviconMode=React.useSyncExternalStore(subscribeToFaviconPreferences,readFaviconMode)
   const faviconColor=React.useSyncExternalStore(subscribeToFaviconPreferences,()=>effectivePageFaviconColor(route))
-  React.useEffect(()=>updatePageFavicon(route,faviconMode,faviconColor),[route,faviconMode,faviconColor])
+  const faviconDisabled=React.useSyncExternalStore(subscribeToFaviconPreferences,()=>isPageFaviconDisabled(route))
+  const effectiveMode=faviconDisabled && faviconMode==='page' ? 'default' : faviconMode
+  React.useEffect(()=>updatePageFavicon(route,effectiveMode,faviconColor),[route,effectiveMode,faviconColor])
   React.useEffect(()=>{setColorEditor(previous=>previous===route?previous:null)},[route])
   React.useLayoutEffect(()=>{
     const openColorEditor=()=>setColorEditor(currentRoute.current)
@@ -93,10 +95,11 @@ function Root() {
   }
   return <>
     <React.Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>{content}</React.Suspense>
-    {createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
+    {!faviconDisabled && createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
       title="Tab icon color" onClick={()=>setColorEditor(route)}><Palette size={18} aria-hidden="true"/></button>,
       fullscreenHost || document.body)}
     <React.Suspense fallback={null}>{colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
+      disabled={faviconDisabled} onToggleDisabled={()=>setPageFaviconDisabled(route,!faviconDisabled)}
       onSave={(color,scope)=>savePageFaviconColor(route,color,scope)} onClose={()=>setColorEditor(null)}/>}</React.Suspense>
   </>
 }

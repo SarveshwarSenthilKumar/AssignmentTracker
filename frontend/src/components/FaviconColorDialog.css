@@ -24,3 +24,11 @@
 .global-tab-color{position:fixed;z-index:55;inset:auto auto max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--border-strong,#526579);border-radius:10px;background:var(--surface-raised,#1d2b39);color:var(--text-primary,#f5f7fa);box-shadow:0 3px 12px #0003;cursor:pointer}
 .global-tab-color:hover{background:var(--surface-input,#152230)}
 .global-tab-color:focus-visible,.favicon-color-scope select:focus-visible{outline:2px solid var(--accent-solid,#6e92b5);outline-offset:3px}
+.favicon-page-settings{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.favicon-page-settings h3,.favicon-page-settings h4{font-weight:600}
+.favicon-page-settings p{font-size:.875rem;color:var(--text-secondary)}
+.favicon-page-settings form,.favicon-page-settings li{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.favicon-page-settings form label{display:grid;gap:4px;flex:1 1 180px;min-width:0}
+.favicon-page-settings :is(input,select,button){max-width:100%;padding:6px 9px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-input);color:var(--text-primary)}
+.favicon-page-settings li{justify-content:space-between;padding:4px 0}
+.favicon-page-settings li span{overflow-wrap:anywhere}

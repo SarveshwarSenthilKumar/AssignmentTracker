@@ -40,6 +40,8 @@ const defaultIcon=['#245a78','M3 11.5 12 4l9 7.5M5.5 10v10H10v-5h4v5h4.5V10']
 const colorKeyPrefix='platform-favicon-color:'
 const sessionColors=new Map()
 const preferenceKey='platform-favicon-mode'
+const disabledPagesKey='platform-favicon-disabled-pages'
+let sessionDisabledPages='{}'
 const preferenceChanged='platform-favicon-mode-changed'
 let sessionMode='page'
 
@@ -58,7 +60,7 @@ export function saveFaviconMode(mode){
 
 export function subscribeToFaviconPreferences(callback){
   const storage=event=>{
-    if(event.key===preferenceKey||event.key===null||event.key.startsWith(colorKeyPrefix))callback()
+    if(event.key===preferenceKey||event.key===disabledPagesKey||event.key===null||event.key.startsWith(colorKeyPrefix))callback()
   }
   window.addEventListener(preferenceChanged,callback)
   window.addEventListener('storage',storage)
@@ -90,6 +92,56 @@ function faviconColorKey(hash, scope){
     fingerprint=BigInt.asUintN(64,(fingerprint^BigInt(character.codePointAt(0)))*1099511628211n)
   }
   return colorKeyPrefix+(scope==='section'?'section:':'')+fingerprint.toString(16)
+}
+
+const pageLabels = {
+  home: 'Home', 'admin/stats': 'Admin statistics', 'account/personalization': 'Personalization',
+  'tutorial/pdf': 'PDF tutorial', 'documents/folder/inbox': 'Unfiled documents',
+  'documents/folder/starred': 'Starred documents', 'documents/folder/trash': 'Document Trash',
+  'documents/folder/shared': 'Shared with me', 'tasks/folder/starred': 'Starred tasks',
+  'slide-restyler': 'Slide Restyler', 'shared-document': 'Shared document', 'shared-task-folder': 'Shared task folder',
+}
+const readable = value => value.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+export const faviconSettingsPages = [...new Set([...Object.keys(pages), ...Object.keys(pageLabels)])]
+  .map(path => ({ path: '#/' + path, label: pageLabels[path] || readable(path) }))
+  .sort((a, b) => a.label.localeCompare(b.label))
+
+export function readDisabledFaviconPages() {
+  try { return localStorage.getItem(disabledPagesKey) ?? '{}' }
+  catch { return sessionDisabledPages }
+}
+
+export function disabledFaviconPageEntries(snapshot = readDisabledFaviconPages()) {
+  try {
+    return Object.entries(JSON.parse(snapshot)).filter(([key, label]) => /^[a-f0-9]{1,16}$/.test(key) && typeof label === 'string')
+  } catch { return [] }
+}
+
+const disabledPageId = hash => faviconColorKey(hash, 'page').slice(colorKeyPrefix.length)
+export const isPageFaviconDisabled = hash =>
+  disabledFaviconPageEntries().some(([key]) => key === disabledPageId(hash))
+
+function saveDisabledPages(entries) {
+  sessionDisabledPages = JSON.stringify(Object.fromEntries(entries))
+  try { localStorage.setItem(disabledPagesKey, sessionDisabledPages) }
+  catch { /* Keep this choice in the current tab. */ }
+  window.dispatchEvent(new Event(preferenceChanged))
+}
+
+export function enableFaviconPage(id) {
+  saveDisabledPages(disabledFaviconPageEntries().filter(([key]) => key !== id))
+}
+
+export function setPageFaviconDisabled(hash, disabled, label) {
+  const id = disabledPageId(hash)
+  if (!disabled) { enableFaviconPage(id); return }
+  const entries = new Map(disabledFaviconPageEntries())
+  if (entries.has(id)) return
+  const section = pageIdentity(hash).split(/[/?]/)[0]
+  const name = label || faviconSettingsPages.find(page => page.path === hash)?.label ||
+    `${pageLabels[section] || readable(section)} page (${id.slice(-6)})`
+  entries.set(id, name.slice(0, 130))
+  saveDisabledPages(entries)
 }
 
 const validColor=color=>typeof color==='string'&&/^#[a-f\d]{6}$/i.test(color)
