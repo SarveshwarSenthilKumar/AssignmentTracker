@@ -65,3 +65,6 @@
 .calendar-entry-text h5 { font-size: 12px; font-weight: 650; margin-top: 12px; }
 .calendar-entry-text .calendar-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .calendar-form-notes small { display: block; margin-top: 4px; }
+.calendar-feed-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; flex-basis:100%; }
+.calendar-feed-form label { display:grid; gap:4px; flex:1 1 260px; }
+.calendar-feed-form input { padding:7px 10px; min-width:0; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-input); color:var(--text-primary); }

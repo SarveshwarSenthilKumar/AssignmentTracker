@@ -59,9 +59,10 @@ function createCalendarHistory({ mongoose, User, CalendarEntry }) {
             if(removed.length&&await CalendarEntry.exists({user:req.user.userId,categoryId:{$in:removed}}).session(session))throw new Error('This category is in use. Undo its event changes before undoing category creation.');
             await User.updateOne({_id:req.user.userId},{$set:{calendarCategories:change.before}},{session});
           }else if(change.kind==='visibility'){
-            const current=await User.findById(req.user.userId).session(session).lean();
+            const current=await User.findById(req.user.userId).select('+calendarFeedUrl').session(session).lean();
             const currentPrefs={hiddenCalendarIds:current.hiddenCalendarIds||[],hideTxstEvents:!!current.hideTxstEvents};
-            if (change.after.calendarUniversity !== undefined) currentPrefs.calendarUniversity = current.calendarUniversity === 'txst' ? 'txst' : 'none';
+            if (change.after.calendarUniversity !== undefined) currentPrefs.calendarUniversity = require('./universityCalendars').selection(current.calendarUniversity);
+            if(change.after.calendarFeedUrl !== undefined) currentPrefs.calendarFeedUrl = current.calendarFeedUrl || '';
             if(JSON.stringify(currentPrefs)!==JSON.stringify(change.after))throw new Error('Calendar visibility changed elsewhere. Refresh before undoing.');
             await User.updateOne({_id:req.user.userId},{$set:change.before},{session});
           }else if(change.kind==='series'||change.kind==='calendar_import'){

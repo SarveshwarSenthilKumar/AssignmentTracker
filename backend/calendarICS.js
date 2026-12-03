@@ -22,18 +22,19 @@ function icsDate(value, zone='UTC') {
   } catch { /* Unsupported time zones are skipped rather than silently moved. */ }
   return null;
 }
-function parseCalendarICS(content) {
+function parseCalendarICS(content, { maxEvents = Infinity, defaultZone = 'UTC' } = {}) {
   const lines=content.replace(/\r?\n[ \t]/g,'').split(/\r?\n/),events=[];
   let current;
-  for(const line of lines) {
+  for(const raw of lines) {
+    const line = raw.replace(/^\uFEFF/, '')
     if(line==='BEGIN:VEVENT'){current={};continue}
-    if(line==='END:VEVENT'){if(current?.startDate&&current.summary)events.push(current);current=null;continue}
+    if(line==='END:VEVENT'){if(current?.startDate&&current.summary)events.push(current);if(events.length>=maxEvents)break;current=null;continue}
     if(!current)continue;
     const colon=line.indexOf(':');if(colon<0)continue;
     const property=line.slice(0,colon),key=property.split(';')[0],value=line.slice(colon+1);
-    if(['SUMMARY','DESCRIPTION','URL','UID'].includes(key))current[{SUMMARY:'summary',DESCRIPTION:'description',URL:'url',UID:'uid'}[key]]=unescape(value);
+    if(['SUMMARY','DESCRIPTION','URL','UID','LOCATION','STATUS'].includes(key))current[{SUMMARY:'summary',DESCRIPTION:'description',URL:'url',UID:'uid',LOCATION:'location',STATUS:'status'}[key]]=unescape(value);
     if(key==='DTSTART'||key==='DTEND') {
-      const zone=property.match(/TZID=([^;]+)/)?.[1]?.replace(/^"|"$/g,'')||'UTC',parsed=icsDate(value,zone);
+      const zone=property.match(/TZID=([^;]+)/)?.[1]?.replace(/^"|"$/g,'')||defaultZone,parsed=icsDate(value,zone);
       if(!parsed)continue;
       if(key==='DTSTART')Object.assign(current,{startDate:parsed.date,allDay:parsed.allDay,calendarDate:parsed.allDay?parsed.day:null});
       else {current.endDate=parsed.date;if(parsed.allDay){const day=new Date(parsed.date.getTime()-86400000).toISOString().slice(0,10);current.calendarLastDate=day}}

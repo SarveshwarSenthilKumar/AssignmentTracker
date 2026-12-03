@@ -1,5 +1,5 @@
 import { activeTimeZone, zonedLocal, localToInstant } from './timeZone.js'
-export const CALENDAR_LABELS = { tasks: 'Due dates', planned:'Scheduled tasks', canvas: 'Canvas & imports', txst: 'TXST events', appointment: 'Appointments', sports:'Sports events', marker: 'Date markers', birthday: 'Birthday', class: 'Classes' }
+export const CALENDAR_LABELS = { tasks: 'Due dates', planned:'Scheduled tasks', canvas: 'Canvas & imports', txst: 'University events', appointment: 'Appointments', sports:'Sports events', marker: 'Date markers', birthday: 'Birthday', class: 'Classes' }
 export const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0,10) === value
 
 export function birthdayItems(birthday, year) {
@@ -55,11 +55,11 @@ export function calendarItems(tasks, entries, campusEvents = [], colors = {}) {
   }
   for (const event of campusEvents) {
     if (!event.startsOn || !Number.isFinite(Date.parse(event.startsOn))) continue
-    const startDate = calendarDay(event.startsOn)
+    const startDate = event.allDay && event.startDate ? event.startDate : calendarDay(event.startsOn)
     const endAt = event.endsOn && Date.parse(event.endsOn) > Date.parse(event.startsOn) ? event.endsOn : null
-    const endDate = endAt ? calendarDay(new Date(Date.parse(endAt)-1)) : startDate
+    const endDate = event.allDay ? (event.endDate && event.endDate >= startDate ? event.endDate : startDate) : endAt ? calendarDay(new Date(Date.parse(endAt)-1)) : startDate
     const text = value => value == null ? '' : typeof value === 'string' ? value : Array.isArray(value) ? value.map(text).filter(Boolean).join(', ') : value.name || value.title || value.address || ''
-    items.push({id:`txst:${event.id}`,title:event.name || 'TXST event',source:'txst',kind:'event',startDate,endDate,allDay:false,startAt:event.startsOn,endAt,done:false,notes:event.description || '',location:text(event.location) || text(event.address),context:text(event.organizations),campusEvent:event})
+    items.push({id:`txst:${event.id}`,title:event.name || 'University event',source:'txst',kind:'event',startDate,endDate,allDay:!!event.allDay,startAt:event.startsOn,endAt,done:false,notes:event.description || '',location:text(event.location) || text(event.address),context:text(event.organizations),campusEvent:event})
   }
   return items.map(item=>({...item,color:/^#[a-f0-9]{6}$/i.test(colors[item.id]||'')?colors[item.id]:null})).sort((a,b)=>a.startDate.localeCompare(b.startDate) || Number(b.allDay)-Number(a.allDay) || String(a.startAt||'').localeCompare(String(b.startAt||'')) || a.title.localeCompare(b.title))
 }

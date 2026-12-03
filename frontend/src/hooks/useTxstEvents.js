@@ -23,10 +23,10 @@ export default function useTxstEvents(token, active=true) {
         const response=await fetch(refresh?'/api/calendar/txst-events/refresh':'/api/calendar/txst-events',{
           method:refresh?'POST':'GET',headers:{Authorization:`Bearer ${token}`},signal:controller.signal,
         })
-        if(response.status===404)throw new Error('TXST calendar integration is unavailable. Restart or redeploy the backend to load the calendar update.')
+        if(response.status===404)throw new Error('University calendar integration is unavailable. Restart or redeploy the backend to load the calendar update.')
         const data=await response.json()
-        if(!response.ok)throw new Error(data.message||'Could not load TXST events.')
-        if(!Array.isArray(data.events))throw new Error('Unexpected TXST calendar response. Make sure the frontend and backend are both updated.')
+        if(!response.ok)throw new Error(data.message||'Could not load university events.')
+        if(!Array.isArray(data.events))throw new Error('Unexpected university calendar response. Make sure the frontend and backend are both updated.')
         if(controller.signal.aborted)return
         if(version!==visibilityVersion.current||mutation.current){timer=setTimeout(()=>load(),1000);return}
         setCampus(data)
@@ -42,10 +42,10 @@ export default function useTxstEvents(token, active=true) {
   },[token,active,revision])
   const refreshCampus=()=>{
     requested.current=true
-    setCampus(previous=>({...previous,syncing:true,warning:'',progress:'Refreshing TXST events…'}))
+    setCampus(previous=>({...previous,syncing:true,warning:'',progress:'Refreshing university events…'}))
     setRevision(value=>value+1)
   }
-  const changeVisibility=async(action,id)=>{
+  const changeVisibility=async(action,id,url)=>{
     // Single removal always carries exactly one stable event ID; name matching
     // is only allowed through the explicit, reviewed batch action.
     if(action==='hide'&&(typeof id!=='string'||!id))throw new Error('Select one event to remove.')
@@ -56,17 +56,18 @@ export default function useTxstEvents(token, active=true) {
     const previousPreferences={hiddenCalendarIds:campus.hiddenCalendarIds||[],hideTxstEvents:!!campus.hideTxstEvents,calendarUniversity:campus.calendarUniversity}
     setCampus(previous=>({...previous,
       hiddenCalendarIds:action==='restore'?[]:['hide','hide-many'].includes(action)?[...new Set([...(previous.hiddenCalendarIds||[]),...(action==='hide-many'?id:[id])])]:previous.hiddenCalendarIds||[],
-      calendarUniversity:action==='set-university'?id:action==='hide-txst'?'none':previous.calendarUniversity,
-      hideTxstEvents:action==='set-university'?id!=='txst':action==='hide-txst'?true:!!previous.hideTxstEvents,
+      hideTxstEvents:action==='hide-txst'?true:!!previous.hideTxstEvents,
     }))
     try {
-      const response=await fetch('/api/calendar/visibility',{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(action==='hide-many'?{action,ids:id}:{action,id}),signal:AbortSignal.timeout(20000)})
+      const response=await fetch('/api/calendar/visibility',{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(action==='hide-many'?{action,ids:id}:{action,id,...(url && {url})}),signal:AbortSignal.timeout(20000)})
       const data=await response.json().catch(()=>({}))
       if(response.status===404)throw new Error('The backend is missing the event removal update. Restart or redeploy the backend, then try again.')
       if(!response.ok)throw new Error(data.message||'Could not update calendar visibility.')
       if(!Array.isArray(data.hiddenCalendarIds)||typeof data.hideTxstEvents!=='boolean')throw new Error('The server did not confirm the event removal. Update the backend and try again.')
       visibilityVersion.current++
-      setCampus(previous=>({...previous,...data}))
+      setCampus(previous=>({...previous,...data,
+        ...(action==='set-university'||action==='hide-txst'?{events:[],warning:'',syncing:!data.hideTxstEvents,progress:''}:{})
+      }))
       window.dispatchEvent(new Event('calendar-visibility-changed'))
     } catch(error) {
       setCampus(previous=>({...previous,...previousPreferences}))

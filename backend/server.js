@@ -21,6 +21,7 @@ const { presentationMatch } = require('./boardPresentation');
 const { resetAccountWorkspace } = require('./accountReset');
 const { dependencyChange } = require('./taskDependencies');
 const { calendarEntry, validDay: validCalendarDay } = require('./calendarEntries');
+const { choices: universityCalendars } = require('./universityCalendars');
 const { registerTxstCalendar } = require('./txstCalendar');
 const { createCalendarHistory } = require('./calendarHistory');
 const { registerMathRecognition } = require('./mathRecognition');
@@ -93,7 +94,8 @@ const userSchema = new mongoose.Schema({
   folderHierarchyRevision:{type:Number,default:0},
   searchIndexRevision:{type:Number,default:0},
   hideTxstEvents: { type: Boolean, default: false },
-  calendarUniversity: { type: String, enum: ['none', 'txst'], default: 'none' },
+  calendarUniversity: { type: String, enum: ['none', 'custom', ...universityCalendars.map(option => option.id)], default: 'none' },
+  calendarFeedUrl: { type: String, default: '', maxlength: 2048, select: false },
   workflowProfiles: { type: mongoose.Schema.Types.Mixed, select: false },
   workflowLayout: { type: mongoose.Schema.Types.Mixed, select: false },
   workflowRevision: { type: Number, default: 0, select: false },
@@ -1037,7 +1039,7 @@ require('./calendarSeries').registerCalendarSeries(app,authenticateToken,{Calend
 calendarHistory.register(app,authenticateToken);
 require('./calendarEventSharing')(app,authenticateToken,{User,CalendarEntry,PDF,PDFFolder,history:calendarHistory,documentNames,nameKey});
 require('./f1Calendar')(app,authenticateToken,{CalendarEntry,history:calendarHistory});
-registerTxstCalendar(app, authenticateToken, User, calendarHistory);
+registerTxstCalendar(app, authenticateToken, User, calendarHistory, resourceLimits);
 require('./eventAttendance')(app,authenticateToken,mongoose);
 // The hidden update-history page reads the maintained numbered change log.
 app.get('/api/logbook',authenticateToken,async(req,res)=>{
