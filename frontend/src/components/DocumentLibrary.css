@@ -142,3 +142,11 @@
 .library-share-email>small,.library-recent-recipients>span{color:var(--text-secondary);font-size:12px}
 .library-recent-recipients{display:grid;gap:5px;margin:8px 0;min-width:0}
 .library-recent-recipients button{max-width:100%;overflow-wrap:anywhere}
+.file-converter { display:grid; gap:10px; min-width:0; margin:12px 0; padding:16px; border:1px solid var(--border); border-radius:var(--radius-panel); background:var(--surface-panel); }
+.file-converter header, .file-converter form, .file-converter-result { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; min-width:0; }
+.file-converter header { justify-content:space-between; align-items:center; }
+.file-converter header h3 { font-weight:600; }
+.file-converter form label { display:grid; min-width:0; gap:4px; }
+.file-converter form input, .file-converter form select { max-width:100%; padding:6px 8px; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-input); color:var(--text-primary); }
+.file-converter form input[type=number] { width:90px; }
+.file-converter p, .file-converter-result strong { overflow-wrap:anywhere; }
