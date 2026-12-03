@@ -68,3 +68,8 @@
 .calendar-feed-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; flex-basis:100%; }
 .calendar-feed-form label { display:grid; gap:4px; flex:1 1 260px; }
 .calendar-feed-form input { padding:7px 10px; min-width:0; border:1px solid var(--border-strong); border-radius:var(--radius-control); background:var(--surface-input); color:var(--text-primary); }
+.calendar-standalone-shell{min-height:100dvh;padding:clamp(10px,2vw,28px)}
+.calendar-standalone{max-width:1800px;margin-inline:auto}
+.calendar-standalone h1{font-size:22px;font-weight:650}
+.calendar-actions :is(.calendar-open-grid,a[href="#/calendar"]){display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--text-primary);font-size:13px}
+.calendar-standalone .calendar-inspector{margin-top:12px;scroll-margin-top:12px}

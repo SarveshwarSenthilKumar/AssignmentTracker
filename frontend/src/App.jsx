@@ -164,6 +164,9 @@ function App({onFaviconPage}) {
   const pendingLibraryTask = useRef(null)
   const pageFindScope = useRef(null)
   const [requestedPage, setPage] = useState(readPage)
+  const readCalendarView = () => /^#\/calendar\/view(?:\?|$)/.test(window.location.hash)
+    ? new URLSearchParams(window.location.hash.split('?')[1]).get('date') || 'today' : ''
+  const [calendarViewDate, setCalendarViewDate] = useState(readCalendarView)
   const [personalization, setPersonalization] = useState(() => window.location.hash === '#/account/personalization')
   useEffect(() => {
     const changed = () => setPersonalization(window.location.hash === '#/account/personalization')
@@ -176,7 +179,7 @@ function App({onFaviconPage}) {
   const [editorAssistantHost,setEditorAssistantHost]=useState(null)
   const [assistantRouteId,setAssistantRouteId]=useState(()=>window.location.hash.match(/^#\/assistant\/([a-f\d]{24})$/i)?.[1]||null)
   const navigate = (next, event) => { if(!available(next))return false; if(openInTab(event,next))return; setHandoffPage(null); setHandoffFile(null); if(next==='assistant')setAssistantRouteId(null); window.location.hash = `/${next}`; setPage(next.split('/')[0]); setShowCommandMenu(false); window.scrollTo({top:0}) }
-  useEffect(() => { const change = () => { setHandoffPage(null);setHandoffFile(null);setPage(readPage()); setAssistantRouteId(window.location.hash.match(/^#\/assistant\/([a-f\d]{24})$/i)?.[1]||null); setShowCommandMenu(false); setContextMenu(null); setSelectedTask(pendingLibraryTask.current); pendingLibraryTask.current = null; setShowFolderModal(false); window.scrollTo({top:0}) }; window.addEventListener('hashchange',change); return () => window.removeEventListener('hashchange',change) }, [])
+  useEffect(() => { const change = () => { setHandoffPage(null);setHandoffFile(null);setPage(readPage()); setCalendarViewDate(readCalendarView()); setAssistantRouteId(window.location.hash.match(/^#\/assistant\/([a-f\d]{24})$/i)?.[1]||null); setShowCommandMenu(false); setContextMenu(null); setSelectedTask(pendingLibraryTask.current); pendingLibraryTask.current = null; setShowFolderModal(false); window.scrollTo({top:0}) }; window.addEventListener('hashchange',change); return () => window.removeEventListener('hashchange',change) }, [])
   const [todos, setTodos] = useState([])
   const [taskSearch,setTaskSearch]=useState(''),[taskSearchAll,setTaskSearchAll]=useState(true)
   const [taskStarFilter, setTaskStarFilter] = useState('all')
@@ -1929,6 +1932,17 @@ function App({onFaviconPage}) {
     return <Auth />
   }
 
+  const calendarPage = page === 'calendar' && (
+    <CalendarPage key={calendarViewDate || 'calendar'} gridOnly={!!calendarViewDate} initialDate={calendarViewDate} onSimplifyFile={simplifyFile} sharingEnabled={available('calendar-sharing')} tasksEnabled={available('tasks')} canvasEnabled={available('canvas')} documentsEnabled={available('documents')} onTaskCreated={task=>setTodos(previous=>[...previous.filter(item=>item._id!==task._id),task])} focusCategoryId={searchCategoryId} onCategoryFocused={()=>setSearchCategoryId(null)} focusEntryId={assistantCalendarId} onEntryFocused={()=>setAssistantCalendarId(null)} documents={pdfs} documentFolders={pdfFolders} onDocumentsChange={setPdfs} onOpenDocument={openDocument} tasks={todos.filter(task=>task.canvasType==='calendar_event' ? available('canvas') : available('tasks'))} token={token} keyboardEnabled={!selectedPDF&&!assistantOpen} onOpenTask={task=>{pendingLibraryTask.current=task;setSelectedFolder('all');navigate('tasks')}} onRefreshTasks={fetchTodos} onSyncCanvas={syncCanvas} onCanvasSettings={()=>navigate('canvas')} canvasStatus={canvasStatus} syncing={syncing} />
+  )
+  if (calendarViewDate && page === 'calendar') {
+    return <main className="platform-viewport calendar-standalone-shell">
+      <SectionLock key={token} section="calendar" token={token} renderNavigation={()=>null}>
+        {calendarPage}
+      </SectionLock>
+    </main>
+  }
+
   const documentUploadPanel = available('documents') && showPDFUploadModal && (
     <PDFUploadModal
       onClose={() => setShowPDFUploadModal(false)}
@@ -1987,7 +2001,7 @@ function App({onFaviconPage}) {
             fetchPDFs()
           }}/>
         })()}
-        {page==='calendar' && <CalendarPage onSimplifyFile={simplifyFile} sharingEnabled={available('calendar-sharing')} tasksEnabled={available('tasks')} canvasEnabled={available('canvas')} documentsEnabled={available('documents')} onTaskCreated={task=>setTodos(previous=>[...previous.filter(item=>item._id!==task._id),task])} focusCategoryId={searchCategoryId} onCategoryFocused={()=>setSearchCategoryId(null)} focusEntryId={assistantCalendarId} onEntryFocused={()=>setAssistantCalendarId(null)} documents={pdfs} documentFolders={pdfFolders} onDocumentsChange={setPdfs} onOpenDocument={openDocument} tasks={todos.filter(task=>task.canvasType==='calendar_event' ? available('canvas') : available('tasks'))} token={token} keyboardEnabled={!selectedPDF&&!assistantOpen} onOpenTask={task=>{pendingLibraryTask.current=task;setSelectedFolder('all');navigate('tasks')}} onRefreshTasks={fetchTodos} onSyncCanvas={syncCanvas} onCanvasSettings={()=>navigate('canvas')} canvasStatus={canvasStatus} syncing={syncing} />}
+        {calendarPage}
         {canvasNotice && <div role="status" className="calendar-feedback">{canvasNotice}<button onClick={()=>setCanvasNotice('')} aria-label="Dismiss Canvas sync notice"><X size={15}/></button></div>}
         {page==='cover-letters' && <CoverLettersPage token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}
         {page==='jobs' && <JobsPage token={token} focusJobId={searchJobId} onJobFocused={()=>setSearchJobId(null)}/>}
