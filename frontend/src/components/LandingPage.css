@@ -85,3 +85,4 @@
   .landing-features > div { grid-template-columns:1fr; gap:9px; }
   .landing-cta { align-items:flex-start; flex-direction:column; }
 }
+body:has(.landing-page) .global-tab-color { display:none; }
