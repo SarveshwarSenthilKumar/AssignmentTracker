@@ -8,7 +8,7 @@ import useRecentShareRecipients from '../hooks/useRecentShareRecipients'
 
 const base = '/api/shared-folders'
 
-export default function SharedFolders({ token, selectedFolder, folderName,receivedOnly=false,onShowReceived,refreshKey=0 }) {
+export default function SharedFolders({ token, selectedFolder, folderName,receivedOnly=false,onShowReceived,showReceivedShortcut=true,refreshKey=0 }) {
   const [panel, setPanel] = useState(receivedOnly?'received':null)
   const [folders, setFolders] = useState([])
   const [active, setActive] = useState(null)
@@ -84,7 +84,7 @@ export default function SharedFolders({ token, selectedFolder, folderName,receiv
   return <section className="library-sharing" aria-label="Document folder sharing">
     {!receivedOnly&&<div className="library-sharing-actions">
       {ownerFolder && <button type="button" className="library-primary" disabled={!!editing} aria-expanded={panel === 'share'} onClick={() => togglePanel('share')}><Users size={16} aria-hidden="true"/> Share folder</button>}
-      <button type="button" disabled={!!editing} aria-expanded={panel === 'received'} onClick={() => onShowReceived?onShowReceived():togglePanel('received')}><FolderOpen size={16} aria-hidden="true"/> Shared with me</button>
+      {showReceivedShortcut && <button type="button" disabled={!!editing} aria-expanded={panel === 'received'} onClick={() => onShowReceived?onShowReceived():togglePanel('received')}><FolderOpen size={16} aria-hidden="true"/> Shared with me</button>}
     </div>}
     {panel && <div className="library-sharing-panel">
       {panel === 'share' && ownerFolder && <section aria-label="Share selected folder">

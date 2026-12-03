@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 
-export default function DocumentActionsMenu({ name, children }) {
+export default function DocumentActionsMenu({ name, label, children }) {
   const [position, setPosition] = useState(null)
   const trigger = useRef(null)
   const panel = useRef(null)
@@ -27,14 +27,14 @@ export default function DocumentActionsMenu({ name, children }) {
   }, [position])
 
   return <>
-    <button ref={trigger} type="button" aria-label={`More actions for ${name}`} aria-expanded={!!position} aria-controls={position ? id : undefined}
+    <button ref={trigger} type="button" aria-label={label || `More actions for ${name}`} aria-expanded={!!position} aria-controls={position ? id : undefined}
       onClick={() => {
         const bounds = trigger.current.getBoundingClientRect()
         setPosition(previous => previous ? null : {
           right: Math.max(8, Math.min(window.innerWidth - bounds.right, window.innerWidth - 248)),
           top: Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - 390))
         })
-      }}><MoreHorizontal size={17}/><span>More</span></button>
+      }}><MoreHorizontal size={17}/><span>{label || 'More'}</span></button>
     {position && createPortal(<div ref={panel} id={id} className="document-actions-menu" role="group" aria-label={`Actions for ${name}`}
       style={position} onClick={event => {
         if (event.target.closest('button:not(:disabled)')) setPosition(null)
