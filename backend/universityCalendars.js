@@ -1,12 +1,13 @@
 const https = require('node:https');
+const { createGunzip, createInflate, createBrotliDecompress } = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { resolvePublic } = require('./publicNetwork');
 const { parseCalendarICS } = require('./calendarICS');
 
 const universities = Object.freeze({
   txst: { label: 'Texas State University' },
-  princeton: { label: 'Princeton University', url: 'https://my.princeton.edu/ical/princeton/ical_princeton.ics?calid=2', site: 'https://my.princeton.edu/events' },
-  yale: { label: 'Yale University', url: 'https://yaleconnect.yale.edu/ical/yale/ical_yale.ics?calid=2', site: 'https://yaleconnect.yale.edu/events' },
+  princeton: { label: 'Princeton University', url: 'https://my.princeton.edu/ical/princeton/ical_princeton.ics', site: 'https://www.princeton.edu/events', fallback: 'https://libcal.princeton.edu/ical_subscribe.php?src=p&cid=12260', fallbackSite: 'https://libcal.princeton.edu/calendar' },
+  yale: { label: 'Yale University', url: 'https://yaleconnect.yale.edu/ical/yale/ical_yale.ics', site: 'https://events.yale.edu/', localist: 'https://events.yale.edu/api/2/events' },
 });
 const choices = Object.entries(universities).map(([id, { label }]) => ({ id, label }));
 const selection = value => value === 'custom' || Object.hasOwn(universities, value) ? value : 'none';
@@ -22,48 +23,130 @@ function publicCalendarUrl(value) {
   return url;
 }
 
-async function readFeed(start, defaultZone) {
-  const signal = AbortSignal.timeout(12000);
+async function readCalendarResponse(start, accept, signal) {
   let url = publicCalendarUrl(start);
   for (let hop = 0; hop < 4; hop++) {
-    const [address] = await resolvePublic(url.hostname, { signal });
+    const addresses = await resolvePublic(url.hostname, { signal });
     const result = await new Promise((resolve, reject) => {
       const request = https.get(url, {
         agent: false, signal,
-        headers: { Accept: 'text/calendar, application/octet-stream;q=0.8, */*;q=0.1', 'Accept-Encoding': 'identity', 'User-Agent': 'AssignmentTracker calendar' },
-        lookup: (_host, options, done) => options?.all ? done(null, [address]) : done(null, address.address, address.family),
+        headers: { Accept: accept, 'Accept-Encoding': 'gzip, deflate, br', 'User-Agent': 'AssignmentTracker/1.0 (public university calendar)' },
+        lookup: (_host, options, done) => options?.all ? done(null, addresses) : done(null, addresses[0].address, addresses[0].family),
       }, response => {
         if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
           response.destroy();
           resolve({ location: response.headers.location });
           return;
         }
-        if (response.statusCode !== 200 || (response.headers['content-encoding'] && response.headers['content-encoding'] !== 'identity')) {
+        if (response.statusCode !== 200) {
           response.destroy();
-          reject(new Error('Calendar feed unavailable.'));
+          const error = new Error('Calendar provider returned an error.');
+          error.status = response.statusCode;
+          reject(error);
           return;
         }
+        const encoding = response.headers['content-encoding']?.trim().toLowerCase() || 'identity';
+        const decoder = new Map([['gzip', createGunzip], ['deflate', createInflate], ['br', createBrotliDecompress]]).get(encoding);
+        if (encoding !== 'identity' && typeof decoder !== 'function') {
+          response.destroy();
+          reject(new Error('Calendar response encoding is unsupported.'));
+          return;
+        }
+        const maxBytes = 2 * 1024 * 1024;
+        const stream = encoding === 'identity' ? response : decoder();
         const chunks = [];
-        let bytes = 0;
-        response.on('data', chunk => {
-          bytes += chunk.length;
-          if (bytes > 2 * 1024 * 1024) response.destroy(new Error('Calendar feed is too large.'));
+        let received = 0, expanded = 0;
+        const tooLarge = () => {
+          const error = new Error('Calendar feed is too large.');
+          response.destroy();
+          stream.destroy();
+          reject(error);
+        };
+        response.on('error', error => { stream.destroy(); reject(error); });
+        response.on('data', chunk => { received += chunk.length; if (received > maxBytes) tooLarge(); });
+        stream.on('error', error => { response.destroy(); reject(error); });
+        stream.on('data', chunk => {
+          expanded += chunk.length;
+          if (expanded > maxBytes) tooLarge();
           else chunks.push(chunk);
         });
-        response.on('end', () => resolve({ body: Buffer.concat(chunks).toString('utf8') }));
-        response.on('error', reject);
+        stream.on('end', () => resolve({ body: Buffer.concat(chunks).toString('utf8') }));
+        if (stream !== response) response.pipe(stream);
       });
       request.on('error', reject);
     });
-    if (result.body !== undefined) {
-      if (!/^BEGIN:VCALENDAR\r?$/im.test(result.body) || !/^END:VCALENDAR\r?$/im.test(result.body)) {
-        throw new Error('The link did not return an iCalendar feed.');
-      }
-      return parseCalendarICS(result.body, { maxEvents: 6000, defaultZone });
-    }
+    if (result.body !== undefined) return result.body;
     url = publicCalendarUrl(new URL(result.location, url).href);
   }
   throw new Error('Calendar feed redirects too many times.');
+}
+
+async function readFeed(url, defaultZone) {
+  const body = (await readCalendarResponse(url, 'text/calendar, application/octet-stream;q=0.8, */*;q=0.1', AbortSignal.timeout(12000)))
+    .replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  if (!body.startsWith('BEGIN:VCALENDAR\n') || !body.endsWith('\nEND:VCALENDAR')) {
+    throw new Error('The calendar provider returned a page instead of an iCalendar feed.');
+  }
+  return parseCalendarICS(body, { maxEvents: 6000, defaultZone });
+}
+
+async function readLocalist(url) {
+  const signal = AbortSignal.timeout(12000);
+  const events = [];
+  for (let page = 1; page <= 4; page++) {
+    const feed = new URL(url);
+    feed.search = new URLSearchParams({ days: '45', pp: '100', page: String(page), for: 'main' });
+    const data = JSON.parse(await readCalendarResponse(feed.href, 'application/json', signal));
+    if (!Array.isArray(data.events)) throw new Error('The public events response was unavailable.');
+    for (const record of data.events) {
+      const event = record?.event;
+      if (typeof event?.title !== 'string' || !event.title.trim() || !Array.isArray(event.event_instances)) continue;
+      for (const record of event.event_instances) {
+        const instance = record?.event_instance;
+        const startDate = new Date(instance?.start);
+        if (typeof instance?.start !== 'string' || !Number.isFinite(+startDate)) continue;
+        const endDate = instance.end ? new Date(instance.end) : undefined;
+        const allDay = instance.all_day === true;
+        events.push({
+          uid: String(instance.id || event.id), summary: event.title,
+          startDate, endDate: Number.isFinite(+endDate) ? endDate : undefined, allDay,
+          calendarDate: allDay ? instance.start.slice(0, 10) : undefined,
+          description: typeof event.description_text === 'string' ? event.description_text : undefined,
+          location: typeof event.location_name === 'string' ? event.location_name : undefined, url: event.localist_url,
+          status: event.status === 'cancelled' || event.status === 'canceled' ? 'CANCELLED' : undefined,
+        });
+      }
+    }
+    if (page >= Number(data.page?.total || 1) || !data.events.length) break;
+  }
+  return events;
+}
+
+async function loadUniversityEvents(url, zone, preset) {
+  if (preset?.localist) {
+    try { return { events: await readLocalist(preset.localist) }; }
+    catch { /* Try the university's published iCalendar subscription. */ }
+  }
+  try {
+    return { events: await readFeed(url, zone) };
+  } catch (error) {
+    if (!preset?.fallback) throw error;
+    const events = await readFeed(preset.fallback, zone);
+    return {
+      events, site: preset.fallbackSite,
+      sourceNote: 'Showing Princeton University Library events while the university-wide feed is unavailable.',
+    };
+  }
+}
+
+function feedError(error, label) {
+  if (error.status) return `${label} returned HTTP ${error.status}. Try refreshing again later.`;
+  if (['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID'].includes(error.code)) {
+    return 'The backend could not verify the calendar provider’s HTTPS certificate.';
+  }
+  if (error.name === 'AbortError' || error.name === 'TimeoutError' || error.code === 'ETIMEDOUT') return `${label} took too long to respond.`;
+  if (error.message === 'The calendar provider returned a page instead of an iCalendar feed.') return error.message;
+  return `Could not reach ${label}. Try refreshing again later.`;
 }
 
 function eventUrl(value) {
@@ -73,8 +156,8 @@ function eventUrl(value) {
 function createUniversityFeedCache() {
   const cache = new Map();
   let active = 0;
-  return function universityFeed(url, refresh, defaultZone) {
-    const cacheKey = JSON.stringify([url, defaultZone]);
+  return function universityFeed(url, refresh, defaultZone, preset) {
+    const cacheKey = JSON.stringify([url, defaultZone, preset?.localist]);
     let result = cache.get(cacheKey);
     if (!result) {
       if (cache.size >= 64) {
@@ -89,7 +172,7 @@ function createUniversityFeedCache() {
       active++;
       result.syncing = true;
       result.attemptedAt = Date.now();
-      readFeed(url, defaultZone).then(events => {
+      loadUniversityEvents(url, defaultZone, preset).then(({ events, site, sourceNote }) => {
         const cutoff = Date.now() - 31 * 86400000;
         const unique = new Map();
         for (const item of events) {
@@ -99,18 +182,19 @@ function createUniversityFeedCache() {
             id: 'feed-' + id,
             name: item.summary.slice(0, 500), description: item.description?.slice(0, 5000),
             location: item.location?.slice(0, 500), startsOn: item.startDate, endsOn: item.endDate,
-            allDay: item.allDay, startDate: item.calendarDate, endDate: item.calendarLastDate, url: eventUrl(item.url),
+            allDay: item.allDay, startDate: item.calendarDate, endDate: item.calendarLastDate, url: eventUrl(item.url) || site,
           });
         }
         result.events = [...unique.values()].sort((a, b) => a.startsOn - b.startsOn).slice(0, 1500);
         result.updatedAt = new Date();
         result.warning = '';
-      }).catch(() => {
-        result.warning = 'Could not refresh this calendar. Check that the link serves a public iCalendar feed without signing in.';
+        result.sourceNote = sourceNote;
+      }).catch(error => {
+        result.warning = feedError(error, preset ? `${preset.label}’s calendar` : 'the calendar provider');
       }).finally(() => { active--; result.syncing = false; });
     }
     return {
-      events: result.events, updatedAt: result.updatedAt, warning: result.warning,
+      events: result.events, updatedAt: result.updatedAt, warning: result.warning, sourceNote: result.sourceNote,
       syncing: result.syncing || !result.attemptedAt, progress: 'Loading university events…',
     };
   };

@@ -260,8 +260,11 @@ export default function CalendarPage({ onSimplifyFile, tasks, tasksEnabled=true,
         <button type="button" disabled={busy} onClick={() => setEditingCampusFeed(false)}>Cancel</button>
       </form>}
       {campus.warning && <span role="alert">{campus.warning}</span>}
+      {campus.warning && campus.universityCalendarSite && <a href={campus.universityCalendarSite}
+        target="_blank" rel="noopener noreferrer">Open university calendar <ArrowRight size={14}/></a>}
+      {campus.sourceNote && <span>{campus.sourceNote}</span>}
       {!campus.hideTxstEvents && <>
-        <span role="status">{campus.syncing ? campus.progress || 'Loading university events…' : `${campus.events.filter(event=>!(campus.hiddenCalendarIds||[]).includes(`txst:${event.id}`)).length} university events in your calendar`}</span>
+        {(!campus.warning || campus.events.length > 0 || campus.syncing) && <span role="status">{campus.syncing ? campus.progress || 'Loading university events…' : `${campus.events.filter(event=>!(campus.hiddenCalendarIds||[]).includes(`txst:${event.id}`)).length} university events in your calendar`}</span>}
         <button type="button" onClick={refreshCampus} disabled={campus.syncing}><RefreshCw size={14}/>{campus.syncing?'Loading…':'Refresh university events'}</button>
       </>}
       {campus.hiddenCalendarIds?.length>0&&<button type="button" disabled={busy||loading} onClick={()=>run(async()=>{await changeVisibility('restore');setNotice('Removed calendar items restored.')})}>Restore removed events</button>}

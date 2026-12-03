@@ -56,8 +56,8 @@ function registerTxstCalendar(app, authenticateToken, User, history, resourceLim
     if (university !== 'txst') {
       const preset = Object.hasOwn(universities, university) ? universities[university] : null;
       const url = university === 'custom' ? preferences.calendarFeedUrl : preset?.url;
-      const data = url ? feed(url, req.method === 'POST', preset ? 'America/New_York' : preferences.timeZone || 'UTC') : { events: [], syncing: false, progress: '', warning: '', updatedAt: null };
-      return res.json({ ...data, events: data.events.map(event => ({ ...event, url: event.url || preset?.site })), ...preferencesData });
+      const data = url ? feed(url, req.method === 'POST', preset ? 'America/New_York' : preferences.timeZone || 'UTC', preset) : { events: [], syncing: false, progress: '', warning: '', updatedAt: null };
+      return res.json({ ...data, events: data.events.map(event => ({ ...event, url: event.url || preset?.site })), ...preferencesData, universityCalendarSite: preset?.site });
     }
     const interval = complete ? 60 * 60 * 1000 : 5 * 60 * 1000;
     const refreshRequested = req.method === 'POST';

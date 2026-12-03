@@ -66,7 +66,7 @@ export default function useTxstEvents(token, active=true) {
       if(!Array.isArray(data.hiddenCalendarIds)||typeof data.hideTxstEvents!=='boolean')throw new Error('The server did not confirm the event removal. Update the backend and try again.')
       visibilityVersion.current++
       setCampus(previous=>({...previous,...data,
-        ...(action==='set-university'||action==='hide-txst'?{events:[],warning:'',syncing:!data.hideTxstEvents,progress:''}:{})
+        ...(action==='set-university'||action==='hide-txst'?{events:[],warning:'',sourceNote:'',universityCalendarSite:null,syncing:!data.hideTxstEvents,progress:''}:{})
       }))
       window.dispatchEvent(new Event('calendar-visibility-changed'))
     } catch(error) {
