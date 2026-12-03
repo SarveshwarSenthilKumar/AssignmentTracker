@@ -86,6 +86,7 @@ import { AlertCircle, Plus, Trash2, Check, X, Loader2, FolderPlus, Folder, LogOu
 import { cn } from './lib/utils'
 import { useAuth } from './contexts/AuthContext'
 import Auth from './components/Auth'
+import LandingPage from './components/LandingPage'
 
 function deferred(load, fallback = <p className="py-4 text-center" role="status">Loading...</p>) {
   const Feature = lazy(load)
@@ -129,7 +130,7 @@ const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
 
 const libraryPages = new Set(['home', 'workspace', 'documents', 'tasks', 'calendar', 'cover-letters', 'prep', 'resumes', 'study', 'whiteboards', 'visualization', 'bookmarks', 'document-discussion'])
 
-function App({onFaviconPage}) {
+function App({onFaviconPage, currentHash}) {
   const { isAuthenticated, token, logout, user, updatePreferences, loading: authLoading } = useAuth()
   const [adminToken, setAdminToken] = useState(null)
   const isAdmin = !!token && adminToken === token
@@ -1929,7 +1930,10 @@ function App({onFaviconPage}) {
   if(page==='terms')return <TermsPage signedIn={isAuthenticated}/>
 
   if (!isAuthenticated) {
-    return <Auth />
+    const publicHome = !currentHash || /^#\/?(?:home|welcome)?\/?$/.test(currentHash)
+    if (publicHome) return <LandingPage />
+    const signingUp = /^#\/signup\/?$/.test(currentHash)
+    return <Auth key={signingUp ? 'signup' : 'signin'} initialMode={signingUp ? 'signup' : 'signin'} />
   }
 
   const calendarPage = page === 'calendar' && (

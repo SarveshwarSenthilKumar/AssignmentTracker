@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 
-export default function Auth() {
-  const [isLogin, setIsLogin] = useState(true)
+export default function Auth({ initialMode = 'signin' }) {
+  const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
   const [termsReviewed,setTermsReviewed]=useState(false),[termsAccepted,setTermsAccepted]=useState(false)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -76,6 +76,7 @@ export default function Auth() {
     <div className="auth-screen min-h-screen flex items-center justify-center px-4">
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
+          <a className="inline-block mb-4 text-sm text-slate-400 hover:text-white" href="#/welcome">← Back to AssignmentTracker</a>
           <h1 className="text-3xl font-semibold text-white mb-2 tracking-tight">
             Assignment Tracker
           </h1>

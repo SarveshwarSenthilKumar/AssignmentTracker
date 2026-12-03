@@ -91,7 +91,7 @@ function Root() {
     const folderToken=/^#\/shared-task-folder\/([A-Za-z0-9_-]{43})$/.exec(hash)?.[1]
     content=<GuestAuthProvider><PublicTaskFolder key={hash} token={folderToken}/></GuestAuthProvider>
   }else{
-    content=<AuthProvider><App onFaviconPage={setFaviconPage}/></AuthProvider>
+    content=<AuthProvider><App onFaviconPage={setFaviconPage} currentHash={hash}/></AuthProvider>
   }
   return <>
     <React.Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>{content}</React.Suspense>
