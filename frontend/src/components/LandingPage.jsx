@@ -60,6 +60,7 @@ export default function LandingPage() {
       <a className="landing-brand" href="#/home"><span><Layers size={20} aria-hidden="true"/></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
         <button type="button" onClick={()=>reveal(features)}>Features</button>
+        <a href="#/brochure">Feature brochure</a>
         <a href="#/signin">Sign in</a>
         <a className="landing-button landing-button-small" href="#/signup">Get started <ArrowUpRight size={15} aria-hidden="true"/></a>
       </nav>
