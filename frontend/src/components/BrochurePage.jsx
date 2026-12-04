@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import BrochureTour from './BrochureTour'
 import { ArrowRight, Layers, Printer, Search } from 'lucide-react'
 import { brochureSections } from '../lib/brochureSections'
 import './LandingPage.css'
 import './BrochurePage.css'
 
 export default function BrochurePage() {
+  const catalogHeading = useRef(null)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -26,20 +28,26 @@ export default function BrochurePage() {
     <header className="landing-nav landing-width">
       <a className="landing-brand" href="#/home"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Brochure navigation">
-        <a href="#/home">Home</a>
+        <button type="button" className="brochure-text-link" onClick={() => catalogHeading.current?.focus()}>All features</button>
         <a href="#/signin">Sign in</a>
       </nav>
     </header>
     <main className="landing-width">
       <section className="brochure-hero" aria-labelledby="brochure-title">
-        <h1 id="brochure-title">AssignmentTracker <span>feature brochure</span></h1>
-        <p>Plan a semester, work through your documents, build a study routine, and prepare for what comes after class.</p>
+        <h1 id="brochure-title">Your semester. <span>In sync.</span></h1>
+        <p>Turn deadlines into plans, PDFs into study material, and a shortlist of internships into applications. Try a real workflow below.</p>
         <div className="brochure-actions">
           <a className="landing-button" href="#/signup">Create an account <ArrowRight size={17} aria-hidden="true" /></a>
-          <button className="landing-secondary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" /> Print or save as PDF</button>
+          <button className="landing-secondary" type="button" onClick={() => catalogHeading.current?.focus()}>Explore all features <ArrowRight size={17} aria-hidden="true" /></button>
         </div>
       </section>
 
+      <BrochureTour />
+
+      <div className="brochure-catalog-header">
+        <h2 tabIndex={-1} ref={catalogHeading}>Explore every feature</h2>
+        <button className="landing-secondary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" /> Print or save as PDF</button>
+      </div>
       <div className="brochure-filters">
         <label>
           Search features
@@ -75,6 +83,10 @@ export default function BrochurePage() {
           </section>
         ))}
       </div>
+      <section className="brochure-join" aria-labelledby="brochure-join-title">
+        <h2 id="brochure-join-title">Make it your workspace.</h2>
+        <a className="landing-button" href="#/signup">Create an account <ArrowRight size={17} aria-hidden="true" /></a>
+      </section>
     </main>
     <footer className="landing-footer landing-width">
       <span>AssignmentTracker</span>

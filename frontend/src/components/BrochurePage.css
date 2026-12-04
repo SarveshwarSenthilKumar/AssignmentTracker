@@ -91,3 +91,153 @@
 @media print {
   .brochure-catalog [hidden] { display: block !important; }
 }
+
+@media screen {
+  .brochure-page {
+    --landing-glow: #aaf8e6;
+    background: radial-gradient(ellipse 680px 525px at 82% 12%, #20274c 0%, transparent 95%),
+      radial-gradient(ellipse 640px 440px at 12% 20%, #132e36 0%, transparent 95%), #080b15;
+  }
+  .brochure-hero {
+    position: relative;
+    margin: 0;
+    padding: clamp(44px, 7vw, 96px) 0 clamp(30px, 4vw, 58px);
+    border: 0;
+    background: none;
+  }
+  .brochure-hero h1 {
+    font-size: clamp(2.8rem, 8vw, 7.25rem);
+    font-weight: 770;
+    line-height: .94;
+  }
+  .brochure-hero h1 span { display: inline; color: var(--landing-glow); }
+  .brochure-hero p { font-size: clamp(1rem, 2vw, 1.22rem); line-height: 1.65; }
+}
+.brochure-page .landing-nav nav .brochure-text-link { display: inline-flex; }
+
+.brochure-tour {
+  border: 1px solid #3e5171;
+  border-radius: 22px;
+  background: #0c1220;
+  box-shadow: 0 22px 90px #0006, 0 0 45px #84e9d410;
+  overflow: hidden;
+}
+.brochure-tour-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--landing-line);
+  background: #131d30;
+}
+.brochure-tour-toolbar h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: .875rem; font-weight: 650; }
+.brochure-tour-toolbar h2 span { width: 8px; height: 8px; border-radius: 50%; background: var(--landing-glow); box-shadow: 0 0 14px #aaf8e692; }
+.brochure-tour-toolbar [role="group"] { display: flex; flex-wrap: wrap; gap: 7px; }
+.brochure-tour-toolbar button, .brochure-demo-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--landing-muted);
+  font-size: .83rem;
+  font-weight: 650;
+}
+.brochure-tour-toolbar button:hover { background: #202d43; color: var(--landing-ink); }
+.brochure-tour-toolbar button[aria-pressed="true"], .brochure-demo-action {
+  border-color: #598d88;
+  background: #1a383d;
+  color: var(--landing-glow);
+}
+.brochure-demo-action:hover:not(:disabled) { background: #244a4f; }
+.brochure-demo-action:disabled { opacity: .8; }
+.brochure-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(18px, 4vw, 56px);
+  align-items: center;
+  min-height: 310px;
+  padding: clamp(18px, 4vw, 52px);
+  background: radial-gradient(ellipse at 95% 25%, #202744, transparent 72%),
+    repeating-linear-gradient(90deg, #829bc008 0 1px, transparent 1px 32px);
+  animation: brochure-reveal 240ms ease-out;
+}
+@keyframes brochure-reveal {
+  from { opacity: .65; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.brochure-demo-copy h3, .brochure-catalog-header h2, .brochure-join h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.6vw, 3.1rem);
+  font-weight: 750;
+  line-height: 1.07;
+  letter-spacing: -.04em;
+}
+.brochure-demo-copy p { margin: 12px 0 16px; color: var(--landing-muted); line-height: 1.55; }
+.brochure-demo-screen {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid #425473;
+  border-radius: 13px;
+  background: #0a111f;
+  box-shadow: 0 10px 30px #0004;
+}
+.brochure-preview-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 0 0 12px; font-weight: 700; }
+.brochure-preview-label span, .brochure-preview-status, .brochure-job p { color: var(--landing-muted); font-size: .78rem; }
+.brochure-preview-status { margin: 12px 0 0; }
+.brochure-week, .brochure-paper-stack { display: grid; gap: 5px; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.brochure-week li, .brochure-paper-stack > div, .brochure-topic-list label, .brochure-job {
+  min-width: 0;
+  padding: 7px 5px;
+  border: 1px solid #293755;
+  border-radius: 7px;
+  background: #131e31;
+  font-size: .74rem;
+}
+.brochure-week li { min-height: 74px; }
+.brochure-week strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--landing-glow);
+  overflow-wrap: anywhere;
+}
+.brochure-paper-stack { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.brochure-paper-stack > div { display: grid; justify-items: center; gap: 6px; padding: 10px 2px; }
+.brochure-paper-stack [data-selected="true"] { color: var(--landing-glow); border-color: #598d88; background: #183439; }
+.brochure-demo-screen progress { display: block; width: 100%; height: 8px; margin-bottom: 9px; accent-color: var(--landing-glow); }
+.brochure-topic-list { display: grid; gap: 5px; }
+.brochure-topic-list label, .brochure-job { display: flex; align-items: center; gap: 8px; padding-inline: 9px; }
+.brochure-topic-list input:checked + span { text-decoration: line-through; color: var(--landing-muted); }
+.brochure-job p { margin: 3px 0 0; }
+.brochure-catalog-header, .brochure-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.brochure-catalog-header { margin: clamp(40px, 7vw, 94px) 0 22px; }
+.brochure-catalog-header h2 { scroll-margin-top: 28px; }
+.brochure-catalog-header button { display: inline-flex; align-items: center; gap: 7px; }
+.brochure-join { margin: 10px 0 30px; padding: clamp(18px, 4vw, 48px); border: 1px solid #425473; border-radius: 16px; background: linear-gradient(115deg, #152e36, #17213b); }
+.brochure-category { transition: border-color 160ms ease; }
+.brochure-category:hover { border-color: #536681; }
+
+@media (max-width: 760px) {
+  .brochure-demo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .brochure-page .landing-width { width: calc(100% - 28px); }
+  .brochure-page .landing-nav { gap: 8px; }
+  .brochure-page .landing-nav nav { justify-content: flex-end; }
+  .brochure-page .landing-nav nav > * { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brochure-demo { animation: none; }
+}
+@media print {
+  .brochure-page :is(.brochure-tour, .brochure-join, .brochure-catalog-header button) { display: none; }
+  .brochure-hero h1 { font-size: 0; }
+  .brochure-hero h1 span { display: none; }
+  .brochure-hero h1::before { content: "AssignmentTracker feature brochure"; font-size: 24pt; }
+  .brochure-hero p { display: none; }
+  .brochure-catalog-header { margin: 0 0 9pt; }
+  .brochure-catalog-header h2 { font-size: 16pt; }
+}
