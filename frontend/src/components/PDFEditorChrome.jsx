@@ -97,7 +97,7 @@ function readCompactTools() {
   return hiddenByDefault
 }
 
-export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,aiEnabled=true,showGlobalSearch=true}){
+export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,aiEnabled=true,showGlobalSearch=true, demo=false}){
   const searchable = []
   const savedViewLabel = readingCheckpoints ? 'Reading checkpoints' : 'Presentation stops'
   useEffect(() => {
@@ -138,9 +138,10 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     return()=>media.removeEventListener('change',changed)
   },[])
   const [compact,setCompact]=useState(()=>{try{return localStorage.getItem('pdf-toolbar-compact')==='true'}catch{return false}})
-  useEffect(()=>{try{localStorage.setItem('pdf-toolbar-compact',String(compact))}catch{}},[compact])
+  useEffect(()=>{if(demo)return;try{localStorage.setItem('pdf-toolbar-compact',String(compact))}catch{}},[compact])
   const [hiddenCompactTools, setHiddenCompactTools] = useState(readCompactTools)
   useEffect(() => {
+    if (demo) return
     try { localStorage.setItem(compactToolsKey, JSON.stringify(hiddenCompactTools)) } catch { /* Keep changes for this session. */ }
   }, [hiddenCompactTools])
   const toolVisible = key => !compact || !hiddenCompactTools.includes(key)
@@ -194,7 +195,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
   const viewMenu=menu('view','View',Maximize,<>
     {action(Minimize2,'Zen mode',view.onZen,{detail:'Hide everything and keep your current tool · Escape to exit'})}
     {action(SlidersHorizontal,'Editor layout',view.onVisibility,{detail:'Show or hide editor panels and controls'})}
-    {action(Palette,'Tab icon color',openPageFaviconPicker,{detail:'Customize this document’s browser tab'})}
+    {!demo&&action(Palette,'Tab icon color',openPageFaviconPicker,{detail:'Customize this document’s browser tab'})}
     {onPresentation&&action(Files,savedViewLabel,onPresentation)}
     {whiteboardAppearance&&<>{whiteboardAppearance}<hr/></>}
     {!doc.exportImage&&!doc.whiteboard&&action(Files,'Book view',onBookView,{active:bookView,detail:'Read two pages side by side and flip through spreads'})}
@@ -204,7 +205,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {action(Maximize,'Fit page width',view.onFit)}{action(RotateCw,'Rotate view',view.onRotate)}<hr/>
     {!doc.exportImage&&!doc.whiteboard&&action(Files,'Continuous scrolling',view.onContinuous,{active:view.continuous,disabled:pages.busy})}
     {!doc.exportImage&&<label className="pc-checkbox"><input type="checkbox" checked={doc.copyParagraphs} onChange={event=>doc.onCopyParagraphs(event.target.checked)}/>Join wrapped lines when copying</label>}
-    {action(view.dark?Sun:Moon,view.dark?'Switch to light pages':'Switch to dark pages',view.onDark,{detail:'Display only; exports keep original colors'})}
+    {view.onDark&&action(view.dark?Sun:Moon,view.dark?'Switch to light pages':'Switch to dark pages',view.onDark,{detail:'Display only; exports keep original colors'})}
     {action(Maximize,view.focus?'Exit fullscreen':'Enter fullscreen',view.focus?view.onExitFocus:view.onFocus)}
   </>)
   const splitRange=pages.current>1&&pages.current<=pages.count?`${pages.current}–${pages.count}`:null
@@ -299,7 +300,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     view.focus && ['document', 'Document menu'],
     view.focus && ['history-controls', 'Undo and redo'],
     view.focus && !doc.exportImage && ['side', 'Side page'],
-    view.focus && ['phone', 'Study Phone'],
+    view.focus && !demo && ['phone', 'Study Phone'],
     view.focus && utilities.onAssistant && ['assistant', 'AI assistant'],
     view.focus && doc.onHistory && ['history', 'Edit history'],
     view.focus && doc.onShare && ['share', 'Share'],
@@ -314,7 +315,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       {doc.onHistory&&<button type="button" className="pc-button" onClick={doc.onHistory} title="Edit history"><History size={16}/><span>History</span></button>}
       <div className="pc-history">{iconButton(Undo,'Undo (Ctrl+Z)',doc.onUndo,!doc.history.undo)}{iconButton(Redo,'Redo (Ctrl+Shift+Z)',doc.onRedo,!doc.history.redo)}</div>
       {!doc.exportImage&&<button type="button" className={`pc-button pc-side-button${view.reference?' is-active':''}`} onClick={view.onReference} aria-pressed={view.reference} disabled={!pages.count||pages.busy}><Files size={16}/><span>Side page</span></button>}
-      <StudyPhoneButton className="pc-button pdf-phone-shortcut"/>{utilities.onAssistant&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/><span>AI assistant</span></button>}
+      {!demo&&<StudyPhoneButton className="pc-button pdf-phone-shortcut"/>}{utilities.onAssistant&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/><span>AI assistant</span></button>}
       {iconButton(Maximize,'Fullscreen',view.onFocus)}
       <button type="button" className="pc-button pc-save" onClick={doc.onSave} disabled={doc.saveStatus==='saving'}>{doc.saveStatus==='saving'?<Loader2 size={16} className="animate-spin"/>:<Save size={16}/>}<span>Save</span></button>
       {iconButton(X,'Close editor',doc.onClose)}
@@ -371,7 +372,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       {view.focus&&<>
         {toolVisible('history-controls')&&<>{iconButton(Undo,'Undo',doc.onUndo,!doc.history.undo)}{iconButton(Redo,'Redo',doc.onRedo,!doc.history.redo)}</>}
         {!doc.exportImage&&toolVisible('side')&&<button type="button" className={`pc-button pc-side-button${view.reference?' is-active':''}`} onClick={view.onReference} aria-pressed={view.reference} disabled={!pages.count||pages.busy}><Files size={16}/>Side page</button>}
-        {toolVisible('phone')&&<StudyPhoneButton className="pc-button pdf-phone-shortcut"/>}{utilities.onAssistant&&toolVisible('assistant')&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/>AI assistant</button>}
+        {!demo&&toolVisible('phone')&&<StudyPhoneButton className="pc-button pdf-phone-shortcut"/>}{utilities.onAssistant&&toolVisible('assistant')&&<button type="button" className={`pc-button pdf-assistant-shortcut${utilities.assistantOpen?' is-active':''}`} onClick={utilities.onAssistant} aria-pressed={utilities.assistantOpen}><MessageSquare size={16}/>AI assistant</button>}
         {doc.onHistory&&toolVisible('history')&&iconButton(History,'Edit history',doc.onHistory)}{doc.onShare&&toolVisible('share')&&iconButton(Share2,'Share document',doc.onShare)}{toolVisible('save')&&iconButton(Save,'Save',doc.onSave,doc.saveStatus==='saving')}{iconButton(X,'Exit fullscreen',view.onExitFocus)}
       </>}
       </div>

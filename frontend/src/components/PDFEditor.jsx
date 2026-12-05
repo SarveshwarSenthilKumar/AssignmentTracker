@@ -562,12 +562,12 @@ const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whitebo
 /* ------------------------------------------------------------------ */
 /* Main editor                                                         */
 /* ------------------------------------------------------------------ */
-export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, onMetadataSaved, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage }) {
+export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, onMetadataSaved, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage, demoRequest, demoTheme, demoCompanion }) {
   const { user } = useAuth()
-  const aiEnabled = user?.aiEnabled !== false
+  const aiEnabled = !demoRequest && user?.aiEnabled !== false
   const [showCleanup,setShowCleanup]=useState(false)
   const [copyParagraphs,setCopyParagraphs]=useState(()=>{try{return localStorage.getItem('pdf-copy-paragraphs')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-copy-paragraphs',String(copyParagraphs))}catch{}},[copyParagraphs])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-copy-paragraphs',String(copyParagraphs))}catch{}},[copyParagraphs])
   const selectablePage=useRef(null)
   const [copyAllStatus,setCopyAllStatus]=useState(''),[copyAllFallback,setCopyAllFallback]=useState(''),[copyAllBusy,setCopyAllBusy]=useState(false)
   const copyAllLock=useRef(false),copyAllGeneration=useRef(0)
@@ -582,6 +582,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const syncNowRef = useRef(null), flushEditsRef = useRef(null)
   const [liveStatus, setLiveStatus] = useState('Connecting live editor…')
   const documentRequest = async (url, options = {}) => {
+    if (demoRequest) return demoRequest(url, options)
     if (!shareToken) {
       const ownerUrl = liveEnabled ? url.replace(`/api/pdfs/${pdfId}/pages`, `/api/pdfs/${pdfId}/live/pages`) : url
       const response = await fetch(ownerUrl, liveEnabled ? { ...options, headers: { ...options.headers, 'X-Share-Revision': sharedRevision.current || '' } } : options)
@@ -617,12 +618,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [autoStraightLines,setAutoStraightLines]=useState(()=>{try{return localStorage.getItem('pdf-auto-straight-lines')!=='false'}catch{return true}})
   const [lineSuggestion,setLineSuggestion]=useState(null)
   const [autoDashedLines,setAutoDashedLines]=useState(()=>{try{return localStorage.getItem('pdf-auto-dashed-lines')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-auto-dashed-lines',String(autoDashedLines))}catch{}},[autoDashedLines])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-auto-dashed-lines',String(autoDashedLines))}catch{}},[autoDashedLines])
   const [autoDottedLines,setAutoDottedLines]=useState(()=>{try{return localStorage.getItem('pdf-auto-dotted-lines')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-auto-dotted-lines',String(autoDottedLines))}catch{}},[autoDottedLines])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-auto-dotted-lines',String(autoDottedLines))}catch{}},[autoDottedLines])
   const [lineUndoTimer,setLineUndoTimer]=useState(()=>{try{return localStorage.getItem('pdf-line-undo-timer')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-line-undo-timer',String(lineUndoTimer))}catch{}},[lineUndoTimer])
-  useEffect(()=>{try{localStorage.setItem('pdf-auto-straight-lines',String(autoStraightLines))}catch{}},[autoStraightLines])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-line-undo-timer',String(lineUndoTimer))}catch{}},[lineUndoTimer])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-auto-straight-lines',String(autoStraightLines))}catch{}},[autoStraightLines])
   const [existingRuns,setExistingRuns]=useState({page:null,items:[]})
   const textLoadGeneration=useRef(0)
   const editableTextCache = useRef(new WeakMap())
@@ -648,14 +649,14 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     if (kitBrushes[tipTool]) setKitBrushes(previous => ({ ...previous, [tipTool]: { ...previous[tipTool], width: value } }))
     else setTipSizes(previous=>({...previous,[tipTool]:value}))
   }
-  useEffect(()=>{try{localStorage.setItem('pdf-tool-tip-sizes-v2',JSON.stringify(tipSizes))}catch{}},[tipSizes])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-tool-tip-sizes-v2',JSON.stringify(tipSizes))}catch{}},[tipSizes])
   const [eraserOptions,setEraserOptions]=useState(()=>{
     let saved={};try{saved=JSON.parse(localStorage.getItem('pdf-eraser-options')||'{}')||{}}catch{}
     return {mode:['stroke','precision','objects'].includes(saved.mode)?saved.mode:'stroke',size:Number.isFinite(saved.size)?Math.max(2,Math.min(160,saved.size)):20,shape:saved.shape==='square'?'square':'round',target:['pen','highlighter'].includes(saved.target)?saved.target:'all'}
   })
   const {mode:eraserMode,size:eraserSize,shape:eraserShape,target:eraserTarget}=eraserOptions
   const setEraserMode=mode=>setEraserOptions(previous=>({...previous,mode})),setEraserSize=size=>setEraserOptions(previous=>({...previous,size})),setEraserShape=shape=>setEraserOptions(previous=>({...previous,shape})),setEraserTarget=target=>setEraserOptions(previous=>({...previous,target}))
-  useEffect(()=>{try{localStorage.setItem('pdf-eraser-options',JSON.stringify(eraserOptions))}catch{}},[eraserOptions])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-eraser-options',JSON.stringify(eraserOptions))}catch{}},[eraserOptions])
   const eraserCursorRef=useRef(null),eraserLast=useRef(null)
   const [fontSize, setFontSize] = useState(16)
   const [activeTextId, setActiveTextId] = useState(null)
@@ -684,7 +685,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     window.addEventListener('keydown',escape,true)
     return()=>window.removeEventListener('keydown',escape,true)
   },[zenMode])
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-visibility',JSON.stringify(editorVisibility))}catch{}},[editorVisibility])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-visibility',JSON.stringify(editorVisibility))}catch{}},[editorVisibility])
   const [showHistory,setShowHistory]=useState(false)
   const [shareCredential]=useState(()=>{if(token)return token;try{return localStorage.getItem('sessionId')}catch{return null}})
   const [bookView,setBookView]=useState(false)
@@ -701,13 +702,13 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     return () => window.removeEventListener('keydown', key, true)
   }, [])
   const [toolbarPosition,setToolbarPosition]=useState(()=>{try{const saved=localStorage.getItem('pdf-editor-toolbar-position');return ['auto','top','bottom','left','right'].includes(saved)?saved:'auto'}catch{return 'auto'}})
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-toolbar-position',toolbarPosition)}catch{}},[toolbarPosition])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-toolbar-position',toolbarPosition)}catch{}},[toolbarPosition])
   const [showTimer,setShowTimer]=useState(()=>{try{return localStorage.getItem('pdf-editor-show-timer')==='true'}catch{return false}})
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-show-timer',String(showTimer))}catch{}},[showTimer])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-show-timer',String(showTimer))}catch{}},[showTimer])
   const [showStopwatch,setShowStopwatch]=useState(()=>{try{return localStorage.getItem('pdf-editor-show-stopwatch')==='true'}catch{return false}})
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-show-stopwatch',String(showStopwatch))}catch{}},[showStopwatch])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-show-stopwatch',String(showStopwatch))}catch{}},[showStopwatch])
   const [showClock,setShowClock]=useState(()=>{try{return localStorage.getItem('pdf-editor-show-clock')==='true'}catch{return false}})
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-show-clock',String(showClock))}catch{}},[showClock])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-show-clock',String(showClock))}catch{}},[showClock])
   const [continuousPreference,setContinuousView]=useState(()=>{try{return localStorage.getItem('pdf-editor-continuous')!=='false'}catch{return true}})
   const isWhiteboard=pdfData?.documentKind==='whiteboard'
   const readingCheckpoints = !isWhiteboard && !exportImage && !!pdfData && !!token && !shareToken
@@ -734,9 +735,9 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   }
   const continuousView = !exportImage && (isWhiteboard||continuousPreference)
   const whiteboardScrollTarget=useRef(null)
-  useEffect(()=>{if(!exportImage){try{localStorage.setItem('pdf-editor-continuous',String(continuousPreference))}catch{}}},[continuousPreference,exportImage])
+  useEffect(()=>{if(!exportImage&&!demoRequest){try{localStorage.setItem('pdf-editor-continuous',String(continuousPreference))}catch{}}},[continuousPreference,exportImage])
   const [darkPages,setDarkPages]=useState(()=>{try{return localStorage.getItem('pdf-editor-dark-pages')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-editor-dark-pages',String(darkPages))}catch{}},[darkPages])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-dark-pages',String(darkPages))}catch{}},[darkPages])
   const [snippet,setSnippet]=useState(null),[copyingSnippet,setCopyingSnippet]=useState(false)
   const [arrowDraft,setArrowDraft]=useState({strokes:[],detection:null})
   useEffect(()=>{setArrowDraft({strokes:[],detection:null})},[currentTool,pageNumber,pdfId])
@@ -749,10 +750,11 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     try { return localStorage.getItem('pdf-free-zoom') !== 'false' } catch { return true }
   })
   useEffect(() => {
+    if (demoRequest) return
     try { localStorage.setItem('pdf-free-zoom', String(freeZoom)) } catch { /* Keep the current session preference. */ }
   }, [freeZoom])
   const [scrollSettings,setScrollSettings]=useState(readScrollSettings)
-  const changeScrollSettings=value=>{const next=normalizeScrollSettings(value);setScrollSettings(next);try{localStorage.setItem(SCROLL_SETTINGS_KEY,JSON.stringify(next))}catch{/* Keep the settings for this editor session. */}}
+  const changeScrollSettings=value=>{const next=normalizeScrollSettings(value);setScrollSettings(next);if(demoRequest)return;try{localStorage.setItem(SCROLL_SETTINGS_KEY,JSON.stringify(next))}catch{/* Keep the settings for this editor session. */}}
 
   const touchAnnotationSnapshot=useRef(null)
   const [stylusBarrel,setStylusBarrel]=useState(()=>{try{const saved=localStorage.getItem('pdf-stylus-barrel');return ['eraser','pan','undo','redo','previous','next','none'].includes(saved)?saved:'eraser'}catch{return 'eraser'}})
@@ -763,10 +765,10 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     const actions=['eraser','pan','undo','redo','previous','next','none']
     return {secondary:actions.includes(saved.secondary)?saved.secondary:'none',tip:actions.includes(saved.tip)?saved.tip:'eraser',mode:['precision','stroke','objects'].includes(saved.mode)?saved.mode:'precision',size:Number.isFinite(saved.size)?Math.max(2,Math.min(160,saved.size)):20,shape:saved.shape==='square'?'square':'round'}
   })
-  useEffect(()=>{try{localStorage.setItem('pdf-stylus-extra',JSON.stringify(stylusExtra))}catch{}},[stylusExtra])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-stylus-extra',JSON.stringify(stylusExtra))}catch{}},[stylusExtra])
   const stylusGesture=useRef(null)
   const stylusButtonLatch=useRef(false)
-  useEffect(()=>{try{localStorage.setItem('pdf-stylus-barrel',stylusBarrel);localStorage.setItem('pdf-stylus-eraser',String(stylusEraser))}catch{}},[stylusBarrel,stylusEraser])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-stylus-barrel',stylusBarrel);localStorage.setItem('pdf-stylus-eraser',String(stylusEraser))}catch{}},[stylusBarrel,stylusEraser])
   useEffect(()=>{stylusGesture.current=null},[pdfId,pageNumber,currentTool,focusMode,stylusBarrel,stylusEraser,stylusExtra])
 
   const exitFocusMode=()=>{
@@ -800,7 +802,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [showNumberLine,setShowNumberLine]=useState(false)
   const [numberLineSelection,setNumberLineSelection]=useState(null)
   const [autoNumberLines,setAutoNumberLines]=useState(()=>{try{return localStorage.getItem('pdf-auto-number-lines')!=='false'}catch{return true}})
-  useEffect(()=>{try{localStorage.setItem('pdf-auto-number-lines',String(autoNumberLines))}catch{}},[autoNumberLines])
+  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-auto-number-lines',String(autoNumberLines))}catch{}},[autoNumberLines])
   const [showGraph,setShowGraph]=useState(false),[graphSelection,setGraphSelection]=useState(null)
   const [calculationBox,setCalculationBox]=useState(null),[calculationSelection,setCalculationSelection]=useState(null)
   const [calculationMode,setCalculationMode]=useState('auto')
@@ -1077,6 +1079,11 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           setLiveStatus('Live · changes synchronized')
           return !dirtyRef.current
         }
+        if (demoRequest) {
+          dirtyRef.current = revisionRef.current !== revision
+          setSaveStatus(dirtyRef.current ? 'dirty' : 'saved')
+          return true
+        }
         const body=await serializeAnnotations(snapshot)
         const response = await documentRequest(`/api/pdfs/${pdfId}/annotations`, {
           method: 'PUT',
@@ -1104,7 +1111,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     })
     saveQueueRef.current = operation
     return operation
-  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths,rebaseEditHistory,liveInk.accessRevoked,accessDenied])
+  }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths,rebaseEditHistory,liveInk.accessRevoked,accessDenied,demoRequest])
   flushEditsRef.current = liveEnabled ? saveAnnotations : null
 
   // Autosave 1s after the last change (including deletions)
@@ -1118,6 +1125,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   const leave = async (destination) => {
     if (deletingPageRef.current || insertingRef.current || cleanCopyLock.current || metadataSaveLock.current) return false
+    if (demoRequest) { destination(); return true }
     if (!await confirmation.ask('Leave this document? Any pending annotations will be saved before you leave.', 'Leave document', { required: true })) return false
     commitText()
     if (dirtyRef.current || saveStatus === 'saving') {
@@ -2302,7 +2310,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     try {
       commitText()
       let pdfBytes
-      if (initialDocument || (liveEnabled && pdfData?.pdfData)) pdfBytes = Uint8Array.from(atob(initialDocument?.pdfData || pdfData.pdfData), c => c.charCodeAt(0))
+      if (initialDocument || (liveEnabled && pdfData?.pdfData)) pdfBytes = Uint8Array.from(atob(demoRequest ? pdfData.pdfData : initialDocument?.pdfData || pdfData.pdfData), c => c.charCodeAt(0))
       else {
         const response = await documentRequest(`/api/pdfs/${pdfId}/download`, { headers: { Authorization: `Bearer ${token}` } })
         if (!response.ok) throw new Error('Failed to fetch PDF')
@@ -2644,7 +2652,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       if(target)goToPage(target)
     }
   }
-  useEffect(()=>registerEditor(pdfId,{snapshot:()=>liveAssistantEditor.current.snapshot(),apply:actions=>liveAssistantEditor.current.apply(actions),close:()=>liveAssistantEditor.current.close(),leave:destination=>liveAssistantEditor.current.leave(destination)}),[pdfId])
+  useEffect(()=>demoRequest ? undefined : registerEditor(pdfId,{snapshot:()=>liveAssistantEditor.current.snapshot(),apply:actions=>liveAssistantEditor.current.apply(actions),close:()=>liveAssistantEditor.current.close(),leave:destination=>liveAssistantEditor.current.leave(destination)}),[pdfId,demoRequest])
 
   const pageIndex=useMemo(()=>{const index=new Map();for(const item of drawingPaths){const number=item.page||1;if(!index.has(number))index.set(number,[]);index.get(number).push(item)}return index},[drawingPaths])
   const previousPreviewPages=useRef(new Map())
@@ -3092,12 +3100,13 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         bookView={bookView}
         onBookView={()=>{handleTextDragEnd();commitText();setPageLocked(false);setBookView(previous=>!previous)}}
         searchActions={searchActions}
-        showGlobalSearch={available('global-search')}
+        demo={!!demoRequest}
+        showGlobalSearch={!demoRequest && available('global-search')}
         readingCheckpoints={readingCheckpoints}
         onPresentation={savedViewUrl && !accessDenied && !liveInk.accessRevoked ? () => setShowStops(value => !value) : undefined}
         whiteboardAppearance={isWhiteboard&&token&&!shareToken?<WhiteboardAppearance value={boardAppearance} onSave={saveWhiteboardAppearance}/>:null}
         onQuickActions={canOpenQuickActions?openQuickActions:undefined}
-        onTutorial={available('tutorial') ? () => {
+        onTutorial={!demoRequest && available('tutorial') ? () => {
           setShowSearch(false)
           if (onOpenTutorial) return leave(onOpenTutorial)
           window.open('#/tutorial/pdf', '_blank', 'noopener,noreferrer')
@@ -3111,12 +3120,12 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           canInsert: !!pageBase && pageBase.page === pageNumber && !loading && !inserting && !deletingPage,
         } : null}
         onRuler={()=>{commitText();setRulerGuide(null);setCurrentTool(currentTool==='ruler'?'select':'ruler')}}
-        doc={{whiteboard:isWhiteboard,name:pdfData?.name,onRename:token&&!shareToken&&pdfData?.name?name=>saveDocumentMetadata({name}):null,renameDisabled:savingMetadata||deletingPage||inserting,copiedFromName:pdfData?.copiedFromName,onHistory:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
+        doc={{whiteboard:isWhiteboard,name:pdfData?.name,onRename:token&&!shareToken&&pdfData?.name?name=>saveDocumentMetadata({name}):null,renameDisabled:savingMetadata||deletingPage||inserting,copiedFromName:pdfData?.copiedFromName,onHistory:demoRequest?null:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
-        view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:darkPages,onDark:()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
+        view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:demoTheme ? demoTheme === 'dark' : darkPages,onDark:demoTheme ? undefined : ()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
-        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken?null:toggleDocumentSettings,settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
+        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken||demoRequest?null:toggleDocumentSettings,settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
         input={{scroll:fingerScroll,onChange:setFingerInputMode,pageLocked,onPageLock:locked=>{if(locked)setFingerInputMode(false);setPageLocked(locked)},activity:inputActivity,scrollSettings,onScrollSettings:changeScrollSettings}}
         insert={<InsertPanel onPages={exportImage?undefined:handleAddPages} pageNumber={pageNumber} onFiles={insertFiles} onInsert={insertGenerated} color={currentColor} busy={inserting||!pageBase||pageBase.page!==pageNumber||deletingPage}/>}
       />
@@ -3141,7 +3150,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       {currentTool==='read'&&!exportImage&&!presenting&&<div className="pdf-select-copy-bar"><span>{copyParagraphs?'Copy joins wrapped lines into paragraphs.':'Copy keeps original line breaks. Change this in View.'}</span><button type="button" disabled={copyAllBusy||!pdfFile} onClick={copyAllText}>{copyAllBusy?'Reading PDF…':'Copy all text'}</button>{copyAllStatus&&<span role="status">{copyAllStatus}</span>}</div>}
       {missingFont&&<div className="flex items-center gap-3 px-5 py-2 text-sm" role="status"><span>Font: {missingFont.replace(/^[A-Z]{6}\+/, '')}</span><label className="cursor-pointer underline">Use font file<input type="file" hidden accept=".ttf,.otf" onChange={async event=>{const file=event.target.files?.[0];event.target.value='';if(!file)return;try{if(file.size>10*1024*1024)throw new Error('Choose a font smaller than 10 MB.');const bytes=new Uint8Array(await file.arrayBuffer());const {default:fontkit}=await import('@pdf-lib/fontkit');fontkit.create(bytes);let binary='';for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));const fontData=btoa(binary),family=await replacementFontFace({fontData});updatePaths(previous=>previous.map(item=>item.textStyle?.fontName===missingFont?{...item,textStyle:{...item.textStyle,fontData,replacementFont:undefined,embedded:false,approximate:false,fontFamily:`"${family}"`}}:item));setActionError(null);setMissingFont(null)}catch(error){setActionError('Could not use this font: '+error.message)}}}/></label><button type="button" onClick={()=>setMissingFont(null)} aria-label="Hide font options"><X size={14}/></button></div>}
       {actionError && <div role="alert" className="flex items-center justify-between gap-3 bg-red-950 px-5 py-2 text-sm text-red-200">{actionError}<button onClick={() => setActionError(null)} aria-label="Dismiss error"><X size={16} /></button></div>}
-      <div className={cn('pdf-editor-workspace flex flex-1 min-h-0 relative',darkPages&&'pdf-dark-pages')}>
+      <div className={cn('pdf-editor-workspace flex flex-1 min-h-0 relative',(demoTheme ? demoTheme === 'dark' : darkPages)&&'pdf-dark-pages')}>
         {copyAllFallback&&<section className="pdf-copy-fallback" role="dialog" aria-label="All PDF text ready to copy"><header><strong>All PDF text</strong><button type="button" onClick={()=>setCopyAllFallback('')} aria-label="Close copied text"><X size={16}/></button></header><p>Press Ctrl+C to copy the selected text.</p><textarea aria-label="Complete extracted PDF text" value={copyAllFallback} readOnly autoFocus onFocus={event=>event.currentTarget.select()}/></section>}
         <PDFCleanup open={showCleanup} onClose={()=>setShowCleanup(false)} pdfId={pdfId} token={token} page={pageNumber} onPrepare={prepareCleanup} onApply={applyCleanup}/>
         <PDFNumberLine open={showNumberLine} selection={numberLineSelection} onClose={()=>{setShowNumberLine(false);if(currentTool==='number-line')setCurrentTool('select')}} onInsert={asset=>addImageInsert(asset)} canInsert={!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage}/>
@@ -3209,6 +3218,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       </div>
 
       </div>
+      {!focusMode && !zenMode && demoCompanion}
       {showReference&&!exportImage&&pdfFile&&numPages&&<PDFReferencePane file={pdfFile} count={numPages} page={Math.min(referencePage,numPages)} onPage={setReferencePage} onClose={()=>setShowReference(false)} onEdit={swapReference} annotations={displayAnnotations} usePressure={usePressure}/>}
       <div ref={onAssistantHost} className="pdf-assistant-dock" hidden={!assistantOpen} aria-label="Notes AI assistant"/>
       </div>

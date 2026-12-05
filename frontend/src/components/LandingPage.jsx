@@ -136,7 +136,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <LandingProductDemos sectionRef={demos} />
+      <LandingProductDemos sectionRef={demos} theme={theme} />
       <LandingStory features={features} scenario={scenario} />
       <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
