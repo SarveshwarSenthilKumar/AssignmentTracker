@@ -22,6 +22,8 @@ base projects off github and linkedin
 
 ai chat bot with no self harm response
 
+Add skeleton loaders where you could, optimistic updates, command menu, shortcut hints, undo toasts, stalle while revalidate, pre rendering, blurhash placeholders, view transitions, swipe to dismiss sheets, interruptible animations, predictive back, hit slop, safe ar3ea insets, tabular numbers, balanced headlines, continuous corners, idempotency keys, amazon safe triangles
+
 update terms and conditions
 update private policy
 optimize for various screens continuously

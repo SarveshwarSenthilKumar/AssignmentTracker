@@ -1,3 +1,4 @@
+import CopyTextButton from './CopyTextButton'
 import PaginatedList from './ListPagination'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, Download, Package, Share2, X } from 'lucide-react'
@@ -86,6 +87,7 @@ export default function AssignmentHandoff({ token, tasks, documents, onClose, on
       <section className="handoff-preview" aria-label="handoff.txt preview"><h3>handoff.txt</h3><pre>{preview.text}</pre></section>
       <p>The ZIP is a snapshot of the selected tasks and saved files.</p>
       <div className="handoff-actions">
+        <CopyTextButton text={preview.text} label="Copy handoff text" disabled={Boolean(busy)} />
         <button type="button" disabled={Boolean(busy)} onClick={() => { setPreview(null); setError('') }}><ArrowLeft size={16} aria-hidden="true"/>Edit selection</button>
         <button type="button" disabled={Boolean(busy)} onClick={() => run('Preparing download…', () => saveDownload(preview.zip, preview.filename))}><Download size={16} aria-hidden="true"/>Download ZIP</button>
         <button type="button" className="handoff-primary" disabled={Boolean(busy)} onClick={share}><Share2 size={16} aria-hidden="true"/>Save and open sharing</button>

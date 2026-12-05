@@ -1,3 +1,4 @@
+import CopyTextButton from './CopyTextButton'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import {StudyPhoneButton} from './StudyPhone'
 import NoteStudio from './NoteStudio'
@@ -216,6 +217,7 @@ export default function DocumentEditor({ pdfId, documentSummary, openingRequest,
       {isNotes&&<label className="note-autosave"><input type="checkbox" checked={autoSave} onChange={e=>{autoAttempt.current=-1;setAutoSave(e.target.checked)}}/>Autosave</label>}
       {kind==='text'&&aiUndo.length>0&&<button disabled={saving} onClick={()=>{const previous=aiUndo[aiUndo.length-1];setAiUndo(history=>history.slice(0,-1));revision.current++;setText(previous);setDirty(true)}}>Undo AI edit</button>}
       {editable && <button className="document-save" disabled={saving || !dirty} onClick={() => save()}><Save size={17} />{saving ? 'Saving…' : 'Save'}</button>}
+      {editable && !isNotes && (kind === 'text' || kind === 'word') && <CopyTextButton text={text} />}
       <button disabled={loading || saving || !data} onClick={() => download()}><Download size={17} />Download</button>
       {data?.hasOriginalBackup && <button disabled={saving} onClick={() => download(true)}>Original file</button>}
       <button aria-label="Close editor" disabled={saving} onClick={close}><X size={20} /></button>

@@ -1,3 +1,4 @@
+import CopyTextButton from './CopyTextButton'
 import { useRef, useState } from 'react'
 import BrochureTour from './BrochureTour'
 import { ArrowRight, Layers, Printer, Search } from 'lucide-react'
@@ -46,7 +47,10 @@ export default function BrochurePage() {
 
       <div className="brochure-catalog-header">
         <h2 tabIndex={-1} ref={catalogHeading}>Explore every feature</h2>
-        <button className="landing-secondary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" /> Print or save as PDF</button>
+        <div className="brochure-actions">
+          <CopyTextButton className="landing-secondary" label="Copy brochure link" getText={() => new URL('#/brochure', window.location.href).href} />
+          <button className="landing-secondary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" /> Print or save as PDF</button>
+        </div>
       </div>
       <div className="brochure-filters">
         <label>

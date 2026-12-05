@@ -1,3 +1,4 @@
+import CopyTextButton from './CopyTextButton'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Download, FilePlus, X } from 'lucide-react'
 import { converterAccept, converterFormats, converterMaxBytes, conversionTargets, convertFile } from '../lib/fileConverter'
@@ -54,7 +55,8 @@ export default function FileConverter({ source, token, folderId, onClose, onSave
       const blob = await convertFile(input, target, { pageNumber: Number(page) })
       const suffix = pdfImage ? ` - page ${page}` : ' - converted'
       const name = (inputName.replace(/\.[^.]+$/, '').slice(0, 100) || 'Document') + suffix + ' ' + target.toUpperCase()
-      setResult({ blob, name, extension: target })
+      const text = ['txt', 'csv', 'tsv', 'json'].includes(target) ? await blob.text() : null
+      setResult({ blob, name, extension: target, text })
     })
   }
 
@@ -101,6 +103,7 @@ export default function FileConverter({ source, token, folderId, onClose, onSave
     {error && <p className="library-modal-error" role="alert">{error}</p>}
     {result && <div className="file-converter-result">
       <strong>{result.name}.{result.extension}</strong>
+      {result.text !== null && <CopyTextButton text={result.text} label="Copy converted text" disabled={!!busy} />}
       <button type="button" disabled={!!busy} onClick={() => run('Preparing download…', () => downloadBlob(result.blob, `${result.name}.${result.extension}`))}><Download size={16}/>Download</button>
       <button type="button" disabled={!!busy || saved || result.blob.size > converterMaxBytes} onClick={save}><FilePlus size={16}/>{saved ? 'Saved to Documents' : 'Save to Documents'}</button>
       {result.blob.size > converterMaxBytes && <p>Files over 10 MB can be downloaded.</p>}
