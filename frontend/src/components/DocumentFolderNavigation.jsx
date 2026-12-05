@@ -1,6 +1,6 @@
 import PaginatedList from './ListPagination'
 import DocumentFileIcon from './DocumentFileIcon'
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown, EyeOff, FilePlus, FileText, Folder, FolderOpen, Library } from 'lucide-react'
 import { folderTree } from '../lib/folderHierarchy'
 import { createDocument } from '../lib/createDocument'
@@ -36,12 +36,12 @@ export default function DocumentFolderNavigation({ documentId, documents, folder
     }
   }
 
-  const locations = folderTree(folders)
-  const document = documents.find(file => file._id === documentId)
+  const locations = useMemo(() => hidden ? [] : folderTree(folders), [folders, hidden])
+  const document = useMemo(() => hidden ? null : documents.find(file => file._id === documentId), [documents, documentId, hidden])
   const folder = locations.find(location => location._id === document?.pdfFolder)
-  const siblings = document ? documents
+  const siblings = useMemo(() => !hidden && document ? documents
     .filter(file => !file.deletedAt && (file.pdfFolder || null) === (document.pdfFolder || null))
-    .sort((a, b) => a.name.localeCompare(b.name)) : []
+    .sort((a, b) => a.name.localeCompare(b.name)) : [], [documents, document, hidden])
 
   const navigate = async (open, id, event) => {
     setNavigating(true)

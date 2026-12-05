@@ -182,6 +182,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     {open===key&&<section id={`${id}-${key}`} className={`pc-popover pc-popover-${key}`} aria-label={label}><div className="pc-popover-title">{label}</div>{children}</section>}
   </div>
   const documentMenu=menu('document','Document',FileText,<>
+    <DocumentCopyNote name={doc.copiedFromName}/>
     {action(Download,doc.downloading?'Exporting…':'Download annotated PDF',()=>doc.onDownload('pdf'),{disabled:doc.downloading,detail:'Include the current text boxes, ink, and inserts'})}
     {doc.onCarryover&&action(Copy,'Keep a copy for my workspace',doc.onCarryover,{disabled:doc.downloading,detail:'Save a PDF copy in this tab to import after signing in'})}
     {action(Download,'Download without annotations',()=>doc.onDownload('pdf-without-annotations'),{disabled:doc.downloading,detail:'Download the current PDF pages without editor ink, text, sticky notes, or inserts'})}
@@ -310,7 +311,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
   const visibleAnnotationTools = annotationTools.filter(([key]) => toolVisible(key))
   return <div ref={root} className={`pdf-chrome is-${toolbarEdge}${view.focus?' is-focus':''}${compact?' is-compact':''}`} data-keep-text-active onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();close();trigger.current?.focus()}}}>
     {!view.focus&&<header className="pc-header">
-      {documentMenu}<div className="pc-file-name"><DocumentName name={doc.name} onRename={doc.onRename} disabled={doc.renameDisabled}/><DocumentCopyNote name={doc.copiedFromName}/><span className={`pc-save-state is-${doc.saveStatus}`} role="status"><i/>{doc.saveStatus==='saving'?'Saving…':doc.saveStatus==='saved'?'Saved':doc.saveStatus==='offline'?'Saved on device':doc.saveStatus==='error'?'Save failed':'Unsaved'}</span></div>
+      {documentMenu}<div className="pc-file-name"><DocumentName name={doc.name} onRename={doc.onRename} disabled={doc.renameDisabled}/><span className={`pc-save-state is-${doc.saveStatus}`} role="status"><i/>{doc.saveStatus==='saving'?'Saving…':doc.saveStatus==='saved'?'Saved':doc.saveStatus==='offline'?'Saved on device':doc.saveStatus==='error'?'Save failed':'Unsaved'}</span></div>
       {doc.onShare&&<button type="button" className="pc-button" onClick={doc.onShare} title="Share document"><Share2 size={16}/><span>Share</span></button>}
       {pages.onExtend&&<button type="button" className="pc-button" onClick={pages.onExtend} disabled={!pages.canAdd} title="Add more canvas below"><Plus size={16}/><span>Extend board</span></button>}
       {doc.onHistory&&<button type="button" className="pc-button" onClick={doc.onHistory} title="Edit history"><History size={16}/><span>History</span></button>}

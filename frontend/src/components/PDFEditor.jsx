@@ -43,14 +43,10 @@ import DocumentEditHistory from './DocumentEditHistory'
 import {sharedDocumentRequest} from '../lib/sharedDocumentRequest'
 import useInlineConfirm from '../hooks/useInlineConfirm'
 import InlineConfirmation from './InlineConfirmation'
-import PDFCalculator from './PDFCalculator'
-import PDFCleanup from './PDFCleanup'
 import {preparePdfCleanup,cleanupAnnotations} from '../lib/pdfCleanup'
 import PDFSelectableLayer,{pdfSelectionContent} from './PDFSelectableLayer'
 import {copyPdfParagraphs,copyRun,paragraphText} from '../lib/pdfCopyText'
 import 'react-pdf/dist/Page/TextLayer.css'
-import PDFGraph from './PDFGraph'
-import PDFNumberLine from './PDFNumberLine'
 import {graphExpression,compileGraph} from '../lib/pdfGraph'
 import { eraseAnnotations } from '../lib/pdfEraser'
 import PDFContinuousView from './PDFContinuousView'
@@ -58,7 +54,7 @@ import { selectionExpression, textInPdfBox } from '../lib/pdfCalculation'
 import { calculate } from '../lib/calculator'
 import { mathSelectionImage, selectionHasInk } from '../lib/mathSelectionImage'
 import { readApiJson } from '../lib/apiResponse'
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, memo } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, memo, lazy, Suspense } from 'react'
 import { Document, Page } from 'react-pdf'
 import { pdfjs, loadPdf, PDF_OPTIONS } from '../lib/pdfRuntime'
 import {
@@ -82,6 +78,20 @@ import { cn } from '../lib/utils'
  * top-left of the page as displayed). Zoom and rotation are applied only when rendering,
  * so annotations stay glued to the page at any zoom/rotation and burn into the PDF exactly.
  */
+const PDFCalculator = lazy(() => import('./PDFCalculator'))
+const PDFCleanup = lazy(() => import('./PDFCleanup'))
+const PDFGraph = lazy(() => import('./PDFGraph'))
+const PDFNumberLine = lazy(() => import('./PDFNumberLine'))
+
+function DeferredPDFTool({ component: Tool, open, ...props }) {
+  const [visited, setVisited] = useState(false)
+  if (open && !visited) setVisited(true)
+  if (!open && !visited) return null
+  return <Suspense fallback={open ? <div className="pdf-tool-loading" role="status">Loading tool…</div> : null}>
+    <Tool open={open} {...props}/>
+  </Suspense>
+}
+
 const TEXT_PAD_X = 4
 const TEXT_PAD_Y = 2
 const LINE_HEIGHT = 1.2
@@ -3142,8 +3152,14 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         insert={<InsertPanel onPages={exportImage?undefined:handleAddPages} pageNumber={pageNumber} onFiles={insertFiles} onInsert={insertGenerated} color={currentColor} busy={inserting||!pageBase||pageBase.page!==pageNumber||deletingPage}/>}
       />
       {!zenMode && !liveInk.accessRevoked && !accessDenied && <DocumentShareMessage message={shareMessage}/>}
-      {!focusMode && renderFolderNavigation?.(leave, loading || inserting || deletingPage || saveStatus === 'saving' || confirmation.pending)}
-      {liveEnabled && <PDFCollaborators hideWhenAlone={!editorVisibility.soloCollaborators} members={liveInk.members} participants={liveInk.participants} self={liveInk.self} connected={liveInk.connected} status={liveStatus} onRevoke={revokeCollaborator} documentId={pdfId} onLoadAdmins={()=>manageDocumentAdmins()} onManageAdmin={manageDocumentAdmins}/>}
+      <div className="pdf-editor-context">
+        {!focusMode && renderFolderNavigation?.(leave, loading || inserting || deletingPage || saveStatus === 'saving' || confirmation.pending)}
+        {liveEnabled && <PDFCollaborators hideWhenAlone={!editorVisibility.soloCollaborators} members={liveInk.members} participants={liveInk.participants} self={liveInk.self} connected={liveInk.connected} status={liveStatus} onRevoke={revokeCollaborator} documentId={pdfId} onLoadAdmins={()=>manageDocumentAdmins()} onManageAdmin={manageDocumentAdmins}/>}
+        {currentTool==='text'&&!exportImage&&<details className="pdf-text-help">
+          <summary>Text editing help</summary>
+          <p>Click existing text to replace it or a blank area to add text. Scanned pages need OCR. Replacements cover original text and do not redact it.</p>
+        </details>}
+      </div>
       {showHistory&&!liveInk.accessRevoked&&!accessDenied&&<DocumentEditHistory url={shareToken?`/api/shared-document/${shareToken}/history`:`/api/pdfs/${pdfId}/history`} token={token} onClose={()=>setShowHistory(false)}/>}
       {(accessDenied||liveInk.accessRevoked)&&<DocumentAccessNotice message={accessDenied||liveInk.accessMessage||undefined} onClose={onClose} onRetry={!pdfFile||liveInk.accessMessage?()=>window.location.reload():undefined} onSaveDraft={pdfFile?()=>handleDownload():undefined}/>}
 
@@ -3158,16 +3174,15 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         </>}
         <button type="button" onClick={toggleArrowCopy}>Turn off Arrow copy</button>
       </div>}
-      {currentTool==='text'&&!exportImage&&<div className="pdf-existing-text-hint" role="status">Click existing text to replace it, or click blank space to add text. Scanned images need OCR first. Replacements cover the original on a white background; they do not redact the underlying text.</div>}
       {currentTool==='read'&&!exportImage&&!presenting&&<div className="pdf-select-copy-bar"><span>{copyParagraphs?'Copy joins wrapped lines into paragraphs.':'Copy keeps original line breaks. Change this in View.'}</span><button type="button" disabled={copyAllBusy||!pdfFile} onClick={copyAllText}>{copyAllBusy?'Reading PDF…':'Copy all text'}</button>{copyAllStatus&&<span role="status">{copyAllStatus}</span>}</div>}
       {missingFont&&<div className="flex items-center gap-3 px-5 py-2 text-sm" role="status"><span>Font: {missingFont.replace(/^[A-Z]{6}\+/, '')}</span><label className="cursor-pointer underline">Use font file<input type="file" hidden accept=".ttf,.otf" onChange={async event=>{const file=event.target.files?.[0];event.target.value='';if(!file)return;try{if(file.size>10*1024*1024)throw new Error('Choose a font smaller than 10 MB.');const bytes=new Uint8Array(await file.arrayBuffer());const {default:fontkit}=await import('@pdf-lib/fontkit');fontkit.create(bytes);let binary='';for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));const fontData=btoa(binary),family=await replacementFontFace({fontData});updatePaths(previous=>previous.map(item=>item.textStyle?.fontName===missingFont?{...item,textStyle:{...item.textStyle,fontData,replacementFont:undefined,embedded:false,approximate:false,fontFamily:`"${family}"`}}:item));setActionError(null);setMissingFont(null)}catch(error){setActionError('Could not use this font: '+error.message)}}}/></label><button type="button" onClick={()=>setMissingFont(null)} aria-label="Hide font options"><X size={14}/></button></div>}
       {actionError && <div role="alert" className="flex items-center justify-between gap-3 bg-red-950 px-5 py-2 text-sm text-red-200">{actionError}<button onClick={() => setActionError(null)} aria-label="Dismiss error"><X size={16} /></button></div>}
       <div className={cn('pdf-editor-workspace flex flex-1 min-h-0 relative',(demoTheme ? demoTheme === 'dark' : darkPages)&&'pdf-dark-pages')}>
         {copyAllFallback&&<section className="pdf-copy-fallback" role="dialog" aria-label="All PDF text ready to copy"><header><strong>All PDF text</strong><button type="button" onClick={()=>setCopyAllFallback('')} aria-label="Close copied text"><X size={16}/></button></header><p>Press Ctrl+C to copy the selected text.</p><textarea aria-label="Complete extracted PDF text" value={copyAllFallback} readOnly autoFocus onFocus={event=>event.currentTarget.select()}/></section>}
-        <PDFCleanup open={showCleanup} onClose={()=>setShowCleanup(false)} pdfId={pdfId} token={token} page={pageNumber} onPrepare={prepareCleanup} onApply={applyCleanup}/>
-        <PDFNumberLine open={showNumberLine} selection={numberLineSelection} onClose={()=>{setShowNumberLine(false);if(currentTool==='number-line')setCurrentTool('select')}} onInsert={asset=>addImageInsert(asset)} canInsert={!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage}/>
-        <PDFGraph open={showGraph} onClose={()=>setShowGraph(false)} selection={graphSelection} onInsert={asset=>addImageInsert(asset)} canInsert={!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage}/>
-        <PDFCalculator open={showCalculator} onClose={()=>setShowCalculator(false)} selection={calculationSelection}/>
+        <DeferredPDFTool component={PDFCleanup} open={showCleanup} onClose={()=>setShowCleanup(false)} pdfId={pdfId} token={token} page={pageNumber} onPrepare={prepareCleanup} onApply={applyCleanup}/>
+        <DeferredPDFTool component={PDFNumberLine} open={showNumberLine} selection={numberLineSelection} onClose={()=>{setShowNumberLine(false);if(currentTool==='number-line')setCurrentTool('select')}} onInsert={asset=>addImageInsert(asset)} canInsert={!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage}/>
+        <DeferredPDFTool component={PDFGraph} open={showGraph} onClose={()=>setShowGraph(false)} selection={graphSelection} onInsert={asset=>addImageInsert(asset)} canInsert={!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage}/>
+        <DeferredPDFTool component={PDFCalculator} open={showCalculator} onClose={()=>setShowCalculator(false)} selection={calculationSelection}/>
         {!focusMode && showPages && pdfFile && !pdfError && (
           <aside className="pdf-pages w-48 sm:w-56 shrink-0 overflow-y-auto border-r border-white/10 bg-slate-900/90" aria-label={isWhiteboard?'Whiteboard sections':'Document pages'}>
             <div className="sticky top-0 z-10 bg-slate-900 px-4 py-4 border-b border-white/5 flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-widest text-slate-300">{isWhiteboard?'Sections':'Pages'}</span><span className="text-xs text-slate-500">{numPages || '…'} total</span></div>

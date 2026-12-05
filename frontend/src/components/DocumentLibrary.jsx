@@ -397,6 +397,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
               {!guest&&<button type="button" disabled={busy || creating} onClick={()=>setMarkdownCreator({folderId:destinationFolder})}><FileText size={16}/>Markdown to PDF</button>}
               <button type="button" disabled={busy || creating} onClick={()=>setConverter({folderId:destinationFolder})}><FileDown size={16}/>File Converter</button>
               {!guest&&<button type="button" data-ai-feature disabled={busy || creating} onClick={()=>setAiCreator({folderId:destinationFolder})}><FileText size={16}/>Create with AI</button>}
+              {!guest&&<button type="button" data-ai-feature disabled={busy || creating} onClick={()=>setAiCreator({folderId:destinationFolder,studyGuide:true})}><FileText size={16}/>Study guide from outline</button>}
             </DocumentActionsMenu>
             <button type="button" className="library-primary" disabled={busy || creating} onClick={onUpload}><Upload size={16}/>Upload</button>
           </>}
@@ -404,7 +405,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
       </div>
     {oneNoteCreator&&<OneNoteImport token={token} folderId={oneNoteCreator.folderId} onClose={()=>setOneNoteCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setOneNoteCreator(null);setSearch('');setNotice({text:'OneNote notebook imported as notes.'});onOpen(file._id)}}/>}
     {markdownCreator&&<MarkdownPDFCreator token={token} folderId={markdownCreator.folderId} onClose={()=>setMarkdownCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setMarkdownCreator(null);setSearch('');setNotice({text:'Markdown converted and saved as a PDF.'});onOpen(file._id)}}/>}
-    {aiCreator&&<AIDocumentCreator token={token} folderId={aiCreator.folderId} sourceFolder={aiCreator.sourceFolder} onClose={()=>setAiCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setAiCreator(null);setSearch('');setNotice({text:file.generationNotice||'AI document created. Open its editable text blocks to revise the content.'});onOpen(file._id)}}/>}
+    {aiCreator&&<AIDocumentCreator token={token} folderId={aiCreator.folderId} sourceFolder={aiCreator.sourceFolder} studyGuide={aiCreator.studyGuide} onClose={()=>setAiCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setAiCreator(null);setSearch('');setNotice({text:file.generationNotice||'AI document created. Open its editable text blocks to revise the content.'});onOpen(file._id)}}/>}
     {converter && <FileConverter allowSave={!guest} source={converter.source} folderId={converter.folderId} token={token}
       onClose={() => setConverter(null)} onSaved={file => onDocumentsChange(previous => [file, ...previous.filter(item => item._id !== file._id)])} />}
     {uploadPanel}

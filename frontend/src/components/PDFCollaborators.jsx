@@ -8,12 +8,13 @@ export default function PDFCollaborators({ members, participants = [], self, con
   const owner=members.some(member=>member.peer===self&&member.role==='Owner')
   const manager=members.some(member=>member.peer===self&&['Owner','Admin'].includes(member.role))
   const [username,setUsername]=useState(''),[admins,setAdmins]=useState([])
+  const [expanded,setExpanded]=useState(false)
   useEffect(()=>{
-    if(!owner||!onLoadAdmins)return
+    if(!expanded||!owner||!onLoadAdmins)return
     let active=true
     onLoadAdmins().then(list=>{if(active)setAdmins(list)}).catch(error=>{if(active)setError(error.message)})
     return()=>{active=false}
-  },[owner,documentId])
+  },[expanded,owner,documentId])
   const setAdmin=async(name,enabled)=>{
     if(busy||!name.trim())return
     setBusy(true);setError('');setNotice('')
@@ -25,16 +26,16 @@ export default function PDFCollaborators({ members, participants = [], self, con
     try{await onRevoke(target);setNotice(`Revoked access for ${target.name}.`);setTarget(null)}catch(error){setError(error.message)}finally{setBusy(false)}
   }
   const ordered = [...members].sort((a,b) => Number(b.peer===self)-Number(a.peer===self) || a.name.localeCompare(b.name))
-  const activities=new Map(participants.map(peer=>[peer.person,collaborationActivity(peer.data)]))
-  if(hideWhenAlone&&connected&&members.length===1&&members[0].peer===self&&!target&&!busy&&!error&&!notice)return null
+  const activities=expanded ? new Map(participants.map(peer=>[peer.person,collaborationActivity(peer.data)])) : null
+  if(hideWhenAlone&&connected&&members.length===1&&members[0].peer===self&&!expanded&&!target&&!busy&&!error&&!notice)return null
   return <div className="pdf-live-bar">
     <p className="pdf-live-status" role="status">{connected ? status : 'Live connection reconnecting…'}</p>
-    <details className="pdf-collaborators">
+    <details className="pdf-collaborators" onToggle={event=>setExpanded(event.currentTarget.open)}>
       <summary><Users size={16} aria-hidden="true"/><span>{connected ? `${members.length} online` : 'Who’s here'}</span>
         <span className="pdf-collaborator-avatars" aria-hidden="true">{ordered.slice(0,3).map(member=><i key={member.peer} style={{background:member.color}} title={member.name}>{member.name.slice(0,1).toUpperCase()}</i>)}</span>
         <ChevronDown size={13} aria-hidden="true"/>
       </summary>
-      <div className="pdf-collaborators-panel">
+      {expanded&&<div className="pdf-collaborators-panel">
         <h3>In this PDF</h3>
         {!connected && <p>Reconnecting to the live collaborator list…</p>}
         {connected && <ul>{ordered.map(member=><li key={member.peer}>
@@ -53,7 +54,7 @@ export default function PDFCollaborators({ members, participants = [], self, con
         </section>}
         {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
         <p className="pdf-collaborators-note">Each person appears once, even with multiple tabs open. Visitors without a signed-in account appear as guests.</p>
-      </div>
+      </div>}
     </details>
   </div>
 }

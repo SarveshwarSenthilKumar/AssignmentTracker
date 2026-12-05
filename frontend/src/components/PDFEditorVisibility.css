@@ -13,10 +13,10 @@
 .pdf-editor[data-hidden-editor~="toolbar"]>.pdf-chrome>.pc-toolbar,
 .pdf-editor[data-hidden-editor~="toolbar"]>.pdf-select-copy-bar,
 .pdf-editor[data-hidden-editor~="toolbar"]>.pdf-chrome.is-focus,
-.pdf-editor[data-hidden-editor~="folders"]>.document-folder-navigation,
+.pdf-editor[data-hidden-editor~="folders"]>.pdf-editor-context>.document-folder-navigation,
 .pdf-editor[data-hidden-editor~="thumbnails"] .pdf-pages,
 .pdf-editor[data-hidden-editor~="footer"]>.pdf-workspace-footer,
-.pdf-editor[data-hidden-editor~="collaborators"]>.pdf-live-bar,
+.pdf-editor[data-hidden-editor~="collaborators"]>.pdf-editor-context>.pdf-live-bar,
 .pdf-editor[data-hidden-editor~="cursors"] .pdf-peer-overlay,
 .pdf-editor[data-hidden-editor~="assistant"] .pdf-assistant-dock,
 .pdf-editor[data-hidden-editor~="assistant"] .pdf-assistant-shortcut,
@@ -26,7 +26,7 @@
 .pdf-editor[data-hidden-editor~="clock"] .pdf-editor-clock,
 .pdf-editor[data-hidden-editor~="timers"] .pdf-stopwatch,
 .pdf-editor[data-hidden-editor~="timers"] .pdf-countdown{display:none!important}
-.pdf-editor[data-hidden-editor~="toolbar"]:has(>.pdf-chrome:is(.is-left,.is-right))>:is(.pdf-editor-workspace,.document-folder-navigation){margin-left:0;margin-right:0}
+.pdf-editor[data-hidden-editor~="toolbar"]:has(>.pdf-chrome:is(.is-left,.is-right))>:is(.pdf-editor-workspace,.pdf-editor-context){margin-left:0;margin-right:0}
 .pdf-editor[data-hidden-editor~="toolbar"].pdf-focus-mode .pdf-editor-workspace .pdf-editor-canvas{padding-top:0;padding-bottom:0}
 @media(max-width:600px){.pdf-visibility-trigger>span{display:none}.pdf-visibility-panel{max-height:70dvh}}
 .pdf-editor.pdf-zen-mode>:not(.pdf-editor-workspace):not(.pdf-zen-exit):not(.document-access-notice):not(.inline-confirmation):not([role="alert"]):not(.inline-operation-status):not(.pdf-quick-actions-dialog){display:none!important}
