@@ -6,6 +6,7 @@ import './components/FaviconColorDialog.css'
 import App from './App.jsx'
 import LandingPage from './components/LandingPage'
 import LoadingSkeleton from './components/LoadingSkeleton'
+import { loadBrochurePage } from './lib/loadBrochurePage'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
 import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, isPageFaviconDisabled, setPageFaviconDisabled, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
@@ -26,7 +27,7 @@ const fullscreenShortcut=SHORTCUTS.find(shortcut=>shortcut.id==='platform-fullsc
 const faviconColorShortcut={key:'f',mod:true,alt:true,shift:true}
 
 const GuestWorkspace = React.lazy(() => import('./components/GuestWorkspace'))
-const BrochurePage = React.lazy(() => import('./components/BrochurePage'))
+const BrochurePage = React.lazy(loadBrochurePage)
 const PublicDocumentEditor = React.lazy(() => import('./components/PublicDocumentEditor'))
 
 const PublicTaskFolder = React.lazy(() => import('./components/PublicTaskFolder'))

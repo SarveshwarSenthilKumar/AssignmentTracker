@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, Sun } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import { transitionTheme } from '../lib/transitionTheme'
+import { warmBrochurePage } from '../lib/loadBrochurePage'
 import { useAuth } from '../contexts/AuthContext'
 import LandingStory from './LandingStory'
 import LandingWeekCube from './LandingWeekCube'
@@ -153,7 +154,7 @@ export default function LandingPage() {
       <nav aria-label="Landing page">
         <button type="button" onClick={() => reveal(features)}>How it works</button>
         <button type="button" onClick={() => reveal(demos)}>Try the tools</button>
-        <a href="#/brochure">Full brochure</a>
+        <a href="#/brochure" onPointerEnter={warmBrochurePage} onFocus={warmBrochurePage}>Full brochure</a>
         {!isAuthenticated && !loading && <a href="#/signin">Sign in</a>}
         <button className="landing-theme-toggle" type="button" aria-label={themeAction} title={themeAction} onClick={toggleTheme}>
           <ThemeIcon size={17} aria-hidden="true" />
