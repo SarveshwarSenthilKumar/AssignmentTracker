@@ -165,14 +165,14 @@ function DetectiveWallZoom({zoomTo,fit,zoomListener}){
   )
 }
 
-function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCreated}){
+export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCreated,localBoard,onExit,onReset}){
   const [showStops, setShowStops] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [taskNote, setTaskNote] = useState(null)
   const [pinNotice, setPinNotice] = useState(null)
   const focusedPin = useRef(null)
   const [doc,setDoc]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[status,setStatus]=useState('saved'),[localBackup,setLocalBackup]=useState(null)
-  const [selected,setSelected]=useState(null),[tool,setTool]=useState('pan'),[connecting,setConnecting]=useState(null),[stringColor,setStringColor]=useState('#b52b35'),[pointer,setPointer]=useState(null),[photoBusy,setPhotoBusy]=useState(false),[history,setHistory]=useState({undo:[],redo:[]})
+  const [selected,setSelected]=useState(null),[tool,setTool]=useState(localBoard?'select':'pan'),[connecting,setConnecting]=useState(null),[stringColor,setStringColor]=useState('#b52b35'),[pointer,setPointer]=useState(null),[photoBusy,setPhotoBusy]=useState(false),[history,setHistory]=useState({undo:[],redo:[]})
   const [stringWidth,setStringWidth]=useState(6)
   const [panning,setPanning]=useState(false)
   const [fullscreen,setFullscreen]=useState(false)
@@ -223,7 +223,7 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
   const zoomRef=useRef(INITIAL_ZOOM),zoomListener=useRef(null)
   const worldSize=useRef(null),pendingZoom=useRef(null),zoomFrame=useRef(null)
   const requestedZoom=()=>pendingZoom.current?.value??zoomRef.current
-  const initialOverview=useRef(window.location.hash.endsWith('/overview'))
+  const initialOverview=useRef(!!localBoard||window.location.hash.endsWith('/overview'))
   const [connectionTarget,setConnectionTarget]=useState(null),[stringHint,setStringHint]=useState('')
   const connectionSource=useRef(null)
   const viewport=useRef(null),fileInput=useRef(null),current=useRef(null),revision=useRef(0),dirty=useRef(false),queue=useRef(Promise.resolve()),gesture=useRef(null),saveRef=useRef(null),timer=useRef(null),historyRef=useRef({undo:[],redo:[]}),mounted=useRef(true)
@@ -232,7 +232,7 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
     connectionSource.current=null;setConnecting(null);setConnectionTarget(null);setPointer(null);setStringHint('')
     if(gesture.current?.kind==='connection')gesture.current=null
   }
-  const cache=()=>{if(!current.current)return;try{localStorage.setItem(cacheKey,JSON.stringify({revision:revision.current,doc:current.current}))}catch{/* The server copy and export remain available. */}}
+  const cache=()=>{if(localBoard||!current.current)return;try{localStorage.setItem(cacheKey,JSON.stringify({revision:revision.current,doc:current.current}))}catch{/* The server copy and export remain available. */}}
   const apply=(next,record=true,adjustSpacing=true)=>{
     const previous=current.current;if(!previous)return
     if(adjustSpacing){
@@ -242,6 +242,7 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
     }
     if(record){historyRef.current={undo:[...historyRef.current.undo.slice(-19),previous],redo:[]};setHistory(historyRef.current)}
     current.current=next;dirty.current=true;setDoc(next);setStatus('unsaved')
+    if(localBoard)localBoard.current={...next,revision:revision.current}
     clearTimeout(timer.current);timer.current=setTimeout(()=>{cache();saveRef.current?.()},700)
   }
   const save=()=>{
@@ -250,9 +251,15 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
       const snapshot=current.current
       if(mounted.current){setStatus('saving');setError('')}
       try{
-        const result=await request(token,`/api/detective-walls/${id}`,{method:'PUT',body:JSON.stringify({...snapshot,revision:revision.current})})
+        const result=localBoard
+          ? {revision:revision.current+1}
+          : await request(token,`/api/detective-walls/${id}`,{method:'PUT',body:JSON.stringify({...snapshot,revision:revision.current})})
         revision.current=result.revision
-        if(current.current===snapshot){dirty.current=false;try{localStorage.removeItem(cacheKey)}catch{}}
+        if(current.current===snapshot){
+          dirty.current=false
+          if(localBoard)localBoard.current={...snapshot,revision:result.revision}
+          else {try{localStorage.removeItem(cacheKey)}catch{}}
+        }
         else cache()
         if(mounted.current)setStatus(dirty.current?'unsaved':'saved')
         return true
@@ -263,15 +270,16 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
   saveRef.current=save
   useEffect(()=>{
     mounted.current=true;const controller=new AbortController()
-    request(token,`/api/detective-walls/${id}`,{signal:controller.signal}).then(wall=>{
+    const load=localBoard?Promise.resolve(localBoard.current):request(token,`/api/detective-walls/${id}`,{signal:controller.signal})
+    load.then(wall=>{
       if(controller.signal.aborted)return
       const snapshot={name:wall.name,state:wall.state};current.current=snapshot;revision.current=wall.revision;setDoc(snapshot)
-      try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.doc?.state)setLocalBackup(cached.doc)}catch{}
+      if(!localBoard){try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.doc?.state)setLocalBackup(cached.doc)}catch{}}
     }).catch(error=>{if(!controller.signal.aborted)setError(error.message)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)})
     const unload=event=>{if(dirty.current){cache();event.preventDefault();event.returnValue=''}}
-    window.addEventListener('beforeunload',unload)
+    if(!localBoard)window.addEventListener('beforeunload',unload)
     return()=>{mounted.current=false;controller.abort();window.removeEventListener('beforeunload',unload);clearTimeout(timer.current);if(dirty.current){cache();saveRef.current?.()}}
-  },[id,token])
+  },[id,token,localBoard])
   const changeNode=(nodeId,patch,record=true)=>apply({...current.current,state:{...current.current.state,nodes:current.current.state.nodes.map(node=>node.id===nodeId?{...node,...patch}:node)}},record)
   const fitNodeText=(nodeId,contentHeight,imageHeight)=>{
     const node=current.current?.state.nodes.find(item=>item.id===nodeId)
@@ -319,7 +327,13 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
         return
       }
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();saveRef.current?.();return}
-      if(event.key==='Escape'){if(resizingBoard){cancelGesture();setResizingBoard(false);return}if(zenMode){setZenMode(false);return}if(fullscreen){exitFullscreen();return}cancelGesture();cancelConnection();setSelected(null);setTool('select');setStringHint('');return}
+      if(event.key==='Escape'){
+        if(localBoard&&(resizingBoard||zenMode||fullscreen||gesture.current||connectionSource.current||selected))event.preventDefault()
+        if(resizingBoard){cancelGesture();setResizingBoard(false);return}
+        if(zenMode){setZenMode(false);return}
+        if(fullscreen){exitFullscreen();return}
+        cancelGesture();cancelConnection();setSelected(null);setTool('select');setStringHint('');return
+      }
       if(typing(event.target))return
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'&&current.current){
         event.preventDefault();cancelConnection();setTool('select')
@@ -796,7 +810,12 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
   }
 
   const openSampleBoards=()=>onGenerateDemo(()=>{clearTimeout(timer.current);return save()})
-  const leave=async()=>{clearTimeout(timer.current);if(await save())window.location.hash='/detective-wall'}
+  const leave=async()=>{
+    clearTimeout(timer.current)
+    if(!await save())return
+    if(onExit)onExit()
+    else window.location.hash='/detective-wall'
+  }
   const changeFrameWidth=(width,patch={})=>{
     const state=current.current.state
     const previous=state.frameWidth??0
@@ -864,11 +883,12 @@ function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCrea
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Stops</button>
       <button type="button" onClick={exitFullscreen} aria-label="Exit fullscreen" title="Exit fullscreen (Escape)"><Minimize size={17}/></button>
     </div>}
-    <header className="detective-header"><button type="button" onClick={leave} title="Back to walls"><ArrowLeft size={18}/></button><input aria-label="Wall name" maxLength={120} value={doc.name} onFocus={()=>{historyRef.current={undo:[...historyRef.current.undo.slice(-19),current.current],redo:[]};setHistory(historyRef.current)}} onChange={event=>apply({...current.current,name:event.target.value},false)}/><span role="status">{status==='saving'?'Saving…':status==='saved'?'Saved':status==='error'?'Save failed':'Unsaved changes'}</span><button type="button" onClick={save}><Save size={16}/><span>Save</span></button><button type="button" onClick={exportWall} title="Export wall backup"><Download size={16}/><span>Backup</span></button><button type="button" onClick={fullscreen?exitFullscreen:enterFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title={fullscreen?'Exit fullscreen (Escape)':'Enter fullscreen'}>{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>Fullscreen</span></button><button type="button" onClick={enterZenMode} title="Hide controls and keep the current tool. Escape exits." aria-label="Enter Zen mode"><EyeOff size={16}/><span>Zen mode</span></button><button type="button" onClick={enterLockedView} title="Show only the board and lock its view"><Lock size={16}/><span>Lock fullscreen</span></button></header>
+    <header className="detective-header"><button type="button" onClick={leave} aria-label={onExit?"Close demo":"Back to walls"} title={onExit?"Close demo":"Back to walls"}><ArrowLeft size={18}/></button><input aria-label="Wall name" maxLength={120} value={doc.name} onFocus={()=>{historyRef.current={undo:[...historyRef.current.undo.slice(-19),current.current],redo:[]};setHistory(historyRef.current)}} onChange={event=>apply({...current.current,name:event.target.value},false)}/><span role="status">{status==='saving'?'Saving…':status==='saved'?(localBoard?'Saved in demo':'Saved'):status==='error'?'Save failed':'Unsaved changes'}</span><button type="button" onClick={save}><Save size={16}/><span>Save</span></button><button type="button" onClick={exportWall} title="Export wall backup"><Download size={16}/><span>Backup</span></button><button type="button" onClick={fullscreen?exitFullscreen:enterFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title={fullscreen?'Exit fullscreen (Escape)':'Enter fullscreen'}>{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>Fullscreen</span></button><button type="button" onClick={enterZenMode} title="Hide controls and keep the current tool. Escape exits." aria-label="Enter Zen mode"><EyeOff size={16}/><span>Zen mode</span></button><button type="button" onClick={enterLockedView} title="Show only the board and lock its view"><Lock size={16}/><span>Lock fullscreen</span></button></header>
     <div className="detective-toolbar" role="toolbar" aria-label="Wall tools">
-      <button type="button" onClick={openPageFaviconPicker} title="Change this board’s tab icon color" aria-label="Tab icon color"><Palette size={16}/>Tab color</button>
+      {!localBoard&&<button type="button" onClick={openPageFaviconPicker} title="Change this board’s tab icon color" aria-label="Tab icon color"><Palette size={16}/>Tab color</button>}
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Presentation stops</button>
       <button type="button" onClick={openSampleBoards} title="Browse sample boards" aria-label="Browse sample boards"><BookOpen size={16}/>Sample boards</button>
+      {onReset&&<button type="button" onClick={onReset}>Reset demo</button>}
       <div className="detective-wall-colors" role="group" aria-label="Board colors">
         {WALL_COLORS.map(([key,label,fallback])=><label key={key} className="detective-color">{label}
           <input type="color" value={wallColor(doc.state,key,fallback)}

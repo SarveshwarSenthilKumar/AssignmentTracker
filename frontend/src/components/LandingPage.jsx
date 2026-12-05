@@ -187,7 +187,7 @@ export default function LandingPage() {
       </section>
       <LandingStory features={features} scenario={scenario} accountHref={accountHref} accountLabel={accountLabel} showAccountAction={!loading} onOpenEditor={() => reveal(demos)} />
       <LandingProductDemos sectionRef={demos} theme={theme} />
-      <LandingDetectiveDemo />
+      <LandingDetectiveDemo theme={theme} />
       <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
         <div>

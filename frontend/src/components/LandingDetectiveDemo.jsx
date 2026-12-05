@@ -1,57 +1,41 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowRight, ImagePlus, Link2, Pin, StickyNote } from 'lucide-react'
+import LoadingStatus from './LoadingStatus'
 
-const notes = [
-  { id: 'claim', x: 50, y: 23, text: 'Working claim' },
-  { id: 'source', x: 22, y: 72, text: 'Primary source' },
-  { id: 'counter', x: 78, y: 68, text: 'Counterexample' },
-]
+const LandingDetectiveWall = lazy(() => import('./LandingDetectiveWall'))
 
-const limit = (value, min, max) => Math.min(max, Math.max(min, value))
+export default function LandingDetectiveDemo({ theme }) {
+  const [open, setOpen] = useState(false)
+  const dialog = useRef(null)
+  const session = useRef(null)
 
-export default function LandingDetectiveDemo() {
-  const [cards, setCards] = useState(notes)
-  const field = useRef(null)
-  const drag = useRef(null)
-
-  function move(id, x, y) {
-    setCards(previous => previous.map(card => card.id === id
-      ? { ...card, x: limit(x, 17, 83), y: limit(y, 17, 83) }
-      : card))
-  }
+  useLayoutEffect(() => {
+    if (open && dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [open])
 
   return <section className="landing-width landing-detective" aria-labelledby="landing-detective-title">
     <div>
       <h2 id="landing-detective-title">See how the work connects.</h2>
-      <p>Pin a claim, a source, and a counterexample. Move a card and the Detective Wall keeps its connections in view.</p>
-      <button type="button" className="landing-secondary" onClick={() => setCards(notes)}>Reset sample wall</button>
+      <p>Pin sticky notes, photos, and thumbtacks. Connect them with labeled strings, rearrange the evidence, then save stops to walk through the board.</p>
+      <button type="button" className="landing-secondary" aria-haspopup="dialog" data-landing-interaction="open_detective_wall" onClick={() => setOpen(true)}>
+        Try the Detective Wall <ArrowRight size={17} aria-hidden="true" />
+      </button>
+      <p className="landing-detective-note-caption">Demo edits stay in this visit. Export a backup to keep a copy.</p>
     </div>
-    <div ref={field} className="landing-detective-board" aria-label="Sample Detective Wall">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {cards.slice(1).map(card => {
-          const claim = cards[0]
-          return <path key={card.id} d={`M ${claim.x} ${claim.y} Q ${(claim.x + card.x) / 2} ${Math.max(claim.y, card.y) - 6} ${card.x} ${card.y}`} />
-        })}
+    <div className="landing-detective-board" aria-hidden="true">
+      <div className="landing-detective-preview-tools"><StickyNote size={16} /><ImagePlus size={16} /><Pin size={16} /><Link2 size={16} /></div>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M 50 35 Q 36 58 23 72" /><path d="M 50 35 Q 64 56 77 72" />
       </svg>
-      {cards.map(card => <button key={card.id} type="button" className="landing-detective-note"
-        style={{ left: card.x + '%', top: card.y + '%' }}
-        aria-label={card.text + '. Drag or use arrow keys to move.'}
-        onPointerDown={event => {
-          if (event.button !== 0 || drag.current || !field.current) return
-          event.currentTarget.setPointerCapture(event.pointerId)
-          drag.current = { id: card.id, pointer: event.pointerId, x: card.x, y: card.y, startX: event.clientX, startY: event.clientY, bounds: field.current.getBoundingClientRect() }
-        }}
-        onPointerMove={event => {
-          const active = drag.current
-          if (!active || active.pointer !== event.pointerId || active.id !== card.id) return
-          move(card.id, active.x + (event.clientX - active.startX) * 100 / active.bounds.width, active.y + (event.clientY - active.startY) * 100 / active.bounds.height)
-        }}
-        onLostPointerCapture={event => { if (drag.current?.pointer === event.pointerId) drag.current = null }}
-        onKeyDown={event => {
-          const adjustment = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] }[event.key]
-          if (!adjustment) return
-          event.preventDefault()
-          move(card.id, card.x + adjustment[0], card.y + adjustment[1])
-        }}>{card.text}</button>)}
+      <span className="landing-detective-note" style={{ left:'50%', top:'35%' }}>Working claim</span>
+      <span className="landing-detective-note" style={{ left:'23%', top:'72%' }}>Primary source</span>
+      <span className="landing-detective-note" style={{ left:'77%', top:'72%' }}>Counterexample</span>
     </div>
+    {open && <dialog ref={dialog} className="landing-pdf-demo-dialog landing-detective-dialog"
+      aria-label="Detective Wall demo" onClose={() => setOpen(false)}>
+      <Suspense fallback={<LoadingStatus className="landing-pdf-demo-loading" label="Opening the Detective Wall…" />}>
+        <LandingDetectiveWall theme={theme} session={session} portalHost={dialog} onClose={() => dialog.current?.close()} />
+      </Suspense>
+    </dialog>}
   </section>
 }

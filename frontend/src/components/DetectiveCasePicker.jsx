@@ -11,7 +11,7 @@ const categories=[
 ]
 const caseLabel=item=>item.credits?item.source:item.title
 
-export default function DetectiveCasePicker({busy,error,onChoose,onClose}){
+export default function DetectiveCasePicker({busy,error,onChoose,onClose,portalHost}){
   const [category,setCategory]=useState('famous')
   const [choices,setChoices]=useState(()=>Object.fromEntries(categories.map(group=>[group.id,group.cases[0].id])))
   const [options,setOptions]=useState(CASE_BOARD_PRESETS.standard)
@@ -114,5 +114,5 @@ export default function DetectiveCasePicker({busy,error,onChoose,onClose}){
         <button type="button" disabled={busy} onClick={()=>onChoose(selected.id,options)}>{busy?'Generating…':'Generate board'}</button>
       </footer>
     </section>
-  </div>,document.fullscreenElement||document.body)
+  </div>,document.fullscreenElement||portalHost||document.body)
 }
