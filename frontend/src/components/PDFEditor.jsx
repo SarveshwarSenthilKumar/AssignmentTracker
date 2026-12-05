@@ -1119,7 +1119,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     return () => {
       if (dirtyRef.current) void demoRequest(`/api/pdfs/${pdfId}/annotations`, {
         method:'PUT', snapshot:cleanForSave(pathsRef.current)
-      })
+      }).catch(() => {})
     }
   }, [demoRequest, pdfId])
 
@@ -1138,7 +1138,10 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     commitText()
     if (dirtyRef.current || saveStatus === 'saving') {
       const saved = await saveAnnotations()
-      if (!saved) { setActionError('Your changes could not be saved. Retry Save before closing.'); return false }
+      if (!saved && !(demoRequest && window.confirm('Could not save this copy to this browser. Close anyway?'))) {
+        setActionError(demoRequest ? 'Download a copy before closing to keep your changes.' : 'Your changes could not be saved. Retry Save before closing.')
+        return false
+      }
     }
     destination()
     return true

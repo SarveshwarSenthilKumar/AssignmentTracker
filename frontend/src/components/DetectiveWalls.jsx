@@ -165,7 +165,7 @@ function DetectiveWallZoom({zoomTo,fit,zoomListener}){
   )
 }
 
-export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCreated,localBoard,onExit,onReset}){
+export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onTaskCreated,localBoard,onExit,onReset,onLocalSave}){
   const [showStops, setShowStops] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [taskNote, setTaskNote] = useState(null)
@@ -251,6 +251,7 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
       const snapshot=current.current
       if(mounted.current){setStatus('saving');setError('')}
       try{
+        if(localBoard&&onLocalSave)await onLocalSave({...snapshot,revision:revision.current+1})
         const result=localBoard
           ? {revision:revision.current+1}
           : await request(token,`/api/detective-walls/${id}`,{method:'PUT',body:JSON.stringify({...snapshot,revision:revision.current})})

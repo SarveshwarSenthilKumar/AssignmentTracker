@@ -2,30 +2,40 @@ import { PDFDocument } from 'pdf-lib'
 
 const pageLimit = 20
 
-function indicesFor(range, count) {
+function indicesFor(range, count, maximum) {
   if (!range.trim()) return Array.from({ length: count }, (_, index) => index)
   const indices = []
   for (const part of range.split(',')) {
     const match = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*$/.exec(part)
     const first = Number(match?.[1])
     const last = Number(match?.[2] ?? match?.[1])
-    if (!match || first < 1 || last < first || last > count || indices.length + last - first + 1 > pageLimit) {
-      throw new Error('Choose valid page ranges within the 20-page demo limit.')
+    if (!match || first < 1 || last < first || last > count || indices.length + last - first + 1 > maximum) {
+      throw new Error(`Choose valid page ranges within the ${maximum}-page limit.`)
     }
     for (let page = first; page <= last; page++) indices.push(page - 1)
   }
   return indices
 }
 
-export async function createLocalPdfDemo() {
-  let pdf = await PDFDocument.create()
-  pdf.addPage([612, 792])
-  const initialDocument = { name: 'Blank page.pdf', originalName: 'Blank page.pdf', pdfData: await pdf.saveAsBase64(), annotations: [] }
+export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = pageLimit } = {}) {
+  let pdf
+  let initialDocument = sourceDocument
+  if (!initialDocument?.pdfData) {
+    pdf = await PDFDocument.create()
+    pdf.addPage([612, 792])
+    initialDocument = { ...sourceDocument, name: sourceDocument?.name || 'Blank page.pdf',
+      originalName: sourceDocument?.name || 'Blank page.pdf', pdfData: await pdf.saveAsBase64(), annotations: [] }
+  } else {
+    pdf = await PDFDocument.load(initialDocument.pdfData)
+    if (pdf.getPageCount() > maximum) throw new Error(`Choose a PDF with up to ${maximum} pages.`)
+  }
   let pdfData = initialDocument.pdfData
-  let savedAnnotations = []
+  let savedAnnotations = initialDocument.annotations || []
+  const getDocument = () => ({ ...initialDocument, pdfData, annotations: savedAnnotations })
 
   async function request(path, { method, body, snapshot } = {}) {
     if (method === 'PUT' && path.endsWith('/annotations')) {
+      await onChange?.({ ...getDocument(), annotations:snapshot })
       savedAnnotations = snapshot
       return Response.json({})
     }
@@ -65,12 +75,12 @@ export async function createLocalPdfDemo() {
           } else if (mode === 'files') {
             for (const bytes of sources) {
               const incoming = await PDFDocument.load(bytes)
-              const indices = indicesFor(range, incoming.getPageCount())
-              if (count + added.length + indices.length > pageLimit) throw new Error('The demo supports up to 20 pages.')
+              const indices = indicesFor(range, incoming.getPageCount(), maximum)
+              if (count + added.length + indices.length > maximum) throw new Error(`This editor supports up to ${maximum} pages.`)
               added.push(...await source.copyPages(incoming, indices))
             }
           }
-          if (!added.length || count + added.length > pageLimit) throw new Error('Choose an operation within the 20-page demo limit.')
+          if (!added.length || count + added.length > maximum) throw new Error(`Choose an operation within the ${maximum}-page limit.`)
           if (mode !== 'blank') added.forEach((page, index) => source.insertPage(position + index, page))
           const adjusted = annotations.map(item => ({ ...item, page: (item.page ?? 1) > position ? (item.page ?? 1) + added.length : (item.page ?? 1) }))
           if (mode === 'duplicate') {
@@ -84,7 +94,9 @@ export async function createLocalPdfDemo() {
       } else {
         throw new Error('This action requires a signed-in workspace.')
       }
-      pdfData = await pdf.saveAsBase64()
+      const nextData = await pdf.saveAsBase64()
+      await onChange?.({ ...getDocument(), pdfData:nextData, annotations })
+      pdfData = nextData
       savedAnnotations = annotations
       return Response.json({ pdfData, annotations, numPages: pdf.getPageCount(), firstInsertedPage })
     } catch (error) {
@@ -92,5 +104,5 @@ export async function createLocalPdfDemo() {
     }
   }
 
-  return { getDocument: () => ({ ...initialDocument, pdfData, annotations: savedAnnotations }), request }
+  return { getDocument, request }
 }

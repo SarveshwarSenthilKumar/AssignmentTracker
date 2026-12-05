@@ -59,6 +59,7 @@ export default function BrochurePage() {
       <nav aria-label="Brochure navigation">
         <button type="button" className="brochure-text-link" onClick={() => catalogHeading.current?.focus()}>All features</button>
         <a href="#/landing">Landing page</a>
+        <a href="#/guest">Guest workspace</a>
         {!loading && (isAuthenticated ? <a href="#/home">Workspace</a> : <a href="#/signin">Sign in</a>)}
         <button type="button" className="brochure-text-link brochure-theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}><ThemeIcon size={17} aria-hidden="true" /></button>
       </nav>

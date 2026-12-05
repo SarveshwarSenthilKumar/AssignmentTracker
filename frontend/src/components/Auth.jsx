@@ -153,6 +153,7 @@ export default function Auth({ initialMode = 'signin' }) {
               : <>{isLogin ? 'Sign in' : 'Create account'}<ArrowRight size={18} aria-hidden="true" /></>}
           </button>
         </form>
+        <a className="auth-access-guest" href="#/guest">Continue as guest <ArrowRight size={16} aria-hidden="true" /></a>
         <nav className="auth-access-legal" aria-label="Terms and privacy">
           <a href="#/terms">Terms and Conditions</a><a href="#/privacy">Privacy Policy</a>
         </nav>

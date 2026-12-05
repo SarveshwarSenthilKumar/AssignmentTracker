@@ -169,6 +169,7 @@ export default function LandingPage() {
           <div className="landing-hero-actions">
             {!loading && <a className="landing-button" href={accountHref} data-landing-cta="hero">{accountLabel} <ArrowRight size={16} aria-hidden="true" /></a>}
             <button className="landing-secondary" type="button" onClick={trySampleWeek}>Try a sample week <CalendarDays size={17} aria-hidden="true" /></button>
+            <a className="landing-secondary" href="#/guest">Continue as guest</a>
           </div>
           <p className="landing-cta-note">Try a sample assignment before connecting Canvas.</p>
         </div>

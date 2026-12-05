@@ -22,7 +22,7 @@ function starterBoard() {
   }
 }
 
-export default function LandingDetectiveWall({ theme, onClose, session, portalHost }) {
+export default function LandingDetectiveWall({ theme, onClose, session, portalHost, onPersist }) {
   const [board, setBoard] = useState(() => {
     session.current ||= { current:starterBoard() }
     return session.current
@@ -44,8 +44,9 @@ export default function LandingDetectiveWall({ theme, onClose, session, portalHo
     }
   }, [theme])
 
-  function replaceBoard(next) {
+  async function replaceBoard(next) {
     const local = { current:{ ...next, revision:0 } }
+    await onPersist?.(local.current)
     session.current = local
     setBoard(local)
     setBoardVersion(previous => previous + 1)
@@ -65,7 +66,7 @@ export default function LandingDetectiveWall({ theme, onClose, session, portalHo
     try {
       if (saveBeforeSwitch.current && !await saveBeforeSwitch.current()) throw new Error('Save this board before opening another sample.')
       const { generateCaseBoard } = await import('../lib/detectiveWallDemo')
-      replaceBoard(generateCaseBoard(caseId, options))
+      await replaceBoard(generateCaseBoard(caseId, options))
       setPicker(false)
     } catch (failure) {
       setError(failure.message || 'Could not open this sample board.')
@@ -77,8 +78,12 @@ export default function LandingDetectiveWall({ theme, onClose, session, portalHo
 
   return <>
     <DetectiveWallEditor id={'landing-wall-' + boardVersion} key={boardVersion} localBoard={board} onExit={onClose}
-      onGenerateDemo={openPicker}
-      onReset={() => { if (window.confirm('Replace your demo board with the starter wall?')) replaceBoard(starterBoard()) }} />
+      onGenerateDemo={openPicker} onLocalSave={onPersist}
+      onReset={() => {
+        if (!window.confirm('Replace this board with the starter wall?')) return
+        replaceBoard(starterBoard()).catch(failure => setError(failure.message || 'Could not reset the board.'))
+      }} />
+    {error && !picker && <p className="detective-demo-status" role="alert">{error}</p>}
     {picker && <DetectiveCasePicker busy={busy} error={error} onChoose={chooseCase}
       portalHost={portalHost.current} onClose={() => setPicker(false)} />}
   </>

@@ -25,6 +25,7 @@ const fullscreenShortcut=SHORTCUTS.find(shortcut=>shortcut.id==='platform-fullsc
 // This shortcut is intentionally kept out of navigation and the shortcuts list.
 const faviconColorShortcut={key:'f',mod:true,alt:true,shift:true}
 
+const GuestWorkspace = React.lazy(() => import('./components/GuestWorkspace'))
 const BrochurePage = React.lazy(() => import('./components/BrochurePage'))
 const PublicDocumentEditor = React.lazy(() => import('./components/PublicDocumentEditor'))
 
@@ -44,7 +45,8 @@ function Root() {
   const hash=React.useSyncExternalStore(subscribeToHash,readHash)
   const brochurePage=/^#\/brochure\/?(?:\?.*)?$/.test(hash)
   const landingPage=/^#\/landing\/?$/.test(hash)
-  const publicPage=landingPage||brochurePage||hash.startsWith('#/shared-document/')||hash.startsWith('#/shared-task-folder/')
+  const guestPage=/^#\/guest\/?$/.test(hash)
+  const publicPage=guestPage||landingPage||brochurePage||hash.startsWith('#/shared-document/')||hash.startsWith('#/shared-task-folder/')
   const route=publicPage?hash:faviconPage??hash
   const currentRoute=React.useRef(route)
   currentRoute.current=route
@@ -90,7 +92,9 @@ function Root() {
 
   const shareToken = /^#\/shared-document\/([A-Za-z0-9_-]{43})$/.exec(hash)?.[1]
   let content
-  if(landingPage){
+  if(guestPage){
+    content=<GuestAuthProvider useAccountAppearance={false}><GuestWorkspace /></GuestAuthProvider>
+  }else if(landingPage){
     content=<AuthProvider><LandingPage /></AuthProvider>
   }else if(brochurePage){
     content=<AuthProvider enforcePolicy={false}><BrochurePage /></AuthProvider>
@@ -104,10 +108,10 @@ function Root() {
   }
   return <>
     <React.Suspense fallback={<LoadingStatus className="py-4" />}>{content}</React.Suspense>
-    {!landingPage && !brochurePage && !faviconDisabled && createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
+    {!guestPage && !landingPage && !brochurePage && !faviconDisabled && createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
       title="Tab icon color" onClick={()=>setColorEditor(route)}><Palette size={18} aria-hidden="true"/></button>,
       fullscreenHost || document.body)}
-    <React.Suspense fallback={null}>{!landingPage&&!brochurePage&&colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
+    <React.Suspense fallback={null}>{!guestPage&&!landingPage&&!brochurePage&&colorEditor===route&&<FaviconColorDialog key={route} page={route} color={faviconColor} defaultColor={defaultPageFaviconColor(route)} mode={faviconMode}
       disabled={faviconDisabled} onToggleDisabled={()=>setPageFaviconDisabled(route,!faviconDisabled)}
       onSave={(color,scope)=>savePageFaviconColor(route,color,scope)} onClose={()=>setColorEditor(null)}/>}</React.Suspense>
   </>

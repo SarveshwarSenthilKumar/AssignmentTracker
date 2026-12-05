@@ -87,14 +87,15 @@ function cachedAppearance() {
   } catch { return null }
 }
 
-export function GuestAuthProvider({ children }) {
-  const [preferences, setPreferences] = useState(cachedAppearance)
-  usePlatformAppearance(preferences, Boolean(preferences))
+export function GuestAuthProvider({ children, useAccountAppearance = true }) {
+  const [preferences, setPreferences] = useState(() => useAccountAppearance ? cachedAppearance() : null)
+  usePlatformAppearance(preferences, Boolean(preferences), !useAccountAppearance)
   useEffect(() => {
+    if (!useAccountAppearance) return
     const changed = event => { if (event.key === 'user' || event.key === 'sessionId' || event.key === null) setPreferences(cachedAppearance()) }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)
-  }, [])
+  }, [useAccountAppearance])
   return <AuthContext.Provider value={preferences ? { ...guestAuth, user: { ...guestAuth.user, aiEnabled: preferences.aiEnabled } } : guestAuth}>{children}</AuthContext.Provider>
 }
 
