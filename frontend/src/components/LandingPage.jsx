@@ -128,7 +128,7 @@ export default function LandingPage() {
               Try a sample week <CalendarDays size={17} aria-hidden="true" />
             </button>
             <a className="landing-secondary" href="#/signup">Create an account <ArrowRight size={16} aria-hidden="true" /></a>
-            <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor and Study Phone</button>
+            <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor</button>
           </div>
         </div>
         <div ref={preview} tabIndex={-1} className="landing-lab-preview-position">
@@ -136,7 +136,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <LandingProductDemos sectionRef={demos} scenario={scenario} />
+      <LandingProductDemos sectionRef={demos} />
       <LandingStory features={features} scenario={scenario} />
       <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
