@@ -229,7 +229,7 @@ html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) .loadi
 }
 
 .landing-hero h1,
-.brochure-hero h1,
+.brochure-intro h1,
 .auth-access h1,
 .platform-page-title h1 {
   text-wrap: balance;
