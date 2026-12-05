@@ -17,7 +17,7 @@ function StudyPhonePreview() {
   </aside>
 }
 
-const ink = { pen: '#233c70', highlight: '#ffdb5b85' }
+const ink = { pen: '#6586dc', highlight: '#ffdb5b85' }
 const lineWidth = { pen: 4, highlight: 25 }
 
 function paintStroke(context, stroke) {

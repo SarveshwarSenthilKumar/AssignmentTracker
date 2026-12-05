@@ -1,3 +1,11 @@
+.marketing-home {
+  --demo-surface: #101b2e;
+  --demo-inset: #15233a;
+  --demo-page: #10192a;
+  --demo-hover: #23344e;
+  --demo-border: #354967;
+}
+
 .marketing-home .landing-nav .landing-theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -20,6 +28,11 @@
   --landing-card: #fff;
   --landing-tint: #edf4f8;
   --landing-control-border: #a7b8ca;
+  --demo-surface: #fafbfd;
+  --demo-inset: #f0f3f8;
+  --demo-page: #fff;
+  --demo-hover: #e8edf5;
+  --demo-border: #cbd6e3;
   background: radial-gradient(ellipse 710px 480px at 75% 260px, #e4eafa, transparent), #f8fbff;
   color-scheme: light;
 }

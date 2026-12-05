@@ -11,9 +11,9 @@
 .product-demos button[aria-pressed="true"] { background: #20423f; color: var(--landing-glow); }
 .product-demos button:disabled { opacity: .44; cursor: default; }
 .product-demo-pdf-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 225px); align-items: start; gap: clamp(10px, 3vw, 26px); padding: clamp(10px, 2.5vw, 22px); background: var(--landing-line); }
-.product-demo-sheet { width: min(100%, 48rem); justify-self: center; overflow: hidden; border: 1px solid #d1dae8; border-radius: 4px; background: #fff; color: #182438; color-scheme: light; }
+.product-demo-sheet { width: min(100%, 48rem); justify-self: center; overflow: hidden; border: 1px solid var(--demo-border); border-radius: 4px; background: var(--demo-page); color: var(--landing-ink); }
 .product-demo-sheet canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
-.product-demo-sheet textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; min-height: 3rem; padding: 8px 10px; border: 0; border-top: 1px solid #dce4ef; background: #fff; color: inherit; }
+.product-demo-sheet textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; min-height: 3rem; padding: 8px 10px; border: 0; border-top: 1px solid var(--demo-border); background: var(--demo-page); color: inherit; }
 .product-demos :is(textarea, select):focus-visible { outline: 2px solid #36a48e; outline-offset: -2px; }
 .product-demo-instruction { margin: 0; padding: 10px 12px; color: var(--landing-muted); font-size: .83rem; }
 .product-demo-phone { width: 100%; max-width: 225px; box-sizing: border-box; border-width: 4px; border-radius: 20px; }
