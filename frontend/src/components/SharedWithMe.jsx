@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton'
 import PaginatedList from './ListPagination'
 import DocumentShareMessage from './DocumentShareMessage'
 import {useEffect,useState} from 'react'
@@ -35,7 +36,7 @@ export default function SharedWithMe({token}) {
     <form onSubmit={saveLink} className="shared-link-form"><label>Add a document sharing link<input type="text" inputMode="url" value={link} onChange={event=>setLink(event.target.value)} placeholder="Paste a sharing link…" disabled={saving}/></label><button type="submit" disabled={saving||!link.trim()}><Link2 size={16}/>{saving?'Adding…':'Add link'}</button></form>
     {error&&<p role="alert" className="library-error">{error}</p>}
     <section><h3>Shared documents</h3><label className="shared-document-search"><Search size={16}/><input type="search" aria-label="Search shared documents" placeholder="Search names, owners, or roles…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-      {loading&&<p role="status">Loading shared documents…</p>}
+      {loading && !visible.length && <LoadingSkeleton label="Loading shared documents…" />}
       {!loading&&!error&&!visible.length&&<p>{query?'No matching documents.':'No shared documents yet. Files shared by friends appear here. You can also add a sharing link above.'}</p>}
       <ul className="shared-document-list"><PaginatedList items={visible} label="Shared documents" as="li" resetKey={query}>{file=><li key={file._id}>
         <DocumentFileIcon file={file} size={24}/><div><strong>{file.name}</strong><small>Shared by {file.owner} · {file.role}</small><DocumentShareMessage message={file.friendMessage} label="Private message"/><DocumentShareMessage message={file.shareMessage} label="Link message"/>

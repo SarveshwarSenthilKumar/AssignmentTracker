@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton'
 import PaginatedList from './ListPagination'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Bell, Link2, MessageSquare, Shield } from 'lucide-react'
@@ -81,7 +82,7 @@ export function DocumentActivityInbox({ token }) {
       </div>
     </header>
     {error && <p role="alert">{error}</p>}
-    {loading && <p role="status">Loading activity…</p>}
+    {loading && !visible.length && <LoadingSkeleton label="Loading activity…" />}
     {visible.length > 0 && groups.map(([kind, label, Icon]) => {
       const entries = visible.filter(item => item.kind === kind)
       return entries.length > 0 && <section key={kind} className="document-activity-group">

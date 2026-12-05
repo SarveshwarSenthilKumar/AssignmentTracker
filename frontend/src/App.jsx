@@ -1,3 +1,4 @@
+import LoadingSkeleton from './components/LoadingSkeleton'
 import { fileKind } from './lib/documentFormats'
 import PaginatedList from './components/ListPagination'
 import { studyNoteRoute, studyPdfPageRoute } from './lib/studySources'
@@ -120,10 +121,10 @@ const AssistantChat = deferred(() => import('./components/AssistantChat'))
 const CalendarPage = deferred(() => import('./components/CalendarPage'))
 const TaskVisualization = deferred(() => import('./components/TaskVisualization'))
 const PlatformTutorial = deferred(() => import('./components/PlatformTutorial'))
-const DocumentLibrary = deferred(() => import('./components/DocumentLibrary'))
+const DocumentLibrary = deferred(() => import('./components/DocumentLibrary'), <LoadingSkeleton label="Loading documents…" />)
 const loadDocumentEditor = () => import('./components/DocumentEditor')
 const DocumentEditor = deferred(loadDocumentEditor,
-  <LoadingStatus className="fixed inset-0 z-50 bg-slate-950 text-white" label="Opening document…" />
+  <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950"><LoadingSkeleton label="Opening document…" layout="page" /></div>
 )
 const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
 
@@ -512,6 +513,8 @@ function App({onFaviconPage, currentHash}) {
 
   const libraryNeeded = libraryPages.has(page) || !!selectedPDF || showPDFUploadModal || assistantRequested
   const libraryStarted = useRef(null)
+  const [libraryLoadedFor, setLibraryLoadedFor] = useState(null)
+  const libraryLoading = !!token && libraryLoadedFor !== token
   useEffect(() => {
     if (!isAuthenticated) {
       libraryStarted.current = null
@@ -519,8 +522,9 @@ function App({onFaviconPage, currentHash}) {
     }
     if (!libraryNeeded || libraryStarted.current === token) return
     libraryStarted.current = token
-    fetchPDFs()
-    fetchPDFFolders()
+    Promise.allSettled([fetchPDFs(), fetchPDFFolders()]).then(() => {
+      if (libraryStarted.current === token) setLibraryLoadedFor(token)
+    })
   }, [isAuthenticated, token, libraryNeeded])
 
   useEffect(() => {
@@ -1979,7 +1983,7 @@ function App({onFaviconPage, currentHash}) {
           {available('documents') && ['tasks','documents'].includes(page) && <button className="handoff-launch" type="button" onClick={() => setHandoffPage(page)}>Create handoff</button>}
         </div></div>{page!=='documents'&&<p>{page==='tutorial'?'Guided lessons for your workspace, documents and study tools.':page==='document-activity'?'Review shares, access changes, and comments.':page==='document-discussion'?'Open the file or read and post comments.':page==='friend-invite'?'Review and accept an invitation.':page==='shared-calendar-event'?'Review the event before adding it to your calendar.':page==='bookmarks'?'Save the pages and links you use often.':page==='admin'?'Review bug reports and feature suggestions from users.':page==='suggest-feature'?'Share ideas for improving the platform and follow their progress.':page==='report-bug'?'Report section-specific issues and follow their status.':page==='roadmap'?'Explore ideas, planned improvements and features in progress.':page==='analytics'?'Storage, activity, progress and your complete account inventory.':page==='handbook'?'Feature instructions and technical reference.':page==='logbook'?'Numbered platform changes, fixes and implementation history.':page==='prep'?'Prepare your resumes, cover letters and interview answers in one place.':page==='study'?'Save questions and topics, review answers, and track what you have studied.':page==='cover-letters'?'Store cover letters for your applications and keep versions ready to edit or download.':page==='jobs'?'Save job links and details alongside your resumes.':page==='resumes'?'Upload and keep your resumes ready for your next opportunity.':page==='workspace'?'Build a personal workflow with tabs, tools, and movable windows.':page==='tasks'?'Plan your work and track progress.':page==='calendar'?'Plan deadlines, assignments, and personal events in one place.':page==='detective-wall'?'Pin ideas, collect evidence and connect the threads.':page==='whiteboards'?'Draw, brainstorm and plan together on a live shared canvas.':page==='slide-restyler'?'Give a PowerPoint presentation a new look and download an editable copy.':page==='documents'?'Organize and edit your files.':page==='visualization'?'Explore relationships, deadlines, and progress across your workspace.':page==='canvas'?'Manage your course connection and imports.':page==='account'?(personalization?'Set the platform’s appearance and AI access.':'Review your profile and workspace activity.'):page==='assistant'?'Think, write, learn, and work with your files in a dedicated conversation workspace.':'A searchable reference for navigation and actions.'}</p>}</div>}
         <InlineConfirmation {...taskConfirmation} reveal />
-        {page==='home'&&<HomePage statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={openTaskEntry} onUpload={openDocumentUpload} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
+        {page==='home'&&<HomePage libraryLoading={libraryLoading} statusLabels={columnNames} headerAction={sectionNewTab} hiddenFeatures={hiddenFeatures} user={user} token={token} tasks={available('tasks') ? todos : []} documents={available('documents') ? pdfs : []} folders={folders} loading={loading} canvasStatus={canvasStatus} onNavigate={navigate} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onOpenDocument={openDocument} onOpenCalendar={(entry,event)=>{if(openInTab(event,`calendar/?event=${encodeURIComponent(entry._id)}`))return;setAssistantCalendarId(entry._id);navigate('calendar')}} onNewTask={openTaskEntry} onUpload={openDocumentUpload} onRefresh={()=>Promise.all([fetchTodos(false),fetchPDFs()])}/>}
         {available('workspace') && (workspaceRequested || workspaceVisited) && <WorkflowWorkspace store={workspaceStore} navigationPins={user?.navigationPins} statusLabels={columnNames} canvasStatus={canvasStatus} syncing={syncing} onSyncCanvas={syncCanvas} hiddenFeatures={hiddenFeatures} key={'workspace:'+user?.id+':'+assistantGeneration} open={page==='workspace' && !sourceNote} token={token} tasks={available('tasks') ? todos : []} folders={folders} documents={available('documents') ? pdfs : []} documentFolders={pdfFolders} onTasksChange={setTodos} onOpenTask={(task,event)=>{if(!openInTab(event, `tasks/${task._id}`))setSelectedTask(task)}} onStatusChange={updateTodoStatus} onOpenDocument={openDocument} onUpload={()=>{setSelectedPDFFolder('all');setShowPDFUploadModal(true)}} onNavigate={navigate} onOpenCalendarEntry={entry=>{setAssistantCalendarId(entry._id);navigate('calendar')}} onOpenAssistant={()=>setAssistantOpen(true)} keyboardEnabled={!selectedPDF&&!assistantOpen&&!selectedTask&&!showPDFUploadModal&&!showCommandMenu}/>}
         {page==='document-activity' && <DocumentActivityInbox token={token}/>}
         {page==='document-discussion' && (() => {
@@ -2054,7 +2058,7 @@ function App({onFaviconPage, currentHash}) {
           </div>
         )}
 
-        {page === 'documents' && <DocumentLibrary onSimplifyFile={simplifyFile} navigationTarget={searchLibraryTarget} onNavigationHandled={()=>setSearchLibraryTarget(null)} tasks={todos} onOpenTask={task => { setSelectedFolder('all'); if (page === 'tasks') setSelectedTask(task); else { pendingLibraryTask.current = task; navigate('tasks') } }} keyboardEnabled={!selectedPDF&&!assistantOpen} documents={pdfs} folders={pdfFolders} token={token} onOpen={openDocument} onUpload={() => setShowPDFUploadModal(true)} uploadPanel={documentUploadPanel} onDocumentsChange={setPdfs} onFoldersChange={setPdfFolders} selectedFolder={selectedPDFFolder} onSelectFolder={setSelectedPDFFolder} />}
+        {page === 'documents' && <DocumentLibrary loading={libraryLoading} onSimplifyFile={simplifyFile} navigationTarget={searchLibraryTarget} onNavigationHandled={()=>setSearchLibraryTarget(null)} tasks={todos} onOpenTask={task => { setSelectedFolder('all'); if (page === 'tasks') setSelectedTask(task); else { pendingLibraryTask.current = task; navigate('tasks') } }} keyboardEnabled={!selectedPDF&&!assistantOpen} documents={pdfs} folders={pdfFolders} token={token} onOpen={openDocument} onUpload={() => setShowPDFUploadModal(true)} uploadPanel={documentUploadPanel} onDocumentsChange={setPdfs} onFoldersChange={setPdfFolders} selectedFolder={selectedPDFFolder} onSelectFolder={setSelectedPDFFolder} />}
 
         {page === 'tasks' && <div className="task-view-tabs" aria-label="Task views">
           <button type="button" aria-pressed={taskView==='active'} onClick={()=>setTaskView('active')}>Tasks</button>
@@ -2352,8 +2356,8 @@ function App({onFaviconPage, currentHash}) {
           setSelectedTask(reconcile)
         }}/>}
         {!loading && user?.showTaskStreaks !== false && <TaskStreaks tasks={todos} showContributionGraph={user?.showTaskContributionGraph !== false}/>}
-        {loading ? (
-          <LoadingStatus className="py-12" label="Loading tasks…" />
+        {loading && !todos.length ? (
+          <LoadingSkeleton label="Loading tasks…" />
         ) : filteredTodos.length === 0 && (!boardFolder?.stages?.length || taskSearchTerms.length > 0) ? (
           <div className="text-center py-12">
             <FileText size={34} className="mx-auto mb-4 text-slate-400"/>

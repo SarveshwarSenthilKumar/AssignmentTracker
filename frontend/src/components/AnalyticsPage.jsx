@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton'
 import {useEffect,useMemo,useState} from 'react'
 import {readApiJson} from '../lib/apiResponse'
 import {downloadBlob} from '../lib/documentFormats'
@@ -23,7 +24,7 @@ export default function AnalyticsPage({token,onOpenDocument}){
     const counts=new Map(values.map(item=>[item._id,item.count]))
     return Array.from({length:range},(_,index)=>{const day=new Date(today+'T12:00:00Z');day.setUTCDate(day.getUTCDate()-(range-1-index));const date=day.toISOString().slice(0,10);return {date,value:counts.get(date)||0}})
   },[data,range,series])
-  if(!data)return <section className="analytics-page"><h2>Account analytics</h2>{loading?<p role="status">Calculating your account inventory and storage…</p>:<><p role="alert">{error}</p><button onClick={()=>setRevision(value=>value+1)}>Retry</button></>}</section>
+  if(!data)return <section className="analytics-page"><h2>Account analytics</h2>{loading && !data ? <LoadingSkeleton label="Calculating your account inventory and storage…" layout="cards" />:<><p role="alert">{error}</p><button onClick={()=>setRevision(value=>value+1)}>Retry</button></>}</section>
   const count=name=>data.collections.find(item=>item.name===name)?.count||0,storage=kind=>data.documents.storage.find(item=>item._id===kind)||{},active=storage('active'),trash=storage('trash'),statuses=data.tasks.statuses,totalTasks=statuses.reduce((sum,item)=>sum+item.count,0),completed=statuses.find(item=>item._id==='completed')?.count||0,completion=totalTasks?Math.round(completed/totalTasks*100):0
   const folderRows=(folders,usage)=>[{name:'Unfiled / Inbox',_id:null},...folders].map(folder=>({name:folder.name,id:folder._id,...usage.find(item=>String(item._id)===String(folder._id))})).sort((a,b)=>(b.count||0)-(a.count||0))
   const maxActivity=Math.max(1,...activity.map(item=>item.value))

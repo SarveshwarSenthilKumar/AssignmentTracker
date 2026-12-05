@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton'
 import PaginatedList from './ListPagination'
 import { useAuth } from '../contexts/AuthContext'
 import BoardPresentation from './BoardPresentation'
@@ -61,7 +62,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, mem
 import { Document, Page } from 'react-pdf'
 import { pdfjs, loadPdf, PDF_OPTIONS } from '../lib/pdfRuntime'
 import {
-  ChevronLeft, ChevronRight, MessageSquare, Files, Moon, Sun, Calculator, X, Save, Download, Upload, Trash2, Pen, Highlighter, Eraser, ZoomIn, ZoomOut,
+  ChevronLeft, ChevronRight, MessageSquare, Files, Moon, Sun, Calculator, X, Save, Download, Trash2, Pen, Highlighter, Eraser, ZoomIn, ZoomOut,
   PanelLeft, FileText, Maximize, RotateCw, Settings, Tag, Folder, Check, Loader2, Undo, Redo, Type, Move, Minus, Plus, AlertCircle
 } from 'lucide-react'
 import { PDFDocument, rgb, degrees, StandardFonts, LineCapStyle, pushGraphicsState, popGraphicsState, translate, rotateDegrees, scale as scaleGraphics, setCharacterSpacing } from 'pdf-lib'
@@ -2863,12 +2864,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   if (loading) {
     return (
       <div className="fixed inset-0 bg-slate-950 flex items-center justify-center z-50">
-        <div className="bg-slate-900 border border-white/10 rounded-2xl p-8">
-          <div className="animate-spin text-primary-500 mx-auto">
-            <Upload size={40} />
-          </div>
-          <p className="text-white mt-4 text-center">Loading document…</p>
-        </div>
+        <LoadingSkeleton label="Loading document…" layout="page" />
       </div>
     )
   }
@@ -2895,7 +2891,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
                 file={pdfFile}
                 onLoadSuccess={onDocumentLoadSuccess}
                 onLoadError={onDocumentLoadError}
-                loading={<div className="text-white">Loading document…</div>}
+                loading={<LoadingSkeleton label="Loading document…" layout="page" />}
                 error={<div className="text-red-400">Could not render this document</div>}
                 className="shadow-2xl"
               >
@@ -2907,7 +2903,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
                   renderAnnotationLayer={false}
                   onLoadSuccess={onPageLoadSuccess}
                   onRenderSuccess={onMainPageRendered}
-                  loading={<div className="text-white">Loading page...</div>}
+                  loading={<LoadingSkeleton label="Loading page…" layout="page" />}
                   error={<div className="text-red-400">Failed to load page</div>}
                   className="bg-white"
                 />

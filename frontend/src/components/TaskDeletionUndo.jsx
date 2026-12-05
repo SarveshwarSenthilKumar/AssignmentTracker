@@ -1,3 +1,4 @@
+import LoadingSkeleton from './LoadingSkeleton'
 import { useEffect, useRef, useState } from 'react'
 import { Undo2, Loader2, Trash2 } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
@@ -56,7 +57,7 @@ export default function TaskDeletionUndo({ token, onRestored, onRecreate, recrea
     <header><h2 id="deleted-tasks-heading">Recently deleted</h2><p>Use Recreate task to start a fresh copy from a deleted task. Expand a group to recreate a specific task. You can also restore or permanently delete a recovery record.</p></header>
     {error && <div role="alert">{error} <button type="button" disabled={!!busy || loading} onClick={refresh}>Retry</button></div>}
     {notice && <p role="status">{notice}</p>}
-    {loading && <p role="status">Loading deleted tasks…</p>}
+    {loading && !records.length && <LoadingSkeleton label="Loading deleted tasks…" />}
     {!loading && !error && !records.length && <p className="deleted-tasks-empty">No recently deleted tasks.</p>}
     <div className="deleted-task-list">{records.map(record => <article key={record._id}>
       <div className="deleted-task-summary"><h3>{record.label}</h3><p>{record.expiresAt ? `Available until ${new Date(record.expiresAt).toLocaleString()}` : 'No expiry'}</p>
