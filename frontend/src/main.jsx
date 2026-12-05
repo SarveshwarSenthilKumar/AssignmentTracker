@@ -45,7 +45,7 @@ function Root() {
   const hash=React.useSyncExternalStore(subscribeToHash,readHash)
   const brochurePage=/^#\/brochure\/?(?:\?.*)?$/.test(hash)
   const landingPage=/^#\/landing\/?$/.test(hash)
-  const guestPage=/^#\/guest\/?$/.test(hash)
+  const guestPage=/^#\/guest(?:\/|$)/.test(hash)
   const publicPage=guestPage||landingPage||brochurePage||hash.startsWith('#/shared-document/')||hash.startsWith('#/shared-task-folder/')
   const route=publicPage?hash:faviconPage??hash
   const currentRoute=React.useRef(route)
@@ -93,7 +93,7 @@ function Root() {
   const shareToken = /^#\/shared-document\/([A-Za-z0-9_-]{43})$/.exec(hash)?.[1]
   let content
   if(guestPage){
-    content=<GuestAuthProvider useAccountAppearance={false}><GuestWorkspace /></GuestAuthProvider>
+    content=<GuestAuthProvider useAccountAppearance={false}><GuestWorkspace hash={hash} /></GuestAuthProvider>
   }else if(landingPage){
     content=<AuthProvider><LandingPage /></AuthProvider>
   }else if(brochurePage){

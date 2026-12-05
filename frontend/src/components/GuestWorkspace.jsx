@@ -1,9 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Briefcase, CalendarDays, ChevronLeft, ChevronRight, Download, FileText, GraduationCap, Layers, ListChecks, Moon, Smartphone, Sun, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Moon, Smartphone, Sun, X } from 'lucide-react'
 import LoadingStatus from './LoadingStatus'
-import { calendarDay, dayLabel, monthDays, shiftMonth } from '../lib/calendar'
+import AppNavigation, { navigationPages } from './AppNavigation'
+import HomePage from './HomePage'
+import CalendarMonth from './CalendarMonth'
+import { defaultWorkspace } from '../lib/workspace'
+import './CalendarPage.css'
+import { calendarDay, calendarItems, dayLabel, shiftMonth } from '../lib/calendar'
 import { blobBase64, downloadBlob } from '../lib/documentFormats'
-import { deleteGuestFile, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace } from '../lib/guestWorkspace'
+import { guestFileSummary, guestLibraryRequest, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace } from '../lib/guestWorkspace'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import './DocumentLibrary.css'
 import './GuestWorkspace.css'
@@ -11,23 +16,27 @@ import './GuestWorkspace.css'
 const NoteStudio = lazy(() => import('./NoteStudio'))
 const GuestPdfEditor = lazy(() => import('./GuestPdfEditor'))
 const LandingDetectiveWall = lazy(() => import('./LandingDetectiveWall'))
-const FileConverter = lazy(() => import('./FileConverter'))
+const WorkflowWorkspace = lazy(() => import('./WorkflowWorkspace'))
+const DocumentLibrary = lazy(() => import('./DocumentLibrary'))
 const StudyPhone = lazy(() => import('./StudyPhone'))
 
-const views = [
-  ['tasks', 'Tasks', ListChecks], ['calendar', 'Calendar', CalendarDays], ['documents', 'Documents', FileText],
-  ['notes', 'Notes', FileText], ['study', 'Study', GraduationCap], ['career', 'Job tracker', Briefcase],
-]
+const views = {
+  home:'Home', workspace:'Workspace', tasks:'Tasks', calendar:'Calendar', documents:'Document library', notes:'Notes',
+  study:'Question bank', jobs:'Jobs', 'detective-wall':'Detective wall',
+}
+const guestHidden = [...navigationPages.map(([route]) => route).filter(route => !Object.hasOwn(views,route)), 'global-search', 'home-quick-actions', 'graph', 'interview-coach', 'interview-practice', 'cold-emails']
+const normalizeTask = task => ({ ...task, _id:task.id, text:task.title, calendarDate:task.dueDate, calendarAllDay:!!task.dueDate })
+const normalizeEvent = event => ({ ...event, _id:event.id, title:event.title, kind:'appointment', allDay:true, startDate:event.day, endDate:event.day })
+const EMPTY_FOLDERS = []
 
 const makeId = () => crypto.randomUUID()
 const titleFrom = form => String(new FormData(form).get('title') || '').trim()
-const summarize = ({ id, name }) => ({ id, name })
+const summarize = guestFileSummary
 
-function GuestTasks({ tasks, add, patch, remove }) {
-  const [editing, setEditing] = useState(null)
+function GuestTasks({ tasks, add, patch, remove, focusedTaskId }) {
+  const [editing, setEditing] = useState(focusedTaskId)
   return <>
-    <h1>Tasks</h1>
-    <p>Give each assignment a deadline and a day to work on it.</p>
+    <p>Plan your work and track progress.</p>
     <form className="guest-entry" onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget
@@ -42,7 +51,20 @@ function GuestTasks({ tasks, add, patch, remove }) {
       <label>Work date<input name="scheduled" type="date" /></label>
       <button type="submit">Add task</button>
     </form>
-    {tasks.length ? <ul className="guest-list">{tasks.map(task => <li key={task.id}>
+    <div className="task-board grid grid-cols-1 md:grid-cols-3 gap-4">
+      {[['todo','To do','bg-primary-500'],['in-progress','In progress','bg-yellow-500'],['completed','Completed','bg-green-500']].map(([status,label,color]) => {
+        const column = tasks.filter(task => task.status === status)
+        function dropTask(event) {
+          const id = event.dataTransfer.getData('application/x-assignmenttracker-guest-task')
+          if (!tasks.some(task => task.id === id && task.status !== status)) return
+          event.preventDefault()
+          patch(id,{ status })
+        }
+        return <section key={status} data-task-status={status} className="min-h-[150px] rounded-2xl p-3"
+          onDragOver={event => { if (event.dataTransfer.types.includes('application/x-assignmenttracker-guest-task')) event.preventDefault() }} onDrop={dropTask}>
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold"><span className={`h-2 w-2 rounded-full ${color}`} />{label} ({column.length})</h2>
+          <ul className="guest-list">{column.map(task => <li key={task.id} draggable={editing !== task.id}
+            onDragStart={event => { event.dataTransfer.setData('application/x-assignmenttracker-guest-task',task.id); event.dataTransfer.effectAllowed = 'move' }}>
       <div className="guest-list-copy"><strong>{task.title}</strong>
         <span>{[task.dueDate && 'Due ' + dayLabel(task.dueDate), task.scheduledDate && 'Work on ' + dayLabel(task.scheduledDate)].filter(Boolean).join(' · ')}</span>
       </div>
@@ -65,34 +87,33 @@ function GuestTasks({ tasks, add, patch, remove }) {
         <label>Work date<input name="scheduled" type="date" defaultValue={task.scheduledDate} /></label>
         <button type="submit">Save changes</button>
       </form>}
-    </li>)}</ul> : <p>No tasks yet.</p>}
+    </li>)}</ul></section>
+      })}
+    </div>
   </>
 }
 
 function GuestCalendar({ tasks, events, add, remove }) {
   const [day, setDay] = useState(() => calendarDay(new Date()))
   const [month, setMonth] = useState(day)
-  const days = monthDays(month)
+  const filtered = calendarItems(tasks.map(normalizeTask), events.map(normalizeEvent))
+  function planDay(date) { setDay(date); setMonth(date) }
+  const itemButton = (item, compact, date) => <button key={item.id} type="button" className={`calendar-item source-${item.source}`} onClick={() => planDay(date)}>
+    <i /><span><strong>{item.kind === 'deadline' ? 'Due: ' : item.source === 'planned' ? 'Do on: ' : ''}{item.title}</strong></span>
+  </button>
   const matchingEvents = events.filter(event => event.day === day)
   const matchingTasks = tasks.filter(task => task.dueDate === day || task.scheduledDate === day)
 
-  return <>
-    <h1>Calendar</h1><p>See deadlines, work dates, and your own events together.</p>
-    <div className="guest-month-header">
+  return <section className="calendar-page" aria-label="Guest calendar">
+    <div className="calendar-toolbar"><div>
       <button type="button" aria-label="Previous month" onClick={() => setMonth(previous => shiftMonth(previous,-1))}><ChevronLeft size={19} aria-hidden="true" /></button>
-      <strong>{dayLabel(month, { month:'long', year:'numeric' })}</strong>
+      <button type="button" onClick={() => planDay(calendarDay(new Date()))}>Today</button>
       <button type="button" aria-label="Next month" onClick={() => setMonth(previous => shiftMonth(previous,1))}><ChevronRight size={19} aria-hidden="true" /></button>
-    </div>
-    <div className="guest-calendar" role="group" aria-label="Choose a calendar day">
-      {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(label => <span key={label} className="guest-weekday" aria-hidden="true">{label}</span>)}
-      {days.map(date => {
-        const count = events.filter(event => event.day === date).length + tasks.filter(task => task.dueDate === date || task.scheduledDate === date).length
-        return <button key={date} type="button" aria-pressed={day === date} data-adjacent={date.slice(0,7) !== month.slice(0,7)}
-          aria-label={dayLabel(date) + (count ? ', ' + count + ' entries' : '')} onClick={() => { setDay(date); setMonth(date) }}>
-          {Number(date.slice(-2))}{count > 0 && <small aria-hidden="true">{count}</small>}
-        </button>
-      })}
-    </div>
+      <h3>{dayLabel(month, { month:'long', year:'numeric' })}</h3>
+    </div></div>
+    <div className="calendar-layout"><div className="calendar-main"><CalendarMonth anchor={month} selectedDay={day}
+      today={calendarDay(new Date())} filtered={filtered} itemButton={itemButton} planDay={planDay} /></div>
+    <aside className="calendar-inspector">
     <h2>{dayLabel(day, { weekday:'long', month:'short', day:'numeric' })}</h2>
     <form className="guest-entry" onSubmit={event => {
       event.preventDefault()
@@ -107,13 +128,14 @@ function GuestCalendar({ tasks, events, add, remove }) {
       {matchingEvents.map(event => <li key={event.id}><strong>{event.title}</strong><button type="button" aria-label={'Remove ' + event.title} onClick={() => remove(event.id)}><X size={17} aria-hidden="true" /></button></li>)}
     </ul>
     {!matchingTasks.length && !matchingEvents.length && <p>No items on this day.</p>}
-  </>
+    </aside></div>
+  </section>
 }
 
 function GuestList({ kind, items, add, patch, remove }) {
   const study = kind === 'study'
   return <>
-    <h1>{study ? 'Study checklist' : 'Job tracker'}</h1>
+    {study && <h2>Study checklist</h2>}
     <p>{study ? 'Cross off topics as you study. Open Study Phone for flashcards and a focus timer.' : 'Keep track of applications and where each one stands.'}</p>
     <form className="guest-entry" onSubmit={event => {
       event.preventDefault()
@@ -131,15 +153,29 @@ function GuestList({ kind, items, add, patch, remove }) {
   </>
 }
 
-export default function GuestWorkspace() {
+export default function GuestWorkspace({ hash }) {
   useDocumentTabTitle('AssignmentTracker | Guest workspace')
-  const [workspace, setWorkspace] = useState(readGuestWorkspace)
-  const [view, setView] = useState('tasks')
+  const [workspace, setWorkspace] = useState(() => {
+    const saved = readGuestWorkspace()
+    return { ...saved, layout:saved.layout || defaultWorkspace() }
+  })
+  const currentLayout = useRef(workspace.layout)
+  function changeLocalLayout(updater) {
+    const previous = currentLayout.current
+    const next = updater(previous)
+    if (!next || next === previous) return
+    currentLayout.current = next
+    setWorkspace(value => ({ ...value, layout:next }))
+  }
+  const requested = hash?.split('/')[2]
+  const view = Object.hasOwn(views,requested) ? requested : 'home'
+  const navigate = page => { window.location.hash = '/guest/' + page }
+  const [focusedTaskId, setFocusedTaskId] = useState(null)
+  const [selectedFolder, setSelectedFolder] = useState('all')
   const [files, setFiles] = useState([])
   const [error, setError] = useState('')
   const [storageError, setStorageError] = useState('')
   const [modal, setModal] = useState(null)
-  const [converter, setConverter] = useState(false)
   const [phoneMounted, setPhoneMounted] = useState(false)
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem('assignmenttracker:guest-theme') === 'light' ? 'light' : 'dark' } catch { return 'dark' }
@@ -188,7 +224,7 @@ export default function GuestWorkspace() {
   })
 
   const rememberPdf = useCallback(file => {
-    setFiles(previous => previous.some(item => item.id === file.id) ? previous.map(item => item.id === file.id ? summarize(file) : item) : [...previous,summarize(file)])
+    setFiles(previous => previous.some(item => item._id === file.id) ? previous.map(item => item._id === file.id ? summarize(file) : item) : [...previous,summarize(file)])
   }, [])
 
   async function openPdf(id) {
@@ -211,18 +247,11 @@ export default function GuestWorkspace() {
     opening.current = true
     try {
       const pdfData = await blobBase64(file)
+      const createdAt = new Date().toISOString()
       setError('')
-      setModal({ kind:'pdf', file:{ id:makeId(), kind:'pdf', name:file.name, originalName:file.name, pdfData, annotations:[] } })
+      setModal({ kind:'pdf', file:{ id:makeId(), kind:'pdf', name:file.name, originalName:file.name, pdfData, annotations:[], createdAt, updatedAt:createdAt } })
     } catch { setError('Could not read this PDF.') }
     finally { opening.current = false }
-  }
-
-  async function removePdf(file) {
-    if (!window.confirm('Remove ' + file.name + ' from this device?')) return
-    try {
-      await deleteGuestFile(file.id)
-      setFiles(previous => previous.filter(item => item.id !== file.id))
-    } catch { setError('Could not remove the PDF.') }
   }
 
   async function openWall() {
@@ -258,50 +287,77 @@ export default function GuestWorkspace() {
     try { localStorage.setItem('assignmenttracker:guest-theme',next) } catch { /* This visit keeps the theme. */ }
   }
 
-  return <main className="guest-workspace">
-    <header className="guest-top">
-      <a href="#/landing"><Layers size={21} aria-hidden="true" /><strong>AssignmentTracker</strong></a>
-      <div><button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}><ThemeIcon size={18} aria-hidden="true" /></button>
-        <a href="#/signin">Sign in</a><a className="guest-primary" href="#/signup">Create account <ArrowRight size={15} aria-hidden="true" /></a></div>
-    </header>
-    <div className="guest-shell">
-      <aside className="guest-sidebar">
-        <h2>Guest workspace</h2>
-        <nav aria-label="Guest workspace sections">{views.map(([id,label,Icon]) => <button type="button" key={id} aria-pressed={view === id} onClick={() => setView(id)}><Icon size={17} aria-hidden="true" />{label}</button>)}</nav>
-        <div className="guest-side-tools">
-          <button type="button" onClick={openWall}><Layers size={17} aria-hidden="true" />Detective Wall</button>
-          <button type="button" onClick={openPhone}><Smartphone size={17} aria-hidden="true" />Study Phone</button>
-          <button type="button" onClick={exportWorkspace}><Download size={17} aria-hidden="true" />Export backup</button>
-        </div>
-      </aside>
-      <section className="guest-content">
-        <p className="guest-local-note">Guest work stays in this browser. Sign in for Canvas sync, cloud storage, sharing, and AI.</p>
-        {(error || storageError) && <div role="alert" className="guest-error">{storageError || error}{error && <button type="button" onClick={() => setError('')}>Dismiss</button>}</div>}
-        {view === 'tasks' && <GuestTasks tasks={workspace.tasks} {...listActions('tasks')} />}
-        {view === 'calendar' && <GuestCalendar tasks={workspace.tasks} events={workspace.events} {...listActions('events')} />}
-        {view === 'study' && <GuestList kind="study" items={workspace.topics} {...listActions('topics')} />}
-        {view === 'career' && <GuestList kind="career" items={workspace.jobs} {...listActions('jobs')} />}
-        {view === 'notes' && <>
-          <h1>Notes</h1><p>Write in Markdown and download a copy whenever you need it.</p>
-          <Suspense fallback={<LoadingStatus label="Opening notes…" />}><NoteStudio title="Guest notes" value={workspace.notes}
-            onChange={notes => setWorkspace(previous => ({ ...previous, notes }))} maxLength={60000} /></Suspense>
-        </>}
-        {view === 'documents' && <>
-          <h1>Documents</h1><p>Make a blank PDF, edit a file from your device, or convert a file and download the result.</p>
-          <div className="guest-tools">
-            <button type="button" onClick={() => setModal({ kind:'pdf', file:{ id:makeId(), name:'Blank page.pdf' } })}>New blank PDF</button>
-            <button type="button" onClick={() => upload.current?.click()}>Open PDF</button>
-            <button type="button" onClick={() => setConverter(previous => !previous)} aria-expanded={converter}>File Converter</button>
-            <input type="file" accept=".pdf,application/pdf" ref={upload} hidden onChange={event => { openUpload(event.target.files?.[0]); event.target.value = '' }} />
-          </div>
-          {converter && <Suspense fallback={<LoadingStatus label="Opening file converter…" />}><FileConverter allowSave={false} onClose={() => setConverter(false)} /></Suspense>}
-          <ul className="guest-list">{files.map(file => <li key={file.id}><button type="button" onClick={() => openPdf(file.id)}>{file.name}</button>
-            <button type="button" aria-label={'Remove ' + file.name} onClick={() => removePdf(file)}><X size={17} aria-hidden="true" /></button></li>)}</ul>
-        </>}
-      </section>
-    </div>
+  function openTask(task) {
+    setFocusedTaskId(task._id)
+    navigate('tasks')
+  }
 
-    {phoneMounted && <Suspense fallback={<LoadingStatus label="Opening Study Phone…" />}><StudyPhone userId="local-guest-workspace" localOnly startOpen tasks={workspace.tasks.map(task => ({ _id:task.id, text:task.title, status:task.status, calendarDate:task.dueDate, calendarAllDay:!!task.dueDate }))} /></Suspense>}
+  function blankPdf() {
+    const createdAt = new Date().toISOString()
+    setModal({ kind:'pdf', file:{ id:makeId(), name:'Blank page.pdf', createdAt, updatedAt:createdAt } })
+  }
+
+  const guestLibrary = {
+    request:guestLibraryRequest, notes:() => navigate('notes'), blank:blankPdf, read:readGuestFile,
+    download:async file => {
+      const saved = await readGuestFile(file._id)
+      if (!saved) throw new Error('This file is no longer available.')
+      await downloadBlob(new Blob([Uint8Array.from(atob(saved.pdfData), char => char.charCodeAt(0))], { type:'application/pdf' }), saved.originalName || saved.name)
+    },
+  }
+  const tasks = workspace.tasks.map(normalizeTask)
+  const events = workspace.events.map(normalizeEvent)
+  const actions = <div className="guest-platform-actions">
+    <button type="button" onClick={openPhone}><Smartphone size={17} aria-hidden="true" />Study Phone</button>
+    <button type="button" onClick={exportWorkspace}><Download size={17} aria-hidden="true" />Export guest data</button>
+    <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}><ThemeIcon size={18} aria-hidden="true" /></button>
+  </div>
+
+  return <div className="platform-viewport min-h-screen py-8 px-4">
+    <main className="app-shell w-full max-w-[1440px] mx-auto">
+      <AppNavigation page={view === 'notes' ? 'documents' : view} user={{ username:'Guest' }} hiddenFeatures={guestHidden} guest />
+      <div className="guest-platform-status">
+        <p>Guest workspace · Saved in this browser</p>{actions}
+      </div>
+      {(error || storageError) && <div role="alert" className="guest-error">{storageError || error}{error && <button type="button" onClick={() => setError('')}>Dismiss</button>}</div>}
+      {view !== 'home' && <div className={'platform-page-title' + (view === 'documents' ? ' documents-page-title' : '')}>
+        <div className="platform-page-title-row"><h1>{views[view]}</h1></div>
+      </div>}
+      {view === 'home' && <HomePage user={{ id:'local-guest-workspace' }} hiddenFeatures={guestHidden} localEntries={events}
+        tasks={tasks} documents={files} folders={EMPTY_FOLDERS} onNavigate={navigate} onOpenTask={openTask}
+        onOpenDocument={openPdf} onOpenCalendar={() => navigate('calendar')} onNewTask={() => { setFocusedTaskId(null); navigate('tasks') }}
+        onUpload={() => { navigate('documents'); upload.current?.click() }}
+        onRefresh={async () => setFiles(await guestLibraryRequest('/api/pdfs?includeTrash=1', 'GET'))} />}
+      {view === 'workspace' && <Suspense fallback={<LoadingStatus label="Opening workspace…" />}>
+        <WorkflowWorkspace open hiddenFeatures={guestHidden} localEntries={events} tasks={tasks} folders={EMPTY_FOLDERS}
+          documents={files} documentFolders={EMPTY_FOLDERS}
+          store={{ ready:true, status:storageError ? 'error' : 'saved', active:{ id:'guest' }, layout:workspace.layout,
+            change:changeLocalLayout }}
+          onCreateLocalTask={title => listActions('tasks').add({ title, status:'todo' })}
+          onStatusChange={(id,status) => listActions('tasks').patch(id,{ status })}
+          onNavigate={navigate} onOpenTask={openTask} onOpenCalendarEntry={() => navigate('calendar')}
+          onOpenDocument={openPdf} onUpload={() => upload.current?.click()} keyboardEnabled={!modal} />
+      </Suspense>}
+      {view === 'tasks' && <GuestTasks key={focusedTaskId || 'tasks'} focusedTaskId={focusedTaskId} tasks={workspace.tasks} {...listActions('tasks')} />}
+      {view === 'calendar' && <GuestCalendar tasks={workspace.tasks} events={workspace.events} {...listActions('events')} />}
+      {view === 'study' && <GuestList kind="study" items={workspace.topics} {...listActions('topics')} />}
+      {view === 'jobs' && <GuestList kind="career" items={workspace.jobs} {...listActions('jobs')} />}
+      {view === 'notes' && <Suspense fallback={<LoadingStatus label="Opening notes…" />}><NoteStudio title="Guest notes" value={workspace.notes}
+        onChange={notes => setWorkspace(previous => ({ ...previous, notes }))} maxLength={60000} /></Suspense>}
+      {view === 'documents' && <Suspense fallback={<LoadingStatus label="Opening document library…" />}>
+        <DocumentLibrary guest={guestLibrary} documents={files} folders={EMPTY_FOLDERS} onDocumentsChange={setFiles}
+          onFoldersChange={() => {}} selectedFolder={selectedFolder} onSelectFolder={setSelectedFolder}
+          onUpload={() => upload.current?.click()} onOpen={openPdf} keyboardEnabled={!modal} />
+      </Suspense>}
+      {view === 'detective-wall' && <section className="detective-lobby"><div className="detective-intro"><div>
+        <h2>Follow the threads</h2><p>Pin ideas, collect evidence, and connect the threads on a wall saved to this browser.</p>
+        <button type="button" onClick={openWall}>Open wall</button>
+      </div></div></section>}
+      <input type="file" accept=".pdf,application/pdf" ref={upload} hidden onChange={event => { openUpload(event.target.files?.[0]); event.target.value = '' }} />
+      <footer className="platform-legal-footer"><a href="#/landing">Landing page</a><a href="#/brochure">Feature brochure</a><a href="#/signin">Sign in for sync and sharing</a></footer>
+    </main>
+
+    {phoneMounted && <Suspense fallback={<LoadingStatus label="Opening Study Phone…" />}><StudyPhone userId="local-guest-workspace" localOnly startOpen tasks={tasks} /></Suspense>}
     {modal && <dialog className="landing-pdf-demo-dialog guest-tool-dialog" aria-label={modal.kind === 'pdf' ? 'Guest PDF editor' : 'Guest Detective Wall'} ref={dialog} onClose={() => setModal(null)}>
       <Suspense fallback={<LoadingStatus className="guest-tool-loading" label="Opening tool…" />}>
         {modal.kind === 'pdf' ? <GuestPdfEditor key={modal.file.id} file={modal.file} onClose={closeModal} onSaved={rememberPdf} /> :
@@ -309,5 +365,5 @@ export default function GuestWorkspace() {
             onPersist={board => saveGuestFile({ id:'guest-wall', kind:'wall', board })} />}
       </Suspense>
     </dialog>}
-  </main>
+  </div>
 }

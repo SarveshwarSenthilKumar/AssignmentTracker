@@ -56,7 +56,7 @@ function readMetrics(key) {
   return defaultMetrics
 }
 
-export default function HomePage({statusLabels=defaultTaskColumns,headerAction,hiddenFeatures,user,token,tasks,documents,folders,loading,libraryLoading=false,onNavigate,onOpenTask,onOpenDocument,onOpenCalendar,onNewTask,onUpload,onRefresh,canvasStatus}){
+export default function HomePage({statusLabels=defaultTaskColumns,headerAction,hiddenFeatures,user,token,tasks,documents,folders,loading,libraryLoading=false,onNavigate,onOpenTask,onOpenDocument,onOpenCalendar,onNewTask,onUpload,onRefresh,canvasStatus,localEntries}){
   const available = route => featureVisible(hiddenFeatures, route)
   const calendarEnabled = available('calendar')
   const [nextSearch, setNextSearch] = useState('')
@@ -84,8 +84,10 @@ export default function HomePage({statusLabels=defaultTaskColumns,headerAction,h
       return next ? [...slots, next] : slots
     })
   }
-  const [now,setNow]=useState(()=>new Date()),[entries,setEntries]=useState([]),[calendarLoading,setCalendarLoading]=useState(true),[calendarError,setCalendarError]=useState(''),[revision,setRevision]=useState(0),[refreshing,setRefreshing]=useState(false),[refreshError,setRefreshError]=useState('')
-  const {campus}=useTxstEvents(token,calendarEnabled)
+  const [now,setNow]=useState(()=>new Date()),[entries,setEntries]=useState([]),[remoteCalendarLoading,setCalendarLoading]=useState(true),[calendarError,setCalendarError]=useState(''),[revision,setRevision]=useState(0),[refreshing,setRefreshing]=useState(false),[refreshError,setRefreshError]=useState('')
+  const local = Array.isArray(localEntries)
+  const calendarLoading = !local && remoteCalendarLoading
+  const {campus}=useTxstEvents(token,calendarEnabled&&!local)
   const today=calendarDay(now),zone=activeTimeZone()
   const [selectedDay,setSelectedDay]=useState(today)
   useEffect(()=>{const timer=setInterval(()=>setNow(new Date()),60000);return()=>clearInterval(timer)},[])
@@ -96,17 +98,17 @@ export default function HomePage({statusLabels=defaultTaskColumns,headerAction,h
     return()=>{window.removeEventListener('calendar-changed',changed);window.removeEventListener('workspace-reset',changed);window.removeEventListener('focus',changed)}
   },[])
   useEffect(()=>{
-    if (!calendarEnabled) return
+    if (!calendarEnabled || local) return
     const controller=new AbortController();setCalendarLoading(true);setCalendarError('')
     fetch('/api/calendar-entries',{headers:{Authorization:`Bearer ${token}`},signal:controller.signal,cache:'no-store'}).then(async response=>{const data=await readApiJson(response);if(!response.ok||!Array.isArray(data))throw new Error(data.message||'Could not load your schedule.');if(!controller.signal.aborted)setEntries(data)}).catch(error=>{if(!controller.signal.aborted)setCalendarError(error.message)}).finally(()=>{if(!controller.signal.aborted)setCalendarLoading(false)})
     return()=>controller.abort()
-  },[token,revision,calendarEnabled])
+  },[token,revision,calendarEnabled,local])
   const activeDocuments=useMemo(()=>documents.filter(file=>!file.deletedAt),[documents])
   const taskRecords=useMemo(()=>tasks.filter(task=>task.canvasType!=='calendar_event'),[tasks])
   const activeTasks=useMemo(()=>taskRecords.filter(task=>task.status!=='completed'),[taskRecords])
   const focusTasks=useMemo(()=>[...activeTasks].sort((a,b)=>(Date.parse(a.dueDate)||Infinity)-(Date.parse(b.dueDate)||Infinity)||Number(b.status==='in_progress')-Number(a.status==='in_progress')||String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,5),[activeTasks])
   const recent=useMemo(()=>[...activeDocuments].sort((a,b)=>Date.parse(b.updatedAt||b.createdAt)-Date.parse(a.updatedAt||a.createdAt)).slice(0,4),[activeDocuments])
-  const events=useMemo(()=>calendarItems(tasks,entries,campus.events||[]).filter(item=>!item.done&&!(campus.hiddenCalendarIds||[]).includes(item.id)&&!(campus.hideTxstEvents&&item.source==='txst')),[tasks,entries,campus])
+  const events=useMemo(()=>calendarItems(tasks,local?localEntries:entries,campus.events||[]).filter(item=>!item.done&&!(campus.hiddenCalendarIds||[]).includes(item.id)&&!(campus.hideTxstEvents&&item.source==='txst')),[tasks,entries,campus,local,localEntries])
   const agenda=itemsOnDay(events,selectedDay),week=Array.from({length:7},(_,index)=>shiftDay(today,index))
   const overdue=activeTasks.filter(task=>task.dueDate&&(task.calendarAllDay?(task.calendarAllDay&&task.calendarDate?task.calendarDate:calendarDay(task.dueDate))<today:Date.parse(task.dueDate)<now.getTime())).length
   const tomorrow = shiftDay(today, 1)
