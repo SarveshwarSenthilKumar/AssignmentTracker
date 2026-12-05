@@ -32,3 +32,28 @@
 .favicon-page-settings :is(input,select,button){max-width:100%;padding:6px 9px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-input);color:var(--text-primary)}
 .favicon-page-settings li{justify-content:space-between;padding:4px 0}
 .favicon-page-settings li span{overflow-wrap:anywhere}
+.favicon-sheet-handle{display:none}
+@media (max-width:600px) and (pointer:coarse) {
+  .favicon-color-dialog {
+    inset:auto 0 0;
+    width:100%;
+    max-width:none;
+    max-height:calc(100dvh - max(12px, env(safe-area-inset-top)));
+    margin:0;
+    padding-bottom:max(18px, env(safe-area-inset-bottom));
+    border-radius:18px 18px 0 0;
+  }
+  .favicon-sheet-handle {
+    display:grid;
+    place-items:center;
+    min-height:28px;
+    touch-action:none;
+  }
+  .favicon-sheet-handle::before {
+    content:"";
+    width:36px;
+    height:4px;
+    border-radius:4px;
+    background:var(--border-strong);
+  }
+}

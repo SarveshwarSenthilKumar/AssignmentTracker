@@ -10,6 +10,7 @@ const colors=[
 
 export default function FaviconColorDialog({page,color,defaultColor,mode,disabled,onToggleDisabled,onSave,onClose}){
   const dialog=useRef(null)
+  const swipe=useRef(null)
   const [scope,setScope]=useState('page')
   const savedColor=readPageFaviconColor(page,scope)
   const [draft,setDraft]=useState(color??defaultColor)
@@ -23,6 +24,20 @@ export default function FaviconColorDialog({page,color,defaultColor,mode,disable
   return createPortal(<dialog ref={dialog} data-favicon-color-dialog className="favicon-color-dialog" aria-labelledby="favicon-color-title"
     onClose={onClose} onKeyDown={event=>event.stopPropagation()}>
     <form onSubmit={event=>{event.preventDefault();finish(draft)}}>
+      <div className="favicon-sheet-handle" aria-hidden="true"
+        onPointerDown={event=>{
+          if (!event.isPrimary || event.pointerType!=='touch') return
+          swipe.current={id:event.pointerId,x:event.clientX,y:event.clientY}
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerUp={event=>{
+          const start=swipe.current
+          swipe.current=null
+          if (!start || start.id!==event.pointerId) return
+          const distance=event.clientY-start.y
+          if (distance>=64 && distance>Math.abs(event.clientX-start.x)) close()
+        }}
+        onLostPointerCapture={()=>{swipe.current=null}} />
       <header>
         <div><h2 id="favicon-color-title">Tab icon color</h2><p>Choose where to use the color in this browser.</p></div>
         <button type="button" className="favicon-dialog-close" aria-label="Close tab icon color" onClick={close}><X size={19}/></button>
