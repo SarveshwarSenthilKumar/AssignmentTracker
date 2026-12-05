@@ -153,7 +153,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
     if (selectedFolder && !['all','trash','starred','shared'].includes(selectedFolder) && !locations.some(folder => folder._id === selectedFolder)) onSelectFolder('all')
     setNotice({ text: 'Library refreshed.' })
   })
-  const toggleStar = file => run(async () => {
+  const toggleStar = (file, undoing = false) => run(async () => {
     const original = !!file.starred
     const apply = starred => onDocumentsChange(previous => previous.map(item => item._id === file._id ? { ...item, starred } : item))
     apply(!original)
@@ -172,8 +172,13 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
       next.delete(file._id)
       return next
     })
-    setNotice({ text: starred ? 'Document starred.' : 'Star removed.' })
+    setNotice({
+      text: starred ? 'Document starred.' : 'Star removed.',
+      undoStar: !undoing && starred !== original ? { id: file._id, starred } : null,
+    })
   })
+  const undoStarFile = notice?.undoStar && documents.find(file =>
+    file._id === notice.undoStar.id && !file.deletedAt && !!file.starred === notice.undoStar.starred)
   const copyDocument = (file,includeAnnotations=true) => run(async () => {
     const copy = await request(`/api/pdfs/${file._id}/copy`, 'POST',{includeAnnotations})
     if (!copy._id) throw new Error('The server did not return the copy. Refresh the library before trying again.')
@@ -413,7 +418,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
       </details>}
       <div className="library-filters"><label className="library-search"><Search size={17}/><input aria-label="Search documents" placeholder={`Search ${folderName.toLowerCase()}…`} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button aria-label="Clear document search" onClick={()=>setSearch('')}><X size={14}/></button>}</label><select aria-label="Sort documents" value={sort} onChange={e=>setSort(e.target.value)}><option value="updated">Recently updated</option><option value="created">Newest uploaded</option><option value="name">Name A–Z</option><option value="type">File type</option></select></div>
       {error&&modal?.type!=='icon-color'&&<div className="library-feedback library-error" role="alert">{error}<button aria-label="Dismiss document error" onClick={()=>setError('')}><X size={15}/></button></div>}
-      {notice&&<div className="library-feedback" role="status"><Check size={16}/><span>{notice.text}</span>{notice.undo&&<button disabled={busy} onClick={()=>run(()=>action('restore',notice.undo))}>Undo</button>}<button aria-label="Dismiss document notification" onClick={()=>setNotice(null)}><X size={15}/></button></div>}
+      {notice&&<div className="library-feedback" role="status"><Check size={16}/><span>{notice.text}</span>{notice.undo&&<button disabled={busy} onClick={()=>run(()=>action('restore',notice.undo))}>Undo</button>}{undoStarFile&&<button disabled={busy} onClick={()=>toggleStar(undoStarFile,true)}>Undo</button>}<button aria-label="Dismiss document notification" onClick={()=>setNotice(null)}><X size={15}/></button></div>}
       {inTrash&&<p className="library-trash-info">Restore files from Trash or permanently delete them to free storage.</p>}
       <div className="library-list-controls">
       <div className="library-selection"><label><input type="checkbox" aria-label="Select all matching documents" ref={input => { if (input) input.indeterminate = selected.size > 0 && !visible.every(file => selected.has(file._id)) }} checked={visible.length>0&&visible.every(file=>selected.has(file._id))} disabled={busy||!visible.length} onChange={e=>setSelected(e.target.checked?new Set(visible.map(file=>file._id)):new Set())}/>{selected.size?`${selected.size} selected`:'Select documents'}</label>{selected.size>0&&<><button disabled={busy} onClick={()=>setSelected(new Set())}>Clear</button>{inTrash?<button disabled={busy} onClick={()=>run(()=>action('restore',[...selected]))}><RotateCcw size={15}/>Restore</button>:<>{!guest&&<button disabled={busy} onClick={()=>openMove([...selected])}><ArrowRight size={15}/>Move</button>}{canMerge && <button type="button" disabled={busy} onClick={()=>{setMergeName('Merged PDF');setError('');setMergeIds(selectedFiles.map(file=>file._id))}}><Files size={15}/>Merge PDFs</button>}<button className="library-danger" disabled={busy} onClick={()=>run(()=>action('trash',[...selected]))}><Trash2 size={15}/>Move to Trash</button></>}</>}{busy&&<Loader2 className="animate-spin" size={17}/>}</div>
