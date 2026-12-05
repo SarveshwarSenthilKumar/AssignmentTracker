@@ -361,6 +361,12 @@ function App({onFaviconPage, currentHash}) {
   },[taskDatePrompt])
   useEffect(()=>{setTaskDatePrompt(null)},[input,dueDate,dueHasTime,selectedFolder,scheduledDay])
   const [showCommandMenu, setShowCommandMenu] = useState(false)
+  useEffect(() => {
+    if (!showCommandMenu || typeof window.CloseWatcher !== 'function') return
+    const watcher = new window.CloseWatcher()
+    watcher.addEventListener('close', () => setShowCommandMenu(false))
+    return () => watcher.destroy()
+  }, [showCommandMenu])
   const [commandInput, setCommandInput] = useState('')
   const [commandNotice,setCommandNotice]=useState('')
   const [errorDetails, setErrorDetails] = useState(null)
