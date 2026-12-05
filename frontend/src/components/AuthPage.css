@@ -5,7 +5,10 @@
   --auth-accent:#a1f0d8;
   --auth-error:#ffb7bd;
   min-height:100dvh;
-  padding:0 clamp(14px,4vw,40px) clamp(24px,5vw,60px);
+  padding:env(safe-area-inset-top, 0px)
+    max(clamp(14px,4vw,40px), env(safe-area-inset-right, 0px))
+    max(clamp(24px,5vw,60px), env(safe-area-inset-bottom, 0px))
+    max(clamp(14px,4vw,40px), env(safe-area-inset-left, 0px));
   color:var(--auth-ink);
   color-scheme:dark;
   background:radial-gradient(ellipse 58rem 34rem at 23% 14%, #23395c 0%, transparent 75%), #090f1e;
