@@ -80,3 +80,7 @@
   .landing-pdf-demo-sidebar { flex: 0; }
   .landing-pdf-demo-sidebar:has(.landing-pdf-demo-copy-ready) { position: absolute; top: 0; right: 0; z-index: 5; max-width: min(16rem, 90vw); }
 }
+
+.product-demo-phone .product-demo-phone-access { display:flex; gap:6px; align-items:center; padding:8px 10px; border-top:1px solid var(--landing-line, var(--border)); font-size:.77rem; font-weight:680; }
+.product-demo-phone-access svg { flex:none; color:var(--landing-glow, var(--accent)); }
+.product-demo-phone-access:hover { text-decoration:underline; text-underline-offset:3px; }

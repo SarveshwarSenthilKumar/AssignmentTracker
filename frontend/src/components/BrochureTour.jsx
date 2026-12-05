@@ -52,6 +52,7 @@ function Documents({ theme, state, update, pdfSession }) {
       <LandingProductDemos theme={theme} demoSession={pdfSession} compact />
       <DemoButton onClick={() => setConverter(value => !value)} aria-expanded={converter}>{converter ? 'Hide file converter' : 'Try the file converter'}</DemoButton>
     </div>
+    <p className="brochure-preview-status">The PDF editor is open to guests. Sign in to use Study Phone.</p>
     {converter && <Suspense fallback={<LoadingStatus label="Opening file converter…" />}>
       <FileConverter source={source} allowSave={false} onClose={() => setConverter(false)} />
     </Suspense>}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, Calculator, FileText, Globe, ListChecks, Smartphone, Timer } from 'lucide-react'
+import { ArrowRight, Calculator, FileText, Globe, ListChecks, Lock, Smartphone, Timer } from 'lucide-react'
 import LoadingStatus from './LoadingStatus'
+import { useAuth } from '../contexts/AuthContext'
 import { brochureSections } from '../lib/brochureSections'
 import './LandingProductDemos.css'
 
@@ -12,11 +13,15 @@ const phoneApps = [
 ]
 
 function StudyPhonePreview() {
+  const { isAuthenticated } = useAuth()
   return <aside className="product-demo-phone" aria-label="Study Phone preview">
     <div className="product-demo-bar"><Smartphone size={17} aria-hidden="true" /><strong>Study Phone</strong></div>
     <div className="product-demo-apps">
       {phoneApps.map(([label, Icon]) => <div key={label}><Icon size={18} aria-hidden="true" />{label}</div>)}
     </div>
+    <a className="product-demo-phone-access" href={isAuthenticated ? '#/home' : '#/signin'}>
+      <Lock size={14} aria-hidden="true" />{isAuthenticated ? 'Use Study Phone in your workspace' : 'Sign in to use Study Phone'}
+    </a>
   </aside>
 }
 

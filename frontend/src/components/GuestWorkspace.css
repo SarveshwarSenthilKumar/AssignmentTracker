@@ -27,3 +27,6 @@
 .guest-account-prompt-actions a:hover { border-color:var(--accent); }
 .guest-account-prompt-actions a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .guest-account-prompt-actions .guest-account-prompt-primary { color:white; background:var(--accent-solid); border-color:var(--accent-solid); }
+
+.guest-platform-actions a { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 9px; border:1px solid var(--border); border-radius:7px; color:var(--text-primary); }
+.guest-platform-actions a:hover { background:var(--surface-raised); }

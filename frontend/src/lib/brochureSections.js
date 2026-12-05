@@ -56,7 +56,7 @@ export const brochureSections = [
       ['Question bank', 'Save practice questions and organize material by topic.'],
       ['Review queue', 'Return to material that is due for review.'],
       ['AI practice', 'Generate practice material when AI features are available and configured.'],
-      ['Study Phone', 'Open the mobile-friendly companion for studying on a smaller screen.'],
+      ['Study Phone', 'Sign in to use the study companion’s flashcards, focus timer, calculator, and scratchpad.'],
     ],
   },
   {

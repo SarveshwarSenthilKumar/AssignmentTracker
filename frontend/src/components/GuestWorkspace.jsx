@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Download, Lock, Moon, Smartphone, Sun, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Download, Lock, Moon, Sun, X } from 'lucide-react'
 import LoadingStatus from './LoadingStatus'
 import AppNavigation, { defaultNavigationPins, navigationPages } from './AppNavigation'
 import HomePage from './HomePage'
@@ -18,7 +18,6 @@ const GuestPdfEditor = lazy(() => import('./GuestPdfEditor'))
 const LandingDetectiveWall = lazy(() => import('./LandingDetectiveWall'))
 const WorkflowWorkspace = lazy(() => import('./WorkflowWorkspace'))
 const DocumentLibrary = lazy(() => import('./DocumentLibrary'))
-const StudyPhone = lazy(() => import('./StudyPhone'))
 
 const views = {
   home:'Home', workspace:'Workspace', tasks:'Tasks', calendar:'Calendar', documents:'Document library', notes:'Notes',
@@ -167,7 +166,7 @@ function GuestList({ kind, items, add, patch, remove }) {
   const study = kind === 'study'
   return <>
     {study && <h2>Study checklist</h2>}
-    <p>{study ? 'Cross off topics as you study. Open Study Phone for flashcards and a focus timer.' : 'Keep track of applications and where each one stands.'}</p>
+    <p>{study ? 'Cross off topics as you study. Sign in to use Study Phone flashcards and the focus timer.' : 'Keep track of applications and where each one stands.'}</p>
     <form className="guest-entry" onSubmit={event => {
       event.preventDefault()
       const title = titleFrom(event.currentTarget)
@@ -222,7 +221,6 @@ export default function GuestWorkspace({ hash }) {
   const [error, setError] = useState('')
   const [storageError, setStorageError] = useState('')
   const [modal, setModal] = useState(null)
-  const [phoneMounted, setPhoneMounted] = useState(false)
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem('assignmenttracker:guest-theme') === 'light' ? 'light' : 'dark' } catch { return 'dark' }
   })
@@ -322,11 +320,6 @@ export default function GuestWorkspace({ hash }) {
     } catch { setError('Could not export the guest workspace.') }
   }
 
-  function openPhone() {
-    if (!phoneMounted) setPhoneMounted(true)
-    else window.dispatchEvent(new Event('study-phone-toggle'))
-  }
-
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
     setTheme(next)
@@ -354,7 +347,7 @@ export default function GuestWorkspace({ hash }) {
   const tasks = workspace.tasks.map(normalizeTask)
   const events = workspace.events.map(normalizeEvent)
   const actions = <div className="guest-platform-actions">
-    <button type="button" onClick={openPhone}><Smartphone size={17} aria-hidden="true" />Study Phone</button>
+    <a href="#/signin"><Lock size={15} aria-hidden="true" />Sign in for Study Phone</a>
     <button type="button" onClick={exportWorkspace}><Download size={17} aria-hidden="true" />Export guest data</button>
     <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}><ThemeIcon size={18} aria-hidden="true" /></button>
   </div>
@@ -404,7 +397,6 @@ export default function GuestWorkspace({ hash }) {
       <footer className="platform-legal-footer"><a href="#/landing">Landing page</a><a href="#/brochure">Feature brochure</a></footer>
     </main>
 
-    {phoneMounted && <Suspense fallback={<LoadingStatus label="Opening Study Phone…" />}><StudyPhone userId="local-guest-workspace" localOnly startOpen tasks={tasks} /></Suspense>}
     {modal && <dialog className="landing-pdf-demo-dialog guest-tool-dialog" aria-label={modal.kind === 'pdf' ? 'Guest PDF editor' : 'Guest Detective Wall'} ref={dialog} onClose={() => setModal(null)}>
       <Suspense fallback={<LoadingStatus className="guest-tool-loading" label="Opening tool…" />}>
         {modal.kind === 'pdf' ? <GuestPdfEditor key={modal.file.id} file={modal.file} onClose={closeModal} onSaved={rememberPdf} /> :
