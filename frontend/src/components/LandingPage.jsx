@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, Sun } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
+import { useAuth } from '../contexts/AuthContext'
 import LandingStory from './LandingStory'
 import LandingProductDemos, { FeatureExplorer } from './LandingProductDemos'
 import { chooseLandingScenario, rememberLandingScenario } from '../lib/landingScenarios'
@@ -72,6 +73,9 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
 
 export default function LandingPage() {
   useDocumentTabTitle('AssignmentTracker | From deadline to study plan')
+  const { isAuthenticated, loading } = useAuth()
+  const accountHref = isAuthenticated ? '#/home' : '#/signup'
+  const accountLabel = isAuthenticated ? 'Open workspace' : 'Create an account'
   const [scenario] = useState(chooseLandingScenario)
   const [theme, setTheme] = useState(readLandingTheme)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
@@ -106,16 +110,16 @@ export default function LandingPage() {
 
   return <div className="landing-page marketing-home" data-landing-theme={theme}>
     <header className="landing-nav landing-width">
-      <a className="landing-brand" href="#/home"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
+      <a className="landing-brand" href="#/landing"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
         <button type="button" onClick={() => reveal(features)}>How it works</button>
         <button type="button" onClick={() => reveal(demos)}>Try the tools</button>
         <a href="#/brochure">Live demo</a>
-        <a href="#/signin">Sign in</a>
+        {!isAuthenticated && !loading && <a href="#/signin">Sign in</a>}
         <button className="landing-theme-toggle" type="button" aria-label={themeAction} title={themeAction} onClick={toggleTheme}>
           <ThemeIcon size={17} aria-hidden="true" />
         </button>
-        <a className="landing-button landing-button-small" href="#/signup">Get started <ArrowUpRight size={15} aria-hidden="true" /></a>
+        {!loading && <a className="landing-button landing-button-small" href={accountHref}>{isAuthenticated ? accountLabel : 'Get started'} <ArrowUpRight size={15} aria-hidden="true" /></a>}
       </nav>
     </header>
     <main>
@@ -127,7 +131,7 @@ export default function LandingPage() {
             <button className="landing-button" type="button" onClick={trySampleWeek}>
               Try a sample week <CalendarDays size={17} aria-hidden="true" />
             </button>
-            <a className="landing-secondary" href="#/signup">Create an account <ArrowRight size={16} aria-hidden="true" /></a>
+            {!loading && <a className="landing-secondary" href={accountHref}>{accountLabel} <ArrowRight size={16} aria-hidden="true" /></a>}
             <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor</button>
           </div>
         </div>
@@ -144,7 +148,7 @@ export default function LandingPage() {
           <h2 id="landing-cta">Start with your next deadline.</h2>
           <p>Add an assignment, schedule time to work on it, and keep the files and notes you need close by.</p>
         </div>
-        <a className="landing-button" href="#/signup">Create an account <ArrowRight size={17} aria-hidden="true" /></a>
+        {!loading && <a className="landing-button" href={accountHref}>{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
       </section>
     </main>
     <footer className="landing-footer landing-width">
