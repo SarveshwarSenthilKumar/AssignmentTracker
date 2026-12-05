@@ -5,6 +5,7 @@ import BrochureTour, { brochureDemos } from './BrochureTour'
 import { useAuth } from '../contexts/AuthContext'
 import { ArrowRight, CalendarDays, Check, FileText, Layers, Moon, Printer, Search, Sun } from 'lucide-react'
 import { brochureSections } from '../lib/brochureSections'
+import { transitionTheme } from '../lib/transitionTheme'
 import './LandingPage.css'
 import './BrochurePage.css'
 import './LandingBlueprint.css'
@@ -45,7 +46,7 @@ export default function BrochurePage() {
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
+    transitionTheme(() => setTheme(next))
     try { window.localStorage.setItem(themeKey, next) } catch { /* This visit keeps the selection. */ }
   }
 

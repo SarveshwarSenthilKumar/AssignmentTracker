@@ -2,6 +2,7 @@ import GuestPreviewCallout from './GuestPreviewCallout'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, Sun } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
+import { transitionTheme } from '../lib/transitionTheme'
 import { useAuth } from '../contexts/AuthContext'
 import LandingStory from './LandingStory'
 import LandingWeekCube from './LandingWeekCube'
@@ -133,7 +134,7 @@ export default function LandingPage() {
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
+    transitionTheme(() => setTheme(next))
     try { window.localStorage.setItem(themeStorageKey, next) } catch { /* The theme still applies for this visit. */ }
   }
 
