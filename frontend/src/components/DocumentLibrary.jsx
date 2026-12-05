@@ -246,8 +246,16 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
       await request(`/api/pdf-folders/${modal.folder._id}`, 'PUT', { name })
       onFoldersChange(prev => prev.map(folder => folder._id === modal.folder._id ? { ...folder, name } : folder))
     } else {
-      await request(`/api/pdfs/${modal.file._id}`, 'PUT', { name })
-      onDocumentsChange(prev => prev.map(file => file._id === modal.file._id ? { ...file, name, updatedAt: new Date().toISOString() } : file))
+      const id = modal.file._id
+      const original = documents.find(file => file._id === id)?.name ?? modal.file.name
+      onDocumentsChange(previous => previous.map(file => file._id === id ? { ...file, name } : file))
+      try {
+        await request(`/api/pdfs/${id}`, 'PUT', { name })
+      } catch (error) {
+        onDocumentsChange(previous => previous.map(file => file._id === id && file.name === name ? { ...file, name: original } : file))
+        throw error
+      }
+      onDocumentsChange(previous => previous.map(file => file._id === id && file.name === name ? { ...file, updatedAt: new Date().toISOString() } : file))
     }
     setNotice({ text: modal.type === 'new-folder' ? 'Folder created.' : 'Name updated.' }); setModal(null)
   })
