@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, Sun } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import LandingStory from './LandingStory'
 import LandingProductDemos, { FeatureExplorer } from './LandingProductDemos'
@@ -7,6 +7,17 @@ import { chooseLandingScenario, rememberLandingScenario } from '../lib/landingSc
 import './LandingPage.css'
 import './LandingStory.css'
 import './LandingLabPreview.css'
+import './LandingTheme.css'
+
+const themeStorageKey = 'assignmenttracker:landing-theme'
+
+function readLandingTheme() {
+  try {
+    return window.localStorage.getItem(themeStorageKey) === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
 
 function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWorkOpen }) {
   const [packetOpen, setPacketOpen] = useState(false)
@@ -62,6 +73,7 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
 export default function LandingPage() {
   useDocumentTabTitle('AssignmentTracker | From deadline to study plan')
   const [scenario] = useState(chooseLandingScenario)
+  const [theme, setTheme] = useState(readLandingTheme)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
   const features = useRef(null)
   const demos = useRef(null)
@@ -83,7 +95,16 @@ export default function LandingPage() {
     reveal(preview, workBlock)
   }
 
-  return <div className="landing-page marketing-home">
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    try { window.localStorage.setItem(themeStorageKey, next) } catch { /* The theme still applies for this visit. */ }
+  }
+
+  const ThemeIcon = theme === 'dark' ? Sun : Moon
+  const themeAction = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+
+  return <div className="landing-page marketing-home" data-landing-theme={theme}>
     <header className="landing-nav landing-width">
       <a className="landing-brand" href="#/home"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
@@ -91,6 +112,9 @@ export default function LandingPage() {
         <button type="button" onClick={() => reveal(demos)}>Try the tools</button>
         <a href="#/brochure">Live demo</a>
         <a href="#/signin">Sign in</a>
+        <button className="landing-theme-toggle" type="button" aria-label={themeAction} title={themeAction} onClick={toggleTheme}>
+          <ThemeIcon size={17} aria-hidden="true" />
+        </button>
         <a className="landing-button landing-button-small" href="#/signup">Get started <ArrowUpRight size={15} aria-hidden="true" /></a>
       </nav>
     </header>
