@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import LandingStory from './LandingStory'
+import LandingProductDemos, { FeatureExplorer } from './LandingProductDemos'
 import { chooseLandingScenario, rememberLandingScenario } from '../lib/landingScenarios'
 import './LandingPage.css'
 import './LandingStory.css'
@@ -63,6 +64,7 @@ export default function LandingPage() {
   const [scenario] = useState(chooseLandingScenario)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
   const features = useRef(null)
+  const demos = useRef(null)
   const preview = useRef(null)
   const workBlock = useRef(null)
   const [day, setDay] = useState('Wednesday')
@@ -86,6 +88,7 @@ export default function LandingPage() {
       <a className="landing-brand" href="#/home"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
         <button type="button" onClick={() => reveal(features)}>How it works</button>
+        <button type="button" onClick={() => reveal(demos)}>Try the tools</button>
         <a href="#/brochure">Live demo</a>
         <a href="#/signin">Sign in</a>
         <a className="landing-button landing-button-small" href="#/signup">Get started <ArrowUpRight size={15} aria-hidden="true" /></a>
@@ -101,6 +104,7 @@ export default function LandingPage() {
               Try a sample week <CalendarDays size={17} aria-hidden="true" />
             </button>
             <a className="landing-secondary" href="#/signup">Create an account <ArrowRight size={16} aria-hidden="true" /></a>
+            <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor and Study Phone</button>
           </div>
         </div>
         <div ref={preview} tabIndex={-1} className="landing-lab-preview-position">
@@ -108,7 +112,9 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <LandingProductDemos sectionRef={demos} scenario={scenario} />
       <LandingStory features={features} scenario={scenario} />
+      <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
         <div>
           <h2 id="landing-cta">Start with your next deadline.</h2>
