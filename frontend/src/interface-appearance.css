@@ -162,3 +162,21 @@ html[data-app-ai=off] [data-ai-feature] { display: none !important; }
 .appearance-settings-actions p[role=alert]{color:var(--danger)}
 .appearance-settings-actions .personalization-primary{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff;font-weight:650}
 .platform-personalization>.account-ai-access{margin:0}
+
+.app-loading-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  font-size: .875rem;
+}
+.app-loading-status svg {
+  flex: none;
+  color: var(--accent, currentColor);
+}
+html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) :is(.animate-spin, .global-search-spinner, .home-spinning) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.animate-spin, .global-search-spinner, .home-spinning) { animation: none !important; }
+}

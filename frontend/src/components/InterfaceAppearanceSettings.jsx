@@ -13,6 +13,7 @@ const fields = [
   ['corners', 'Corner shape', 'Change the shape of panels and controls that use the platform theme.'],
   ['contrast', 'Contrast', 'Make text and borders easier to distinguish.'],
   ['motion', 'Motion', 'Follow your device or reduce interface animations.'],
+  ['loadingAnimations', 'Loading animations', 'Turn off spinner motion while keeping loading messages visible.'],
 ]
 const colors = [['Slate blue', '#526c83'], ['Blue', '#2563eb'], ['Teal', '#0f766e'], ['Violet', '#7c3aed'], ['Rose', '#be185d'], ['Amber', '#b45309']]
 const optionLabel = value => value === 'system' ? 'Match device' : value.replaceAll('-', ' ').replace(/^./, letter => letter.toUpperCase())

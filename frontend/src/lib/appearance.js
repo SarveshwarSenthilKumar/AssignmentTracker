@@ -30,6 +30,7 @@ export const appearanceOptions = {
   corners: ['square', 'standard', 'round'],
   contrast: ['standard', 'high'],
   motion: ['system', 'reduced'],
+  loadingAnimations: ['on', 'off'],
 }
 
 export const defaultAppearance = {
@@ -39,6 +40,7 @@ export const defaultAppearance = {
   corners: 'standard',
   contrast: 'standard',
   motion: 'system',
+  loadingAnimations: 'on',
   fontFamily: 'system',
   wallpaper: 'none',
   wallpaperImage: '',
@@ -60,7 +62,7 @@ export function normalizeAppearance(value) {
 }
 
 export function appearanceAttributes(value) {
-  const { accent, textSize, density, corners, contrast, motion, fontFamily, wallpaper } = normalizeAppearance(value)
+  const { accent, textSize, density, corners, contrast, motion, loadingAnimations, fontFamily, wallpaper } = normalizeAppearance(value)
   return {
     'data-app-accent': accent === 'default' ? undefined : 'custom',
     'data-app-text-size': textSize,
@@ -68,6 +70,7 @@ export function appearanceAttributes(value) {
     'data-app-corners': corners,
     'data-app-contrast': contrast,
     'data-app-motion': motion,
+    'data-app-loading-animations': loadingAnimations,
     'data-app-font': fontFamily,
     'data-app-wallpaper': wallpaper,
   }

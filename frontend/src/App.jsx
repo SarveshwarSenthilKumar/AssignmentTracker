@@ -87,8 +87,9 @@ import { cn } from './lib/utils'
 import { useAuth } from './contexts/AuthContext'
 import Auth from './components/Auth'
 import LandingPage from './components/LandingPage'
+import LoadingStatus from './components/LoadingStatus'
 
-function deferred(load, fallback = <p className="py-4 text-center" role="status">Loading...</p>) {
+function deferred(load, fallback = <LoadingStatus className="py-4" />) {
   const Feature = lazy(load)
   return function DeferredFeature(props) {
     return <Suspense fallback={fallback}>
@@ -122,9 +123,7 @@ const PlatformTutorial = deferred(() => import('./components/PlatformTutorial'))
 const DocumentLibrary = deferred(() => import('./components/DocumentLibrary'))
 const loadDocumentEditor = () => import('./components/DocumentEditor')
 const DocumentEditor = deferred(loadDocumentEditor,
-  <div className="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-slate-950 text-white" role="status">
-    <Loader2 className="animate-spin" aria-hidden="true" /> Opening document…
-  </div>
+  <LoadingStatus className="fixed inset-0 z-50 bg-slate-950 text-white" label="Opening document…" />
 )
 const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
 
@@ -1919,9 +1918,7 @@ function App({onFaviconPage, currentHash}) {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="animate-spin text-primary-500" size={40} />
-      </div>
+      <LoadingStatus className="min-h-screen" label="Opening workspace…" />
     )
   }
 
@@ -2356,9 +2353,7 @@ function App({onFaviconPage, currentHash}) {
         }}/>}
         {!loading && user?.showTaskStreaks !== false && <TaskStreaks tasks={todos} showContributionGraph={user?.showTaskContributionGraph !== false}/>}
         {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="animate-spin text-primary-500" size={40} />
-          </div>
+          <LoadingStatus className="py-12" label="Loading tasks…" />
         ) : filteredTodos.length === 0 && (!boardFolder?.stages?.length || taskSearchTerms.length > 0) ? (
           <div className="text-center py-12">
             <FileText size={34} className="mx-auto mb-4 text-slate-400"/>

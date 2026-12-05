@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Palette } from 'lucide-react'
 import './components/FaviconColorDialog.css'
 import App from './App.jsx'
+import LoadingStatus from './components/LoadingStatus'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
 import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, isPageFaviconDisabled, setPageFaviconDisabled, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
@@ -98,7 +99,7 @@ function Root() {
     content=<AuthProvider><App onFaviconPage={setFaviconPage} currentHash={hash}/></AuthProvider>
   }
   return <>
-    <React.Suspense fallback={<p className="py-4 text-center" role="status">Loading...</p>}>{content}</React.Suspense>
+    <React.Suspense fallback={<LoadingStatus className="py-4" />}>{content}</React.Suspense>
     {!brochurePage && !faviconDisabled && createPortal(<button type="button" className="global-tab-color" aria-label="Tab icon color"
       title="Tab icon color" onClick={()=>setColorEditor(route)}><Palette size={18} aria-hidden="true"/></button>,
       fullscreenHost || document.body)}

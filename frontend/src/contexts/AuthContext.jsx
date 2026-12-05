@@ -105,6 +105,12 @@ export const AuthProvider = ({ children }) => {
   const appearanceRevision=useRef(0)
   const aiRevision = useRef(0)
   usePlatformAppearance(user, token, loading)
+  useLayoutEffect(() => {
+    if (!loading) return
+    const root = document.documentElement
+    root.dataset.appLoadingAnimations = normalizeAppearance(cachedAppearance()?.appearance).loadingAnimations
+    return () => { delete root.dataset.appLoadingAnimations }
+  }, [loading])
   setTimeZone(user?.timeZone)
   const updatePreferences = preferences => {
     if(preferences.themeMode!==undefined||preferences.appearance!==undefined)appearanceRevision.current++

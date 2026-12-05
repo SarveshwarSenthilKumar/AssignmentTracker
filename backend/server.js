@@ -113,7 +113,7 @@ const userSchema = new mongoose.Schema({
   themeMode: { type: String, enum: ['dark','light','system'], default: 'dark' },
   appearance: {
     type: new mongoose.Schema({
-      accent: String, textSize: String, density: String, corners: String, contrast: String, motion: String,
+      accent: String, textSize: String, density: String, corners: String, contrast: String, motion: String, loadingAnimations: String,
       fontFamily: String, wallpaper: String, wallpaperImage: String,
     }, { _id: false }),
     default: undefined,
@@ -981,7 +981,8 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
     };
     if (appearance !== null && (
       typeof appearance !== 'object' || Array.isArray(appearance) ||
-      Object.keys(appearance).some(key => !Object.hasOwn(choices, key) && !['accent','fontFamily','wallpaper','wallpaperImage'].includes(key)) ||
+      Object.keys(appearance).some(key => !Object.hasOwn(choices, key) && !['accent','fontFamily','wallpaper','wallpaperImage','loadingAnimations'].includes(key)) ||
+      (appearance.loadingAnimations !== undefined && !['on','off'].includes(appearance.loadingAnimations)) ||
       (appearance.fontFamily !== undefined && !['system','humanist','serif','mono'].includes(appearance.fontFamily)) ||
       (appearance.wallpaper !== undefined && !['none','dusk','tide','paper','custom'].includes(appearance.wallpaper)) ||
       (appearance.wallpaper === 'custom' && (typeof appearance.wallpaperImage !== 'string' ||
@@ -992,6 +993,7 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
     update.appearance = appearance === null ? null : {
       accent: appearance.accent.toLowerCase(),
       fontFamily: appearance.fontFamily ?? 'system',
+      loadingAnimations: appearance.loadingAnimations ?? 'on',
       wallpaper: appearance.wallpaper ?? 'none',
       wallpaperImage: appearance.wallpaper === 'custom' ? appearance.wallpaperImage : '',
       ...Object.fromEntries(Object.keys(choices).map(key => [key, appearance[key]])),
