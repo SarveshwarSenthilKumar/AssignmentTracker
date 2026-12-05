@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download, Moon, Smartphone, Sun, X } from 'lucide-react'
 import LoadingStatus from './LoadingStatus'
-import AppNavigation, { navigationPages } from './AppNavigation'
+import AppNavigation, { defaultNavigationPins, navigationPages } from './AppNavigation'
 import HomePage from './HomePage'
 import CalendarMonth from './CalendarMonth'
 import { defaultWorkspace } from '../lib/workspace'
@@ -28,6 +28,12 @@ const guestHidden = [...navigationPages.map(([route]) => route).filter(route => 
 const normalizeTask = task => ({ ...task, _id:task.id, text:task.title, calendarDate:task.dueDate, calendarAllDay:!!task.dueDate })
 const normalizeEvent = event => ({ ...event, _id:event.id, title:event.title, kind:'appointment', allDay:true, startDate:event.day, endDate:event.day })
 const EMPTY_FOLDERS = []
+const guestPins = [...defaultNavigationPins, 'detective-wall']
+const accountFeatures = {
+  tasks: 'shared task folders and Canvas assignments',
+  calendar: 'Canvas sync, university feeds, and event sharing',
+  'detective-wall': 'account-backed walls and creating tasks directly from pins',
+}
 
 const makeId = () => crypto.randomUUID()
 const titleFrom = form => String(new FormData(form).get('title') || '').trim()
@@ -93,11 +99,12 @@ function GuestTasks({ tasks, add, patch, remove, focusedTaskId }) {
   </>
 }
 
-function GuestCalendar({ tasks, events, add, remove }) {
+function GuestCalendar({ tasks, events, add, patch, remove }) {
   const [day, setDay] = useState(() => calendarDay(new Date()))
   const [month, setMonth] = useState(day)
+  const [editing, setEditing] = useState(null)
   const filtered = calendarItems(tasks.map(normalizeTask), events.map(normalizeEvent))
-  function planDay(date) { setDay(date); setMonth(date) }
+  function planDay(date) { setDay(date); setMonth(date); setEditing(null) }
   const itemButton = (item, compact, date) => <button key={item.id} type="button" className={`calendar-item source-${item.source}`} onClick={() => planDay(date)}>
     <i /><span><strong>{item.kind === 'deadline' ? 'Due: ' : item.source === 'planned' ? 'Do on: ' : ''}{item.title}</strong></span>
   </button>
@@ -125,7 +132,25 @@ function GuestCalendar({ tasks, events, add, remove }) {
     <ul className="guest-list">
       {matchingTasks.map(task => <li key={task.id}><div className="guest-list-copy"><strong>{task.title}</strong>
         <span>{[task.dueDate === day && 'Due', task.scheduledDate === day && 'Work session'].filter(Boolean).join(' · ')}</span></div></li>)}
-      {matchingEvents.map(event => <li key={event.id}><strong>{event.title}</strong><button type="button" aria-label={'Remove ' + event.title} onClick={() => remove(event.id)}><X size={17} aria-hidden="true" /></button></li>)}
+      {matchingEvents.map(event => <li key={event.id}>
+        <strong>{event.title}</strong>
+        <button type="button" aria-expanded={editing === event.id} aria-label={'Edit ' + event.title}
+          onClick={() => setEditing(previous => previous === event.id ? null : event.id)}>Edit</button>
+        <button type="button" aria-label={'Remove ' + event.title} onClick={() => remove(event.id)}><X size={17} aria-hidden="true" /></button>
+        {editing === event.id && <form className="guest-entry guest-edit-task" onSubmit={submit => {
+          submit.preventDefault()
+          const form = submit.currentTarget
+          const title = titleFrom(form)
+          if (!title) return
+          const date = new FormData(form).get('day')
+          patch(event.id, { title, day:date })
+          planDay(date)
+        }}>
+          <label>Event title<input name="title" maxLength={160} defaultValue={event.title} required /></label>
+          <label>Date<input type="date" name="day" defaultValue={event.day} required /></label>
+          <button type="submit">Save changes</button>
+        </form>}
+      </li>)}
     </ul>
     {!matchingTasks.length && !matchingEvents.length && <p>No items on this day.</p>}
     </aside></div>
@@ -315,13 +340,14 @@ export default function GuestWorkspace({ hash }) {
 
   return <div className="platform-viewport min-h-screen py-8 px-4">
     <main className="app-shell w-full max-w-[1440px] mx-auto">
-      <AppNavigation page={view === 'notes' ? 'documents' : view} user={{ username:'Guest' }} hiddenFeatures={guestHidden} guest />
+      <AppNavigation page={view === 'notes' ? 'documents' : view} user={{ username:'Guest' }} hiddenFeatures={guestHidden} profilePins={guestPins} guest />
       <div className="guest-platform-status">
         <p>Guest workspace · Saved in this browser</p>{actions}
       </div>
       {(error || storageError) && <div role="alert" className="guest-error">{storageError || error}{error && <button type="button" onClick={() => setError('')}>Dismiss</button>}</div>}
       {view !== 'home' && <div className={'platform-page-title' + (view === 'documents' ? ' documents-page-title' : '')}>
         <div className="platform-page-title-row"><h1>{views[view]}</h1></div>
+        {accountFeatures[view] && <p className="guest-feature-access"><a href="#/signin">Sign in</a> for {accountFeatures[view]}.</p>}
       </div>}
       {view === 'home' && <HomePage user={{ id:'local-guest-workspace' }} hiddenFeatures={guestHidden} localEntries={events}
         tasks={tasks} documents={files} folders={EMPTY_FOLDERS} onNavigate={navigate} onOpenTask={openTask}
@@ -350,7 +376,7 @@ export default function GuestWorkspace({ hash }) {
           onUpload={() => upload.current?.click()} onOpen={openPdf} keyboardEnabled={!modal} />
       </Suspense>}
       {view === 'detective-wall' && <section className="detective-lobby"><div className="detective-intro"><div>
-        <h2>Follow the threads</h2><p>Pin ideas, collect evidence, and connect the threads on a wall saved to this browser.</p>
+        <h2>Follow the threads</h2><p>Add notes and photos, connect the pins, or export a backup. Your wall is saved in this browser.</p>
         <button type="button" onClick={openWall}>Open wall</button>
       </div></div></section>}
       <input type="file" accept=".pdf,application/pdf" ref={upload} hidden onChange={event => { openUpload(event.target.files?.[0]); event.target.value = '' }} />

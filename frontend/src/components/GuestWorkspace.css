@@ -15,3 +15,5 @@
 .guest-tool-loading { min-height:100%; display:flex; flex-wrap:wrap; align-content:center; align-items:center; justify-content:center; gap:12px; padding:16px; }
 .guest-tool-loading button { padding:8px; border:1px solid var(--border); border-radius:7px; }
 .guest-list .guest-edit-task { flex:0 0 100%; margin:4px 0 2px; }
+
+.guest-feature-access a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
