@@ -151,7 +151,7 @@ export default function LandingPage() {
       <nav aria-label="Landing page">
         <button type="button" onClick={() => reveal(features)}>How it works</button>
         <button type="button" onClick={() => reveal(demos)}>Try the tools</button>
-        <a href="#/brochure">Live demo</a>
+        <a href="#/brochure">Full brochure</a>
         {!isAuthenticated && !loading && <a href="#/signin">Sign in</a>}
         <button className="landing-theme-toggle" type="button" aria-label={themeAction} title={themeAction} onClick={toggleTheme}>
           <ThemeIcon size={17} aria-hidden="true" />
@@ -199,7 +199,7 @@ export default function LandingPage() {
     </main>
     <footer className="landing-footer landing-width">
       <span>AssignmentTracker</span>
-      <nav aria-label="Footer"><a href="#/brochure">Live demo</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a></nav>
+      <nav aria-label="Footer"><a href="#/brochure">Full brochure</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a></nav>
     </footer>
   </div>
 }
