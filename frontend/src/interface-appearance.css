@@ -227,3 +227,10 @@ html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) .loadi
 [role="timer"] {
   font-variant-numeric: tabular-nums;
 }
+
+.landing-hero h1,
+.brochure-hero h1,
+.auth-access h1,
+.platform-page-title h1 {
+  text-wrap: balance;
+}
