@@ -234,3 +234,12 @@ html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) .loadi
 .platform-page-title h1 {
   text-wrap: balance;
 }
+
+@media (pointer: coarse) {
+  .app-navigation .an-mobile-toggle,
+  .app-navigation .an-global-search,
+  .app-navigation .an-avatar-trigger {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
