@@ -151,8 +151,19 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
     setNotice({ text: 'Library refreshed.' })
   })
   const toggleStar = file => run(async () => {
-    const { starred } = await request(`/api/pdfs/${file._id}/star`, 'PUT', { starred: !file.starred })
-    onDocumentsChange(previous => previous.map(item => item._id === file._id ? { ...item, starred } : item))
+    const original = !!file.starred
+    const apply = starred => onDocumentsChange(previous => previous.map(item => item._id === file._id ? { ...item, starred } : item))
+    apply(!original)
+    let starred
+    try {
+      const result = await request(`/api/pdfs/${file._id}/star`, 'PUT', { starred: !original })
+      if (typeof result.starred !== 'boolean') throw new Error('The server did not confirm the star change.')
+      starred = result.starred
+      apply(starred)
+    } catch (error) {
+      apply(original)
+      throw error
+    }
     if (inStarred && !starred) setSelected(previous => {
       const next = new Set(previous)
       next.delete(file._id)

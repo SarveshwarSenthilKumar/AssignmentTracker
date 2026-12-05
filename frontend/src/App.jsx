@@ -781,9 +781,24 @@ function App({onFaviconPage, currentHash}) {
   }
 
   const updateTodoStatus = async (id, newStatus) => {
-    if(statusUpdateLocks.current.has(id)||deletingTaskIds.current.has(id))return
+    if(statusUpdateLocks.current.has(id)||deletingTaskIds.current.has(id)||reorderLock.current)return
+    const task = todos.find(item => item._id === id)
+    if (!task) return
+    const stage = taskStages(taskFolder(task, folders), columnNames).find(item => item.id === newStatus)
+    const original = { status: task.status, stageId: task.stageId, completedAt: task.completedAt }
+    const optimistic = stage && {
+      status: stage.complete ? 'completed' : newStatus === 'todo' ? 'todo' : 'in-progress',
+      stageId: stage.id.startsWith('stage-') ? stage.id : null,
+      completedAt: stage.complete ? task.completedAt || new Date().toISOString() : null,
+    }
+    const updateStatusFields = fields => {
+      const update = item => item?._id === id ? { ...item, ...fields } : item
+      setTodos(previous => previous.map(update))
+      setSelectedTask(update)
+    }
     statusUpdateLocks.current.add(id)
     setUpdatingStatusIds(previous=>new Set([...previous,id]))
+    if (optimistic) updateStatusFields(optimistic)
     try {
       const response = await fetch(`/api/todos/${id}`, {
         method: 'PUT',
@@ -795,18 +810,13 @@ function App({onFaviconPage, currentHash}) {
       })
       if (!response.ok) {
         const errorData = await readApiJson(response).catch(() => ({}))
-        const errorMessage = errorData.message || errorData.error || 'Failed to update todo'
-        if (errorMessage === 'Invalid or expired token') {
-          logout()
-          return
-        }
-        throw new Error(errorMessage)
+        throw new Error(errorData.message || errorData.error || 'Failed to update todo')
       }
       const updatedTodo = await readApiJson(response)
-      setTodos(previous=>previous.map(t => t._id === id ? {...t,...updatedTodo} : t))
-      setSelectedTask(previous=>previous?._id===id?{...previous,...updatedTodo}:previous)
-
+      if (updatedTodo._id !== id || !updatedTodo.status) throw new Error('The server did not confirm the task update.')
+      updateStatusFields({ status: updatedTodo.status, stageId: updatedTodo.stageId, completedAt: updatedTodo.completedAt })
     } catch (err) {
+      if (optimistic) updateStatusFields(original)
       if (err.message === 'Invalid or expired token') {
         logout()
       } else {
@@ -832,7 +842,7 @@ function App({onFaviconPage, currentHash}) {
 
   })
   const reorderTasks=async(moving,target,status,position)=>{
-    if(reorderLock.current||sortSaveLock.current||moving._id===target?._id)return
+    if(reorderLock.current||sortSaveLock.current||statusUpdateLocks.current.size||moving._id===target?._id)return
     const destination = !boardFolder && status === moving.status ? taskStageId(moving) : status
     const stage = taskStages(taskFolder(moving, folders), columnNames).find(item => item.id === destination)
     if (!stage) return

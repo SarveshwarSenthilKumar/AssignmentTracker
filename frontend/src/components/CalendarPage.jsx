@@ -124,12 +124,24 @@ export default function CalendarPage({ gridOnly = false, initialDate, onSimplify
     return()=>controller.abort()
   },[token])
   const toggleInterest=item=>run(async()=>{
-    const ids=await request('/api/calendar-interests',{
-      method:'PUT',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({id:item.id,interested:!interestedIds.has(item.id)})
-    })
-    if(!Array.isArray(ids))throw new Error('Could not save your event interest.')
-    setInterestedIds(new Set(ids))
+    if (!interestedIds) return
+    const original = interestedIds
+    const interested = !original.has(item.id)
+    const next = new Set(original)
+    if (interested) next.add(item.id)
+    else next.delete(item.id)
+    setInterestedIds(next)
+    try {
+      const ids = await request('/api/calendar-interests', {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ id:item.id, interested })
+      })
+      if (!Array.isArray(ids)) throw new Error('Could not save your event interest.')
+      setInterestedIds(current => current === next ? new Set(ids) : current)
+    } catch (error) {
+      setInterestedIds(current => current === next ? original : current)
+      throw error
+    }
   })
   useEffect(()=>{
     const controller=new AbortController();setLoading(true);setError('')
@@ -201,7 +213,22 @@ export default function CalendarPage({ gridOnly = false, initialDate, onSimplify
     run(async()=>{await request(`/api/calendar-series/${entry.seriesId}`,{method:'DELETE'});setEntries(previous=>previous.filter(item=>item.seriesId!==entry.seriesId));setSelectedId(null);setDraft(null);setNotice('Meeting series deleted. Use Undo to restore it.')})
   }
   const remove=async entry=>{if(!await confirmation.ask(`Delete “${entry.title}” from your personal calendar? You can restore it with Undo.`,'Delete entry'))return;run(async()=>{await request(`/api/calendar-entries/${entry._id}`,{method:'DELETE'});setEntries(prev=>prev.filter(item=>item._id!==entry._id));setSelectedId(null);setDraft(null);setNotice('Calendar entry deleted.')})}
-  const toggleDone=entry=>run(async()=>{const result=await request(`/api/calendar-entries/${entry._id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(entryPayload({...entryDraft(selectedDay,entry.kind,entry),done:!entry.done}))});setEntries(prev=>prev.map(item=>item._id===entry._id?result:item))})
+  const toggleDone = entry => run(async () => {
+    const done = !entry.done
+    const apply = value => setEntries(previous => previous.map(item => item._id === entry._id ? { ...item, done: value } : item))
+    apply(done)
+    try {
+      const result = await request(`/api/calendar-entries/${entry._id}`, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(entryPayload({ ...entryDraft(selectedDay, entry.kind, entry), done }))
+      })
+      if (result._id !== entry._id || typeof result.done !== 'boolean') throw new Error('Could not confirm the calendar update.')
+      apply(result.done)
+    } catch (error) {
+      apply(entry.done)
+      throw error
+    }
+  })
   const removeExternal=item=>run(async()=>{await changeVisibility('hide',item.id);setSelectedId(null);setNotice('Only the selected event was removed. Similar events were kept. Use Undo to restore it.')})
   useShortcuts('Calendar',{...(!gridOnly&&{'calendar-new':()=>openForm(),'calendar-marker':()=>openForm('marker')}),'calendar-today':showToday,'calendar-prev':()=>navigate(-1),'calendar-next':()=>navigate(1),'calendar-search':()=>search.current?.focus(),'calendar-dismiss':()=>{setDraft(null);setSelectedId(null);setShowGridDetails(false)}},keyboardEnabled&&!loading&&!busy&&!attachmentBusy&&!confirmation.pending)
   useEffect(()=>()=>{if(detailsScroll.current!==null)cancelAnimationFrame(detailsScroll.current)},[])

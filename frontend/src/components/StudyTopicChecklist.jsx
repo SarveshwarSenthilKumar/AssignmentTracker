@@ -3,36 +3,31 @@ import { Plus } from 'lucide-react'
 import PaginatedList from './ListPagination'
 import { studyRequest } from '../lib/study'
 
-export default function StudyTopicChecklist({ topics, token, onSaved, loading }) {
+export default function StudyTopicChecklist({ topics, token, onSaved, onToggle, loading, busy }) {
   const id = useId()
   const [title, setTitle] = useState('')
-  const [pending, setPending] = useState(null)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const requestLock = useRef(false)
   const studied = topics.filter(topic => topic.studied).length
 
-  const save = async (key, path, method, fields) => {
-    if (requestLock.current) return false
-    requestLock.current = true
-    setPending(key)
-    setError('')
-    try {
-      const topic = await studyRequest(token, path, { method, body: JSON.stringify(fields) })
-      onSaved(topic)
-      return true
-    } catch (failure) {
-      setError(failure.message)
-      return false
-    } finally {
-      requestLock.current = false
-      setPending(null)
-    }
-  }
-
-  const addTopic = async event => {
+  async function addTopic(event) {
     event.preventDefault()
     const name = title.trim()
-    if (name && await save('new', '', 'POST', { title: name, kind: 'topic' })) setTitle('')
+    if (!name || busy || requestLock.current) return
+    requestLock.current = true
+    setPending(true)
+    setError('')
+    try {
+      const topic = await studyRequest(token, '', { method:'POST', body:JSON.stringify({ title:name, kind:'topic' }) })
+      onSaved(topic)
+      setTitle('')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      requestLock.current = false
+      setPending(false)
+    }
   }
 
   return (
@@ -43,9 +38,9 @@ export default function StudyTopicChecklist({ topics, token, onSaved, loading })
       </header>
       <form onSubmit={addTopic}>
         <input aria-label="Study topic" placeholder="Add a topic to study" value={title}
-          maxLength={500} readOnly={pending === 'new'} onChange={event => setTitle(event.target.value)} />
-        <button type="submit" disabled={pending !== null || !title.trim()}>
-          <Plus size={16} aria-hidden="true" />{pending === 'new' ? 'Adding…' : 'Add topic'}
+          maxLength={500} readOnly={pending} onChange={event => setTitle(event.target.value)} />
+        <button type="submit" disabled={pending || busy || !title.trim()}>
+          <Plus size={16} aria-hidden="true" />{pending ? 'Adding…' : 'Add topic'}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -53,9 +48,9 @@ export default function StudyTopicChecklist({ topics, token, onSaved, loading })
         <PaginatedList items={topics} label="Study checklist" as="li" pageSize={15}>
           {topic => <li key={topic._id}>
             <label>
-              <input type="checkbox" checked={!!topic.studied} aria-disabled={pending !== null}
+              <input type="checkbox" checked={!!topic.studied} aria-disabled={pending || busy}
                 onChange={event => {
-                  if (!requestLock.current) save(topic._id, `/${topic._id}`, 'PATCH', { studied: event.target.checked })
+                  if (!requestLock.current && !busy) onToggle(topic, event.target.checked)
                 }} />
               <span className={topic.studied ? 'is-studied' : undefined}>{topic.title}</span>
             </label>
