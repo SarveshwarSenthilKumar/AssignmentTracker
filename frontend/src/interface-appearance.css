@@ -219,3 +219,11 @@ html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) .loadi
 @media (prefers-reduced-motion: reduce) {
   .loading-skeleton-shapes { animation: none !important; }
 }
+
+.signup-referrals-heading,
+.study-phone-status time,
+.calendar-panel-heading span,
+.library-table time,
+[role="timer"] {
+  font-variant-numeric: tabular-nums;
+}
