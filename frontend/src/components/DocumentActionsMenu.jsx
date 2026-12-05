@@ -32,9 +32,11 @@ export default function DocumentActionsMenu({ name, label, children }) {
     <button ref={trigger} type="button" aria-label={label || `More actions for ${name}`} aria-expanded={!!position} aria-controls={position ? id : undefined}
       onClick={() => {
         const bounds = trigger.current.getBoundingClientRect()
+        const top = Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - 390))
         setPosition(previous => previous ? null : {
           right: Math.max(8, Math.min(window.innerWidth - bounds.right, window.innerWidth - 248)),
-          top: Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - 390))
+          top,
+          maxHeight: Math.max(0, window.innerHeight - top - 8),
         })
       }}><MoreHorizontal size={17}/><span>{label || 'More'}</span></button>
     {position && createPortal(<div ref={panel} id={id} className="document-actions-menu" role="group" aria-label={`Actions for ${name}`}
