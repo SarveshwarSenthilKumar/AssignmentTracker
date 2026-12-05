@@ -9,8 +9,7 @@ import './LandingPage.css'
 import './LandingStory.css'
 import './LandingLabPreview.css'
 import './LandingTheme.css'
-import './LandingExperience.css'
-import LandingUseCases from './LandingUseCases'
+import LandingMotionBackdrop, { movePreviewLight, resetPreviewLight, useLandingMotion } from './LandingMotion'
 
 const themeStorageKey = 'assignmenttracker:landing-theme'
 
@@ -38,7 +37,7 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
           <button type="button" aria-pressed={day === 'Wednesday'} onClick={showWednesday}>Wednesday</button>
           <button type="button" aria-pressed={day === 'Friday'} onClick={() => setDay('Friday')}>Friday</button>
         </div>
-        <ol className="lab-agenda" aria-label={day + ' agenda'}>
+        <ol key={day} className="lab-agenda" aria-label={day + ' agenda'}>
           {day === 'Wednesday' ? <>
             <li><span>10:30 AM</span><strong>{scenario.lecture}</strong></li>
             <li className="lab-work-row"><span>11:15 AM</span>
@@ -73,28 +72,6 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
   </section>
 }
 
-function OrbitArtwork() {
-  function trackPointer(event) {
-    if (event.pointerType !== 'mouse') return
-    const layer = event.currentTarget
-    const bounds = layer.getBoundingClientRect()
-    layer.style.setProperty('--orbit-x', ((event.clientX - bounds.left) / bounds.width - .5) * 28 + 'deg')
-    layer.style.setProperty('--orbit-y', ((event.clientY - bounds.top) / bounds.height - .5) * -22 + 'deg')
-  }
-
-  function resetPointer(event) {
-    event.currentTarget.style.removeProperty('--orbit-x')
-    event.currentTarget.style.removeProperty('--orbit-y')
-  }
-
-  return <div aria-hidden="true" className="landing-orbit-scene" onPointerMove={trackPointer} onPointerLeave={resetPointer}>
-    <div className="landing-orbit-camera"><div className="landing-orbit-object">
-      <i className="landing-orbit-ring" /><i className="landing-orbit-ring" /><i className="landing-orbit-ring" />
-      <i className="landing-orbit-ring" /><i className="landing-orbit-ring" /><i className="landing-orbit-core" />
-    </div></div>
-  </div>
-}
-
 export default function LandingPage() {
   useDocumentTabTitle('AssignmentTracker | From deadline to study plan')
   const { isAuthenticated, loading } = useAuth()
@@ -103,10 +80,10 @@ export default function LandingPage() {
   const [scenario] = useState(chooseLandingScenario)
   const [theme, setTheme] = useState(readLandingTheme)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
+  const landing = useRef(null)
+  useLandingMotion(landing)
   const features = useRef(null)
   const demos = useRef(null)
-  const catalog = useRef(null)
-  const [catalogCategory, setCatalogCategory] = useState('workspace')
   const preview = useRef(null)
   const workBlock = useRef(null)
   const [day, setDay] = useState('Wednesday')
@@ -125,15 +102,6 @@ export default function LandingPage() {
     reveal(preview, workBlock)
   }
 
-  function exploreWorkflow(target, workflow) {
-    if (target === 'week') trySampleWeek()
-    else if (target === 'pdf') reveal(demos)
-    else {
-      setCatalogCategory(workflow === 'group' ? 'sharing' : 'career')
-      reveal(catalog)
-    }
-  }
-
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
     setTheme(next)
@@ -143,7 +111,7 @@ export default function LandingPage() {
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   const themeAction = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
 
-  return <div className="landing-page marketing-home" data-landing-theme={theme}>
+  return <div ref={landing} className="landing-page marketing-home" data-landing-theme={theme}>
     <header className="landing-nav landing-width">
       <a className="landing-brand" href="#/landing"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
@@ -159,37 +127,31 @@ export default function LandingPage() {
     </header>
     <main>
       <section className="landing-hero landing-width" aria-labelledby="landing-title">
-        <OrbitArtwork />
         <div className="landing-hero-copy">
-          <p className="home-product-label">Assignment planning &amp; study tools</p>
           <h1 id="landing-title">Your {scenario.assignment} is due Friday. <span>When will you work on it?</span></h1>
-          <p>See what’s due from Canvas, put a work block between classes, and keep the source PDF where you’ll actually use it.</p>
+          <p>Bring in your Canvas deadlines, find time between classes, and keep the PDF beside your work.</p>
           <div className="landing-hero-actions">
             <button className="landing-button" type="button" onClick={trySampleWeek}>
               Try a sample week <CalendarDays size={17} aria-hidden="true" />
             </button>
             {!loading && <a className="landing-secondary" href={accountHref}>{accountLabel} <ArrowRight size={16} aria-hidden="true" /></a>}
-
+            <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor</button>
           </div>
         </div>
-        <div ref={preview} tabIndex={-1} className="landing-lab-preview-position">
+        <div ref={preview} tabIndex={-1} className="landing-lab-preview-position"
+          onPointerMove={movePreviewLight} onPointerLeave={resetPreviewLight}>
+          <LandingMotionBackdrop />
           <SampleWeekPreview scenario={scenario} workBlock={workBlock} day={day} setDay={setDay} workOpen={workOpen} setWorkOpen={setWorkOpen} />
         </div>
       </section>
 
-      <div className="home-quick-links landing-width" aria-label="Try a product feature">
-        <button type="button" onClick={trySampleWeek}>Plan a work session <ArrowRight size={16} aria-hidden="true" /></button>
-        <button type="button" onClick={() => reveal(demos)}>Open the PDF editor <ArrowRight size={16} aria-hidden="true" /></button>
-        <button type="button" onClick={() => { setCatalogCategory('study'); reveal(catalog) }}>Explore study tools <ArrowRight size={16} aria-hidden="true" /></button>
-      </div>
-      <LandingUseCases onExplore={exploreWorkflow} />
       <LandingProductDemos sectionRef={demos} theme={theme} />
       <LandingStory features={features} scenario={scenario} />
-      <FeatureExplorer sectionRef={catalog} category={catalogCategory} onCategoryChange={setCatalogCategory} />
+      <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
         <div>
-          <h2 id="landing-cta">What’s due next?</h2>
-          <p>Add one assignment, pick a time to start, and drop in the file you’ll need. That’s enough to get your first week going.</p>
+          <h2 id="landing-cta">Start with your next deadline.</h2>
+          <p>Add an assignment, schedule time to work on it, and keep the files and notes you need close by.</p>
         </div>
         {!loading && <a className="landing-button" href={accountHref}>{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
       </section>

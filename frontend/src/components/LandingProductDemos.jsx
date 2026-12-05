@@ -20,12 +20,13 @@ function StudyPhonePreview() {
   </aside>
 }
 
-export function FeatureExplorer({ sectionRef, category, onCategoryChange }) {
+export function FeatureExplorer() {
+  const [category, setCategory] = useState('workspace')
   const section = brochureSections.find(item => item.id === category)
-  return <section ref={sectionRef} tabIndex={-1} className="landing-width product-demos product-demo-explorer" aria-labelledby="landing-explorer-title">
+  return <section className="landing-width product-demos product-demo-explorer" aria-labelledby="landing-explorer-title">
     <div className="product-demo-explorer-head">
       <h3 id="landing-explorer-title">Explore the full toolkit</h3>
-      <label>Category <select value={category} onChange={event => onCategoryChange(event.target.value)}>
+      <label>Category <select value={category} onChange={event => setCategory(event.target.value)}>
         {brochureSections.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
       </select></label>
     </div>
