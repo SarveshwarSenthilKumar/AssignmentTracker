@@ -183,6 +183,7 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
   </div>
   const documentMenu=menu('document','Document',FileText,<>
     {action(Download,doc.downloading?'Exporting…':'Download annotated PDF',()=>doc.onDownload('pdf'),{disabled:doc.downloading,detail:'Include the current text boxes, ink, and inserts'})}
+    {doc.onCarryover&&action(Copy,'Keep a copy for my workspace',doc.onCarryover,{disabled:doc.downloading,detail:'Save a PDF copy in this tab to import after signing in'})}
     {action(Download,'Download without annotations',()=>doc.onDownload('pdf-without-annotations'),{disabled:doc.downloading,detail:'Download the current PDF pages without editor ink, text, sticky notes, or inserts'})}
     {doc.exportImage&&action(Download,'Download edited PNG',doc.onDownload,{disabled:doc.downloading})}
     {doc.onCopyWithAnnotations&&action(Copy,'Create copy with annotations',doc.onCopyWithAnnotations,{disabled:doc.copying||pages.busy,detail:'Keep editable ink, text, sticky notes, and inserts in a separate document'})}

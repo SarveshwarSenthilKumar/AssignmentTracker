@@ -3,13 +3,17 @@ import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, 
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import { useAuth } from '../contexts/AuthContext'
 import LandingStory from './LandingStory'
+import LandingWeekCube from './LandingWeekCube'
+import LandingDetectiveDemo from './LandingDetectiveDemo'
+import { emitLandingEvent, readLandingVariant, useLandingMeasurement } from './landingMeasurement'
 import LandingProductDemos, { FeatureExplorer } from './LandingProductDemos'
-import { chooseLandingScenario, rememberLandingScenario } from '../lib/landingScenarios'
+import { chooseLandingScenario, landingScenarios, readSamplePlan, rememberLandingScenario, rememberSamplePlan } from '../lib/landingScenarios'
 import './LandingPage.css'
 import './LandingStory.css'
 import './LandingLabPreview.css'
 import './LandingTheme.css'
 import LandingMotionBackdrop, { movePreviewLight, resetPreviewLight, useLandingMotion } from './LandingMotion'
+import './LandingBlueprint.css'
 
 const themeStorageKey = 'assignmenttracker:landing-theme'
 
@@ -21,8 +25,9 @@ function readLandingTheme() {
   }
 }
 
-function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWorkOpen }) {
-  const [packetOpen, setPacketOpen] = useState(false)
+function SampleWeekPreview({ scenario, onCourse, planned, onPlan, workBlock, day, setDay, workOpen, setWorkOpen }) {
+  const [packetCourse, setPacketCourse] = useState(null)
+  const packetOpen = packetCourse === scenario.id
 
   function showWednesday() {
     setDay('Wednesday')
@@ -30,7 +35,11 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
   }
 
   return <section className="lab-preview" aria-label="Interactive sample workspace">
-    <div className="lab-preview-top"><Layers size={17} aria-hidden="true" /><strong>{scenario.course}</strong><span>Sample workspace</span></div>
+    <div className="lab-preview-top"><Layers size={17} aria-hidden="true" />
+      <label><span className="sr-only">Sample course</span><select value={scenario.id} onChange={event => onCourse(event.target.value)}>
+        {landingScenarios.map(course => <option key={course.id} value={course.id}>{course.course}</option>)}
+      </select></label><span>Sample workspace</span></div>
+    <LandingWeekCube scenario={scenario} planned={planned} onPlan={onPlan} />
     <div className="lab-preview-body">
       <div className="lab-schedule">
         <div className="lab-week" role="group" aria-label="Choose a day">
@@ -41,8 +50,8 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
           {day === 'Wednesday' ? <>
             <li><span>10:30 AM</span><strong>{scenario.lecture}</strong></li>
             <li className="lab-work-row"><span>11:15 AM</span>
-              <button ref={workBlock} type="button" aria-expanded={workOpen} aria-controls="lab-session-plan" onClick={() => setWorkOpen(open => !open)}>
-                <strong>{scenario.work}</strong><small><Clock size={13} aria-hidden="true" /> 45 min</small>
+              <button ref={workBlock} type="button" aria-expanded={workOpen} aria-controls="lab-session-plan" onClick={() => planned ? setWorkOpen(open => !open) : onPlan()}>
+                <strong>{planned ? scenario.work : 'Schedule work'}</strong><small><Clock size={13} aria-hidden="true" /> 45 min</small>
               </button>
             </li>
             <li><span>12:00 PM</span><strong>Statistics class</strong></li>
@@ -55,7 +64,7 @@ function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWork
       </div>
       <aside className="lab-preview-files" aria-label="Related documents">
         <h3>Assignment files</h3>
-        <button type="button" className="lab-packet-button" aria-expanded={packetOpen} aria-controls="lab-packet-preview" onClick={() => setPacketOpen(open => !open)}>
+        <button type="button" className="lab-packet-button" aria-expanded={packetOpen} aria-controls="lab-packet-preview" data-landing-interaction="open_packet" onClick={() => setPacketCourse(packetOpen ? null : scenario.id)}>
           <FileText size={18} aria-hidden="true" />
           <span><strong>{scenario.source}</strong><small>{packetOpen ? 'Close preview' : 'Open sample packet'}</small></span>
         </button>
@@ -76,12 +85,16 @@ export default function LandingPage() {
   useDocumentTabTitle('AssignmentTracker | From deadline to study plan')
   const { isAuthenticated, loading } = useAuth()
   const accountHref = isAuthenticated ? '#/home' : '#/signup'
-  const accountLabel = isAuthenticated ? 'Open workspace' : 'Create an account'
-  const [scenario] = useState(chooseLandingScenario)
+  const accountLabel = isAuthenticated ? 'Open workspace' : 'Start my week'
+  const [scenario, setScenario] = useState(chooseLandingScenario)
+  const [plans, setPlans] = useState(() => Object.fromEntries(landingScenarios.map(course => [course.id, readSamplePlan(course.id)])))
+  const planned = !!plans[scenario.id]
   const [theme, setTheme] = useState(readLandingTheme)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
   const landing = useRef(null)
+  const [variant] = useState(readLandingVariant)
   useLandingMotion(landing)
+  useLandingMeasurement(landing, variant)
   const features = useRef(null)
   const demos = useRef(null)
   const preview = useRef(null)
@@ -96,9 +109,24 @@ export default function LandingPage() {
     focusTarget?.focus({ preventScroll:true })
   }
 
-  function trySampleWeek() {
+  function scheduleSample() {
+    if (!planned) emitLandingEvent('demo_interaction', variant, { action:'schedule_sample' })
+    setPlans(previous => ({ ...previous, [scenario.id]: true }))
+    rememberSamplePlan(scenario.id)
     setDay('Wednesday')
     setWorkOpen(true)
+  }
+
+  function changeCourse(id) {
+    const selected = landingScenarios.find(course => course.id === id)
+    if (!selected) return
+    setScenario(selected)
+    setDay('Wednesday')
+    setWorkOpen(false)
+  }
+
+  function trySampleWeek() {
+    scheduleSample()
     reveal(preview, workBlock)
   }
 
@@ -111,7 +139,13 @@ export default function LandingPage() {
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   const themeAction = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
 
-  return <div ref={landing} className="landing-page marketing-home" data-landing-theme={theme}>
+  return <div ref={landing} className="landing-page marketing-home" data-landing-theme={theme} onClickCapture={event => {
+    const control = event.target.closest?.('[data-landing-interaction], [data-landing-cta]')
+    if (!control) return
+    const interaction = control.dataset.landingInteraction
+    if (interaction) emitLandingEvent('demo_interaction', variant, { action:interaction })
+    else emitLandingEvent('cta_click', variant, { position:control.dataset.landingCta })
+  }}>
     <header className="landing-nav landing-width">
       <a className="landing-brand" href="#/landing"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
       <nav aria-label="Landing page">
@@ -122,38 +156,45 @@ export default function LandingPage() {
         <button className="landing-theme-toggle" type="button" aria-label={themeAction} title={themeAction} onClick={toggleTheme}>
           <ThemeIcon size={17} aria-hidden="true" />
         </button>
-        {!loading && <a className="landing-button landing-button-small" href={accountHref}>{isAuthenticated ? accountLabel : 'Get started'} <ArrowUpRight size={15} aria-hidden="true" /></a>}
+        {!loading && <a className="landing-button landing-button-small" href={accountHref} data-landing-cta="navigation">{accountLabel} <ArrowUpRight size={15} aria-hidden="true" /></a>}
       </nav>
     </header>
     <main>
       <section className="landing-hero landing-width" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-          <h1 id="landing-title">Your {scenario.assignment} is due Friday. <span>When will you work on it?</span></h1>
-          <p>Bring in your Canvas deadlines, find time between classes, and keep the PDF beside your work.</p>
+          <h1 id="landing-title">{variant === 'deadline'
+            ? <>Friday’s deadline. <span>Wednesday’s plan.</span></>
+            : <>Know what’s due. <span>Know when to start.</span></>}</h1>
+          <p>Bring in your Canvas deadlines, find time between classes, and open the source PDF when you sit down to work.</p>
           <div className="landing-hero-actions">
-            <button className="landing-button" type="button" onClick={trySampleWeek}>
-              Try a sample week <CalendarDays size={17} aria-hidden="true" />
-            </button>
-            {!loading && <a className="landing-secondary" href={accountHref}>{accountLabel} <ArrowRight size={16} aria-hidden="true" /></a>}
-            <button className="landing-secondary" type="button" onClick={() => reveal(demos)}>Try the PDF editor</button>
+            {!loading && <a className="landing-button" href={accountHref} data-landing-cta="hero">{accountLabel} <ArrowRight size={16} aria-hidden="true" /></a>}
+            <button className="landing-secondary" type="button" onClick={trySampleWeek}>Try a sample week <CalendarDays size={17} aria-hidden="true" /></button>
           </div>
+          <p className="landing-cta-note">Try a sample assignment before connecting Canvas.</p>
         </div>
         <div ref={preview} tabIndex={-1} className="landing-lab-preview-position"
           onPointerMove={movePreviewLight} onPointerLeave={resetPreviewLight}>
           <LandingMotionBackdrop />
-          <SampleWeekPreview scenario={scenario} workBlock={workBlock} day={day} setDay={setDay} workOpen={workOpen} setWorkOpen={setWorkOpen} />
+          <SampleWeekPreview scenario={scenario} planned={planned} onPlan={scheduleSample} onCourse={changeCourse} workBlock={workBlock} day={day} setDay={setDay} workOpen={workOpen} setWorkOpen={setWorkOpen} />
         </div>
       </section>
 
+      <section className="landing-width landing-recognition" aria-labelledby="landing-recognition-title">
+        <div className="landing-recognition-scene" aria-hidden="true"><span>11:47 PM</span><FileText size={32} /></div>
+        <div><h2 id="landing-recognition-title">You remembered the deadline. Where did you put the source?</h2>
+          <p>The due date’s in Canvas, the PDF is in Downloads, and the plan is still in your head. Give the assignment a time and put the source where you’ll use it.</p>
+        </div>
+      </section>
+      <LandingStory features={features} scenario={scenario} accountHref={accountHref} accountLabel={accountLabel} showAccountAction={!loading} onOpenEditor={() => reveal(demos)} />
       <LandingProductDemos sectionRef={demos} theme={theme} />
-      <LandingStory features={features} scenario={scenario} />
+      <LandingDetectiveDemo />
       <FeatureExplorer />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
         <div>
-          <h2 id="landing-cta">Start with your next deadline.</h2>
-          <p>Add an assignment, schedule time to work on it, and keep the files and notes you need close by.</p>
+          <h2 id="landing-cta">Give your next deadline a plan.</h2>
+          <p>Pick one assignment. Give it a spot in your week and put the file you need beside it.</p>
         </div>
-        {!loading && <a className="landing-button" href={accountHref}>{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
+        {!loading && <a className="landing-button" href={accountHref} data-landing-cta="footer">{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
       </section>
     </main>
     <footer className="landing-footer landing-width">

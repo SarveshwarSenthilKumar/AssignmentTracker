@@ -1,4 +1,4 @@
-const scenarios = [
+export const landingScenarios = [
   {
     id: 'biology', course: 'Biology 204', lecture: 'Biology lecture',
     assignment: 'lab report', work: 'Start lab report',
@@ -51,10 +51,20 @@ const storageKey = 'assignmenttracker:last-landing-scenario'
 export function chooseLandingScenario() {
   let previous
   try { previous = window.sessionStorage.getItem(storageKey) } catch { /* Pick from all subjects. */ }
-  const available = scenarios.filter(scenario => scenario.id !== previous)
+  const available = landingScenarios.filter(scenario => scenario.id !== previous)
   return available[Math.floor(Math.random() * available.length)]
 }
 
 export function rememberLandingScenario(id) {
   try { window.sessionStorage.setItem(storageKey, id) } catch { /* The demo works without browser storage. */ }
+}
+
+export function readSamplePlan(courseId) {
+  try { return window.localStorage.getItem('assignmenttracker:sample-plan:' + courseId) === 'scheduled' }
+  catch { return false }
+}
+
+export function rememberSamplePlan(courseId) {
+  try { window.localStorage.setItem('assignmenttracker:sample-plan:' + courseId, 'scheduled') }
+  catch { /* The sample plan still works for this visit. */ }
 }

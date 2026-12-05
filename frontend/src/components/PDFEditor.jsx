@@ -562,7 +562,7 @@ const PagePreview=memo(function PagePreview({ pdf, pageNumber, items=[], whitebo
 /* ------------------------------------------------------------------ */
 /* Main editor                                                         */
 /* ------------------------------------------------------------------ */
-export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, onMetadataSaved, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage, demoRequest, demoTheme, demoCompanion }) {
+export default function PDFEditor({ pdfId, onClose, token, initialDocument = null, initialLiveDocument = null, openingRequest = null, shareToken = null, shareRevision = null, shareMessage, exportImage = false, onCleanCopy, onMetadataSaved, assistantOpen=false, onToggleAssistant, onAssistantHost, renderFolderNavigation, onTaskCreated, onOpenTutorial, hiddenFeatures, focusPin, focusPage, demoRequest, demoTheme, demoCompanion, demoCarryover }) {
   const { user } = useAuth()
   const aiEnabled = !demoRequest && user?.aiEnabled !== false
   const [showCleanup,setShowCleanup]=useState(false)
@@ -1080,6 +1080,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           return !dirtyRef.current
         }
         if (demoRequest) {
+          await demoRequest(`/api/pdfs/${pdfId}/annotations`, { method:'PUT', snapshot })
           dirtyRef.current = revisionRef.current !== revision
           setSaveStatus(dirtyRef.current ? 'dirty' : 'saved')
           return true
@@ -1113,6 +1114,14 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     return operation
   }, [pdfId, token, shareToken, liveEnabled, liveUrl, updatePaths,rebaseEditHistory,liveInk.accessRevoked,accessDenied,demoRequest])
   flushEditsRef.current = liveEnabled ? saveAnnotations : null
+  useEffect(() => {
+    if (!demoRequest) return
+    return () => {
+      if (dirtyRef.current) void demoRequest(`/api/pdfs/${pdfId}/annotations`, {
+        method:'PUT', snapshot:cleanForSave(pathsRef.current)
+      })
+    }
+  }, [demoRequest, pdfId])
 
   // Autosave 1s after the last change (including deletions)
   useEffect(() => {
@@ -1125,8 +1134,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
   const leave = async (destination) => {
     if (deletingPageRef.current || insertingRef.current || cleanCopyLock.current || metadataSaveLock.current) return false
-    if (demoRequest) { destination(); return true }
-    if (!await confirmation.ask('Leave this document? Any pending annotations will be saved before you leave.', 'Leave document', { required: true })) return false
+    if (!demoRequest && !await confirmation.ask('Leave this document? Any pending annotations will be saved before you leave.', 'Leave document', { required: true })) return false
     commitText()
     if (dirtyRef.current || saveStatus === 'saving') {
       const saved = await saveAnnotations()
@@ -2343,7 +2351,8 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       const originalName = pdfData?.originalName || pdfData?.name || (exportImage ? 'image' : 'document')
       const baseName = originalName.replace(/\.[^.]+$/, '') || 'document'
       const filename = asImage ? `${baseName}-edited.png` : `${baseName}-${withoutAnnotations?'without-annotations':'annotated'}.pdf`
-      await downloadBlob(blob, filename)
+      if (format === 'demo-carryover' && demoCarryover) await demoCarryover(blob)
+      else await downloadBlob(blob, filename)
     } catch (err) {
 
       setActionError(err.message || 'Failed to download PDF')
@@ -3120,7 +3129,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
           canInsert: !!pageBase && pageBase.page === pageNumber && !loading && !inserting && !deletingPage,
         } : null}
         onRuler={()=>{commitText();setRulerGuide(null);setCurrentTool(currentTool==='ruler'?'select':'ruler')}}
-        doc={{whiteboard:isWhiteboard,name:pdfData?.name,onRename:token&&!shareToken&&pdfData?.name?name=>saveDocumentMetadata({name}):null,renameDisabled:savingMetadata||deletingPage||inserting,copiedFromName:pdfData?.copiedFromName,onHistory:demoRequest?null:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
+        doc={{whiteboard:isWhiteboard,name:pdfData?.name,onRename:token&&!shareToken&&pdfData?.name?name=>saveDocumentMetadata({name}):null,renameDisabled:savingMetadata||deletingPage||inserting,copiedFromName:pdfData?.copiedFromName,onHistory:demoRequest?null:()=>setShowHistory(true),onShare:pdfId&&!exportImage&&(token||shareCredential)&&(!shareToken||liveInk.members.some(member=>member.peer===liveInk.self&&['Owner','Admin'].includes(member.role)))?()=>{commitText();setShowShare(true)}:null,exportImage,saveStatus,history:historyCount,onUndo:undo,onRedo:redo,onSave:handleSave,onDownload:handleDownload,onCarryover:demoCarryover?()=>handleDownload('demo-carryover'):null,downloading,onCleanCopy:onCleanCopy?()=>handleDocumentCopy(false):null,onCopyWithAnnotations:onCleanCopy?()=>handleDocumentCopy(true):null,copying:copyingClean,onClose:handleClose,copyParagraphs,onCopyParagraphs:setCopyParagraphs,onCleanup:exportImage||shareToken||!aiEnabled?null:()=>{commitText();setCurrentTool('text');setShowCalculator(false);setShowGraph(false);setShowCleanup(true)}}}
         tools={{autoNumberLines,onAutoNumberLines:()=>setAutoNumberLines(previous=>!previous),autoDashedLines,onAutoDashedLines:()=>setAutoDashedLines(previous=>!previous),autoDottedLines,onAutoDottedLines:()=>setAutoDottedLines(previous=>!previous),lineUndoTimer,onLineUndoTimer:()=>setLineUndoTimer(previous=>!previous),autoStraightLines,onAutoStraightLines:()=>setAutoStraightLines(previous=>!previous),current:currentTool,onTool:tool=>{commitText();setCurrentTool(tool)},color:currentColor,onColor:handleColorChange,colors:COLORS,colorNames:COLOR_NAMES,fontSize,onFontSize:handleFontSizeChange,strokeWidth,onWidth:setStrokeWidth,usePressure,onPressure:()=>setUsePressure(previous=>!previous),eraser:{mode:eraserMode,onMode:setEraserMode,size:eraserSize,onSize:setEraserSize,shape:eraserShape,onShape:setEraserShape,target:eraserTarget,onTarget:setEraserTarget}}}
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:demoTheme ? demoTheme === 'dark' : darkPages,onDark:demoTheme ? undefined : ()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}

@@ -22,9 +22,13 @@ export async function createLocalPdfDemo() {
   pdf.addPage([612, 792])
   const initialDocument = { name: 'Blank page.pdf', originalName: 'Blank page.pdf', pdfData: await pdf.saveAsBase64(), annotations: [] }
   let pdfData = initialDocument.pdfData
+  let savedAnnotations = []
 
-  async function request(path, { method, body } = {}) {
-    if (method === 'PUT' && path.endsWith('/annotations')) return Response.json({})
+  async function request(path, { method, body, snapshot } = {}) {
+    if (method === 'PUT' && path.endsWith('/annotations')) {
+      savedAnnotations = snapshot
+      return Response.json({})
+    }
     try {
       const payload = JSON.parse(body || '{}')
       const source = await PDFDocument.load(pdfData)
@@ -81,11 +85,12 @@ export async function createLocalPdfDemo() {
         throw new Error('This action requires a signed-in workspace.')
       }
       pdfData = await pdf.saveAsBase64()
+      savedAnnotations = annotations
       return Response.json({ pdfData, annotations, numPages: pdf.getPageCount(), firstInsertedPage })
     } catch (error) {
       return Response.json({ message: error.message || 'Could not edit the sample PDF.' }, { status: 400 })
     }
   }
 
-  return { initialDocument, request }
+  return { getDocument: () => ({ ...initialDocument, pdfData, annotations: savedAnnotations }), request }
 }

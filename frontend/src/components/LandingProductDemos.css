@@ -71,3 +71,12 @@
 @media (max-width: 850px) {
   .landing-pdf-demo-dialog .product-demo-phone { display: none; }
 }
+
+.landing-pdf-demo-sidebar { flex: 0 0 min(21vw, 240px); position: relative; }
+.landing-pdf-demo-sidebar .product-demo-phone { width: calc(100% - 24px); }
+.landing-pdf-demo-copy-ready { margin: 12px; padding: 12px; background: var(--surface-raised); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; font-size: .85rem; }
+.landing-pdf-demo-copy-ready p { margin: 0 0 7px; }
+@media (max-width: 850px) {
+  .landing-pdf-demo-sidebar { flex: 0; }
+  .landing-pdf-demo-sidebar:has(.landing-pdf-demo-copy-ready) { position: absolute; top: 0; right: 0; z-index: 5; max-width: min(16rem, 90vw); }
+}

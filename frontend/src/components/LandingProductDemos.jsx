@@ -38,6 +38,7 @@ export function FeatureExplorer() {
 export default function LandingProductDemos({ sectionRef, theme }) {
   const [open, setOpen] = useState(false)
   const dialog = useRef(null)
+  const session = useRef(null)
 
   useLayoutEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal()
@@ -46,13 +47,13 @@ export default function LandingProductDemos({ sectionRef, theme }) {
   return <section ref={sectionRef} tabIndex={-1} className="landing-width product-demos" aria-labelledby="landing-demos-title">
     <header>
       <h2 id="landing-demos-title">Try the PDF editor</h2>
-      <p>Start with a blank page in the same editor you’ll use in the workspace. Changes stay in this demo until you close it.</p>
+      <p>Highlight a line, add a sticky note, or rearrange pages in the same editor you’ll use in your workspace.</p>
     </header>
     <div className="product-demo-editor">
       <div className="product-demo-bar"><FileText size={19} aria-hidden="true" /><strong>Blank page.pdf</strong></div>
       <div className="product-demo-pdf-layout">
         <div className="product-demo-sheet product-demo-launch">
-          <button className="landing-button" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <button className="landing-button" type="button" aria-haspopup="dialog" data-landing-interaction="open_pdf_editor" onClick={() => setOpen(true)}>
             Open the PDF editor <ArrowRight size={17} aria-hidden="true" />
           </button>
         </div>
@@ -61,7 +62,7 @@ export default function LandingProductDemos({ sectionRef, theme }) {
     </div>
     {open && <dialog ref={dialog} className="landing-pdf-demo-dialog" aria-label="Try the PDF editor" onClose={() => setOpen(false)}>
       <Suspense fallback={<LoadingStatus className="landing-pdf-demo-loading" label="Opening the PDF editor…" />}>
-        <LandingPdfDemo theme={theme} onClose={() => dialog.current?.close()} companion={<StudyPhonePreview />} />
+        <LandingPdfDemo session={session} theme={theme} onClose={() => dialog.current?.close()} companion={<StudyPhonePreview />} />
       </Suspense>
     </dialog>}
   </section>
