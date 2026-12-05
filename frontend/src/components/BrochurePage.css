@@ -1,19 +1,7 @@
-.brochure-hero {
-  margin-block: 18px 34px;
-  padding: clamp(28px, 6vw, 76px);
-  border: 1px solid var(--landing-line);
-  border-radius: 20px;
-  background: radial-gradient(ellipse at 85% 0%, #204367, transparent 65%), #10192b;
-}
-.brochure-hero h1 {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 4.75rem);
-  line-height: 1.02;
-  letter-spacing: -.065em;
-  overflow-wrap: anywhere;
-}
-.brochure-hero h1 span { display: block; color: var(--landing-glow); }
-.brochure-hero p { max-width: 52ch; margin-block: 20px; color: var(--landing-muted); }
+.brochure-intro { margin-block: clamp(24px, 4vw, 44px) 24px; }
+.brochure-intro h1 { margin: 0 0 8px; font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.12; font-weight: 750; letter-spacing: -.045em; }
+.brochure-intro p { margin: 0; color: var(--landing-muted); line-height: 1.55; }
+
 .brochure-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .brochure-actions button { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -77,10 +65,10 @@
     overflow: visible;
   }
   .brochure-page .landing-width { width: auto; }
+  .brochure-intro { margin: 0 0 16pt; }
+  .brochure-intro h1 { font-size: 24pt; }
+  .brochure-intro p { display: none; }
   .brochure-page :is(.landing-nav, .landing-footer, .brochure-actions, .brochure-filters, .brochure-empty) { display: none; }
-  .brochure-hero { margin: 0 0 16pt; padding: 0; border: 0; background: none; }
-  .brochure-hero h1 { font-size: 26pt; }
-  .brochure-hero p { margin-block: 8pt; }
   .brochure-catalog { display: block; padding: 0; }
   .brochure-catalog .brochure-category { display: block; padding: 0; margin-bottom: 13pt; background: none; border: 0; }
   .brochure-category h2 { margin-bottom: 4pt; font-size: 14pt; break-after: avoid; }
@@ -98,20 +86,7 @@
     background: radial-gradient(ellipse 680px 525px at 82% 12%, #20274c 0%, transparent 95%),
       radial-gradient(ellipse 640px 440px at 12% 20%, #132e36 0%, transparent 95%), #080b15;
   }
-  .brochure-hero {
-    position: relative;
-    margin: 0;
-    padding: clamp(44px, 7vw, 96px) 0 clamp(30px, 4vw, 58px);
-    border: 0;
-    background: none;
-  }
-  .brochure-hero h1 {
-    font-size: clamp(2.8rem, 8vw, 7.25rem);
-    font-weight: 770;
-    line-height: .94;
-  }
-  .brochure-hero h1 span { display: inline; color: var(--landing-glow); }
-  .brochure-hero p { font-size: clamp(1rem, 2vw, 1.22rem); line-height: 1.65; }
+
 }
 .brochure-page .landing-nav nav .brochure-text-link { display: inline-flex; }
 
@@ -234,10 +209,6 @@
 }
 @media print {
   .brochure-page :is(.brochure-tour, .brochure-join, .brochure-catalog-header button) { display: none; }
-  .brochure-hero h1 { font-size: 0; }
-  .brochure-hero h1 span { display: none; }
-  .brochure-hero h1::before { content: "AssignmentTracker feature brochure"; font-size: 24pt; }
-  .brochure-hero p { display: none; }
   .brochure-catalog-header { margin: 0 0 9pt; }
   .brochure-catalog-header h2 { font-size: 16pt; }
 }

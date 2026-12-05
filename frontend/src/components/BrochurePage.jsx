@@ -16,28 +16,6 @@ function getTheme() {
   catch { return 'dark' }
 }
 
-function HeroModel() {
-  function aim(event) {
-    if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const node = event.currentTarget
-    const box = node.getBoundingClientRect()
-    node.style.setProperty('--model-x', ((event.clientX - box.left) / box.width - .5) * 22 + 'deg')
-    node.style.setProperty('--model-y', ((event.clientY - box.top) / box.height - .5) * -18 + 'deg')
-  }
-  return <div className="brochure-model" aria-hidden="true" onPointerMove={aim} onPointerLeave={event => {
-    event.currentTarget.style.removeProperty('--model-x')
-    event.currentTarget.style.removeProperty('--model-y')
-  }}>
-    <div className="brochure-model-camera">
-      <div className="brochure-model-deck">
-        <div className="brochure-model-layer"><CalendarDays size={20} />Wednesday · Outline essay</div>
-        <div className="brochure-model-layer"><FileText size={20} />Source excerpts.pdf</div>
-        <div className="brochure-model-layer"><Check size={20} />Review the evidence</div>
-      </div>
-    </div>
-  </div>
-}
-
 export default function BrochurePage() {
   const { isAuthenticated, loading } = useAuth()
   const accountHref = isAuthenticated ? '#/home' : '#/signup'
@@ -86,18 +64,10 @@ export default function BrochurePage() {
       </nav>
     </header>
     <main className="landing-width">
-      <section className="brochure-hero" aria-labelledby="brochure-title">
-        <div>
-          <h1 id="brochure-title">Friday’s deadline. <span>Wednesday’s plan.</span></h1>
-          <p>The essay is due Friday, the evidence is in a long PDF, and you have 45 minutes between classes. See how AssignmentTracker puts that time to work.</p>
-          <div className="brochure-actions">
-            <button className="landing-button" type="button" onClick={() => openDemo('plan')}>Try a sample week <ArrowRight size={17} aria-hidden="true" /></button>
-            {!loading && <a className="landing-secondary" href={accountHref}>{accountLabel}</a>}
-          </div>
-          <p className="brochure-hero-note">Try the demos without connecting an account.</p>
-        </div>
-        <HeroModel />
-      </section>
+      <header className="brochure-intro">
+        <h1>All AssignmentTracker features</h1>
+        <p>Browse the full feature list or try the interactive demos below.</p>
+      </header>
 
       <BrochureTour active={active} onChange={setActive} theme={theme} sectionRef={tour} />
 
