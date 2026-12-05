@@ -98,7 +98,7 @@ export function GuestAuthProvider({ children }) {
   return <AuthContext.Provider value={preferences ? { ...guestAuth, user: { ...guestAuth.user, aiEnabled: preferences.aiEnabled } } : guestAuth}>{children}</AuthContext.Provider>
 }
 
-export const AuthProvider = ({ children }) => {
+export const AuthProvider = ({ children, enforcePolicy = true }) => {
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -257,7 +257,7 @@ export const AuthProvider = ({ children }) => {
     loading
   }
 
-  return <AuthContext.Provider value={value}>{token?<PolicyGate key={token} token={token} onSignOut={logout}>{children}</PolicyGate>:children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{token&&enforcePolicy?<PolicyGate key={token} token={token} onSignOut={logout}>{children}</PolicyGate>:children}</AuthContext.Provider>
 }
 
 export const useAuth = () => {

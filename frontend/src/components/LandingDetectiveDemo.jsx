@@ -4,22 +4,32 @@ import LoadingStatus from './LoadingStatus'
 
 const LandingDetectiveWall = lazy(() => import('./LandingDetectiveWall'))
 
-export default function LandingDetectiveDemo({ theme }) {
+export default function LandingDetectiveDemo({ theme, compact = false, demoSession }) {
   const [open, setOpen] = useState(false)
   const dialog = useRef(null)
-  const session = useRef(null)
+  const ownSession = useRef(null)
+  const session = demoSession ?? ownSession
 
   useLayoutEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal()
   }, [open])
 
+  const launch = <button type="button" className="landing-secondary" aria-haspopup="dialog" data-landing-interaction="open_detective_wall" onClick={() => setOpen(true)}>
+    Try the Detective Wall <ArrowRight size={17} aria-hidden="true" />
+  </button>
+  const detectiveDialog = open && <dialog ref={dialog} className="landing-pdf-demo-dialog landing-detective-dialog"
+    aria-label="Detective Wall demo" onClose={() => setOpen(false)}>
+    <Suspense fallback={<LoadingStatus className="landing-pdf-demo-loading" label="Opening the Detective Wall…" />}>
+      <LandingDetectiveWall theme={theme} session={session} portalHost={dialog} onClose={() => dialog.current?.close()} />
+    </Suspense>
+  </dialog>
+  if (compact) return <>{launch}{detectiveDialog}</>
+
   return <section className="landing-width landing-detective" aria-labelledby="landing-detective-title">
     <div>
       <h2 id="landing-detective-title">See how the work connects.</h2>
       <p>Pin sticky notes, photos, and thumbtacks. Connect them with labeled strings, rearrange the evidence, then save stops to walk through the board.</p>
-      <button type="button" className="landing-secondary" aria-haspopup="dialog" data-landing-interaction="open_detective_wall" onClick={() => setOpen(true)}>
-        Try the Detective Wall <ArrowRight size={17} aria-hidden="true" />
-      </button>
+      {launch}
       <p className="landing-detective-note-caption">Demo edits stay in this visit. Export a backup to keep a copy.</p>
     </div>
     <div className="landing-detective-board" aria-hidden="true">
@@ -31,11 +41,6 @@ export default function LandingDetectiveDemo({ theme }) {
       <span className="landing-detective-note" style={{ left:'23%', top:'72%' }}>Primary source</span>
       <span className="landing-detective-note" style={{ left:'77%', top:'72%' }}>Counterexample</span>
     </div>
-    {open && <dialog ref={dialog} className="landing-pdf-demo-dialog landing-detective-dialog"
-      aria-label="Detective Wall demo" onClose={() => setOpen(false)}>
-      <Suspense fallback={<LoadingStatus className="landing-pdf-demo-loading" label="Opening the Detective Wall…" />}>
-        <LandingDetectiveWall theme={theme} session={session} portalHost={dialog} onClose={() => dialog.current?.close()} />
-      </Suspense>
-    </dialog>}
+    {detectiveDialog}
   </section>
 }

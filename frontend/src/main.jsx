@@ -93,7 +93,7 @@ function Root() {
   if(landingPage){
     content=<AuthProvider><LandingPage /></AuthProvider>
   }else if(brochurePage){
-    content=<BrochurePage />
+    content=<AuthProvider enforcePolicy={false}><BrochurePage /></AuthProvider>
   }else if(shareToken||hash.startsWith('#/shared-document/')){
     content=<GuestAuthProvider><PublicDocumentEditor key={shareToken||hash} shareToken={shareToken||''}/></GuestAuthProvider>
   }else if(hash.startsWith('#/shared-task-folder/')){

@@ -6,7 +6,7 @@ import { downloadBlob } from '../lib/documentFormats'
 import { createDocument } from '../lib/createDocument'
 import { readApiJson } from '../lib/apiResponse'
 
-export default function FileConverter({ source, token, folderId, onClose, onSaved }) {
+export default function FileConverter({ source, token, folderId, onClose, onSaved, allowSave = true }) {
   const id = useId()
   const [file, setFile] = useState(source)
   const [target, setTarget] = useState(() => conversionTargets(source)[0] || '')
@@ -105,8 +105,8 @@ export default function FileConverter({ source, token, folderId, onClose, onSave
       <strong>{result.name}.{result.extension}</strong>
       {result.text !== null && <CopyTextButton text={result.text} label="Copy converted text" disabled={!!busy} />}
       <button type="button" disabled={!!busy} onClick={() => run('Preparing download…', () => downloadBlob(result.blob, `${result.name}.${result.extension}`))}><Download size={16}/>Download</button>
-      <button type="button" disabled={!!busy || saved || result.blob.size > converterMaxBytes} onClick={save}><FilePlus size={16}/>{saved ? 'Saved to Documents' : 'Save to Documents'}</button>
-      {result.blob.size > converterMaxBytes && <p>Files over 10 MB can be downloaded.</p>}
+      {allowSave && <button type="button" disabled={!!busy || saved || result.blob.size > converterMaxBytes} onClick={save}><FilePlus size={16}/>{saved ? 'Saved to Documents' : 'Save to Documents'}</button>}
+      {allowSave && result.blob.size > converterMaxBytes && <p>Files over 10 MB can be downloaded.</p>}
     </div>}
   </section>
 }
