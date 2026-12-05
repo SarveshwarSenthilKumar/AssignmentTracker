@@ -1219,8 +1219,11 @@ app.get('/api/todos', authenticateToken, async (req, res) => {
 
 // Create a new todo
 app.post('/api/todos', authenticateToken, async (req, res) => {
+  const key = req.get('Idempotency-Key');
+  const offlineId = req.body?.offlineId === undefined ? key : req.body.offlineId;
+  if (key !== undefined && key !== offlineId) return res.status(400).json({ message: 'Task creation keys must match.' });
   try {
-    const { text, folder, offlineId } = req.body;
+    const { text, folder } = req.body;
     if (offlineId !== undefined && (typeof offlineId !== 'string' || !/^[a-f\d]{24}$/.test(offlineId))) {
       return res.status(400).json({ message: 'Invalid offline task ID.' });
     }
@@ -1240,9 +1243,13 @@ app.post('/api/todos', authenticateToken, async (req, res) => {
     await todo.save();
     res.status(201).json(todo);
   } catch (error) {
-    if (error.code === 11000 && req.body.offlineId) {
-      const existing = await Todo.findOne({ _id: req.body.offlineId, user: req.user.userId });
-      if (existing) return res.json(existing);
+    if (error.code === 11000 && offlineId) {
+      try {
+        const existing = await Todo.findOne({ _id: offlineId, user: req.user.userId });
+        if (existing) return res.json(existing);
+      } catch {
+        return res.status(503).json({ message: 'Could not confirm the saved task. Retry the same request.' });
+      }
     }
     res.status(500).json({ message: 'Error creating todo' });
   }

@@ -84,7 +84,7 @@ async function scopeFor(token) {
 const snapshotKey = (scope, path) => `${scope}:read:${path}`
 const jobsKey = scope => `${scope}:job:`
 const retryable = response => [502, 503, 504].includes(response.status)
-const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')
+export const createOfflineTaskId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')
 const folderKey = value => String(value?._id || value || '')
 const eligible = file => file.mimeType === 'application/pdf' || /\.(pdf|md|markdown|txt)$/i.test(file.originalName || '')
 
@@ -208,7 +208,7 @@ async function fallback(scope, token, path, method, body) {
     }
     saved = updateTask(tasks, { path, method, body, createdAt }).find(item => item._id === (task?.[1] || body.offlineId))
   }
-  await put(jobsKey(scope) + createdAt + ':' + newId(), { path, method, body, createdAt, base,
+  await put(jobsKey(scope) + createdAt + ':' + createOfflineTaskId(), { path, method, body, createdAt, base,
     name: document ? (await get(snapshotKey(scope, document[1])))?.name : saved?.text })
   notify()
   const response = json(saved, method === 'POST' ? 201 : 200)
@@ -248,7 +248,7 @@ export function installOfflineWorkspace() {
     if (!cached && !write) return network(input, init)
     const scope = await scopeFor(token)
     if (write && method === 'POST') {
-      body = { ...body, offlineId: newId() }
+      body = { ...body, offlineId: body.offlineId ?? createOfflineTaskId() }
       init = { ...init, body: JSON.stringify(body) }
     }
     try {

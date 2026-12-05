@@ -1,4 +1,5 @@
 import LoadingSkeleton from './components/LoadingSkeleton'
+import { createOfflineTaskId } from './lib/offlineWorkspace'
 import { fileKind } from './lib/documentFormats'
 import PaginatedList from './components/ListPagination'
 import { studyNoteRoute, studyPdfPageRoute } from './lib/studySources'
@@ -341,6 +342,7 @@ function App({onFaviconPage, currentHash}) {
   useEffect(()=>{setTaskView('active')},[page,selectedTask])
   const [taskDatePrompt,setTaskDatePrompt]=useState(null),[creatingTask,setCreatingTask]=useState(false)
   const createTaskLock=useRef(false)
+  const taskCreationAttempt=useRef(null)
   const taskDatePromptRef=useRef(null)
   const refocusTaskAfterCreate=useRef(false)
   useEffect(()=>{
@@ -759,15 +761,22 @@ function App({onFaviconPage, currentHash}) {
     if(createTaskLock.current)return
     createTaskLock.current=true;setCreatingTask(true)
     try{
+      const payload = {text:snapshot.text,folder:snapshot.folder,scheduledDate:snapshot.scheduledDate||null,...taskDuePayload(date,time),...(snapshot.progress||{})}
+      const fingerprint = JSON.stringify(payload)
+      if (taskCreationAttempt.current?.fingerprint !== fingerprint || taskCreationAttempt.current.token !== token) {
+        taskCreationAttempt.current = { fingerprint, token, id: createOfflineTaskId() }
+      }
+      const offlineId = taskCreationAttempt.current.id
       const response=await fetch('/api/todos',{
-        method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
-        body:JSON.stringify({text:snapshot.text,folder:snapshot.folder,scheduledDate:snapshot.scheduledDate||null,...taskDuePayload(date,time),...(snapshot.progress||{})})
+        method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':offlineId,Authorization:`Bearer ${token}`},
+        body:JSON.stringify({ ...payload, offlineId })
       })
       const data=await readApiJson(response)
       if(!response.ok){if(data.message==='Invalid or expired token'){logout();return}throw new Error(data.message||data.error||'Could not create task.')}
       if(!data._id)throw new Error('The server did not confirm that the task was saved. Refresh your tasks before trying again.')
+      taskCreationAttempt.current = null
       refocusTaskAfterCreate.current=true
-      setTodos(previous=>[...previous,data]);setInput('');setDueDate('');setDueHasTime(false);setScheduledDay('');setTaskDatePrompt(null);setNewProgress({enabled:false,target:'',unit:'',autoComplete:false})
+      setTodos(previous=>previous.some(task=>task._id===data._id)?previous.map(task=>task._id===data._id?data:task):[...previous,data]);setInput('');setDueDate('');setDueHasTime(false);setScheduledDay('');setTaskDatePrompt(null);setNewProgress({enabled:false,target:'',unit:'',autoComplete:false})
     }catch(err){setError(err.message);setErrorDetails(err.stack||err.toString());setShowErrorDetails(false)}
     finally{createTaskLock.current=false;setCreatingTask(false)}
   }
