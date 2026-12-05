@@ -16,12 +16,12 @@ const questions = [
   ['Does studying depend on AI?', 'You can write notes, check off topics, use the question bank, and revisit due reviews on your own. AI practice and assistant tools are available when configured.'],
 ]
 
-export default function LandingStory({ features }) {
+export default function LandingStory({ features, scenario }) {
   return <>
     <section ref={features} tabIndex={-1} className="landing-story landing-width" aria-labelledby="landing-story-title">
       <header>
-        <h2 id="landing-story-title">How the lab report comes together</h2>
-        <p>Start with the Friday deadline. By Wednesday you know when to write, where the reference tables are, and what to review next.</p>
+        <h2 id="landing-story-title">How the {scenario.assignment} comes together</h2>
+        <p>Start with the Friday deadline. By Wednesday you know when to work, which pages to keep handy, and what to review next.</p>
       </header>
       <div className="landing-workflow">
         <article className="landing-workflow-card landing-workflow-plan">
@@ -29,24 +29,24 @@ export default function LandingStory({ features }) {
             <p>Bring course deadlines into your calendar with Canvas. Schedule a work session, then see it alongside classes, personal plans, and campus events. Open the calendar grid in its own tab when you need the big picture.</p>
           </div>
           <div className="landing-example">
-            <p>Example week <span>Biology 204</span></p>
+            <p>Example week <span>{scenario.course}</span></p>
             <ul>
-              <li><span className="landing-example-day">MON</span><strong>Read the lab packet</strong></li>
-              <li><span className="landing-example-day">WED</span><strong>11:15 AM · Start lab report</strong></li>
-              <li><span className="landing-example-day">FRI</span><strong>Lab report due</strong></li>
+              <li><span className="landing-example-day">MON</span><strong>Review the assignment PDF</strong></li>
+              <li><span className="landing-example-day">WED</span><strong>11:15 AM · {scenario.work}</strong></li>
+              <li><span className="landing-example-day">FRI</span><strong>{scenario.assignment} due</strong></li>
             </ul>
           </div>
         </article>
         <article className="landing-workflow-card landing-workflow-pdf">
           <div><FileText size={23} aria-hidden="true" /><h3>Keep the two pages you’ll actually use.</h3>
-            <p>Mark up the packet, then pull out the reference tables into their own PDF. Choose whether to keep the original pages. Organize everything in your library and open the notes and source file in separate tabs.</p>
+            <p>Mark up the assignment PDF and save the pages you need as a separate file. Choose whether to keep the original pages. Organize everything in your library and open the notes and source file in separate tabs.</p>
           </div>
           <div className="landing-example">
-            <p>Biology lab packet.pdf <span>Extract pages</span></p>
+            <p>{scenario.source} <span>Extract pages</span></p>
             <div className="landing-pages-preview" aria-label="Pages 3 and 4 selected">
               {[2, 3, 4, 5].map(page => <div key={page} data-selected={page === 3 || page === 4}><FileText size={22} aria-hidden="true" />Page {page}</div>)}
             </div>
-            <div className="landing-example-result"><Check size={16} aria-hidden="true" /> Reference tables.pdf · Original kept</div>
+            <div className="landing-example-result"><Check size={16} aria-hidden="true" /> {scenario.extracted} · Original kept</div>
           </div>
         </article>
         <article className="landing-workflow-card landing-workflow-study">
@@ -56,9 +56,9 @@ export default function LandingStory({ features }) {
           <div className="landing-example">
             <p>Midterm study list <span>Example</span></p>
             <ul>
-              <li><Check size={17} aria-hidden="true" /><s>Read the reference tables</s><span className="sr-only">Completed</span></li>
-              <li><Check size={17} aria-hidden="true" /><s>Review cell structure</s><span className="sr-only">Completed</span></li>
-              <li><BookOpen size={17} aria-hidden="true" /><strong>Practice DNA replication</strong></li>
+              <li><Check size={17} aria-hidden="true" /><s>Read the extracted pages</s><span className="sr-only">Completed</span></li>
+              <li><Check size={17} aria-hidden="true" /><s>{scenario.study[0]}</s><span className="sr-only">Completed</span></li>
+              <li><BookOpen size={17} aria-hidden="true" /><strong>{scenario.study[1]}</strong></li>
             </ul>
           </div>
         </article>

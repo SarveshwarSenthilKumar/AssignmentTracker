@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import LandingStory from './LandingStory'
+import { chooseLandingScenario, rememberLandingScenario } from '../lib/landingScenarios'
 import './LandingPage.css'
 import './LandingStory.css'
 import './LandingLabPreview.css'
 
-function LabPreview({ workBlock, day, setDay, workOpen, setWorkOpen }) {
+function SampleWeekPreview({ scenario, workBlock, day, setDay, workOpen, setWorkOpen }) {
   const [packetOpen, setPacketOpen] = useState(false)
 
   function showWednesday() {
@@ -15,7 +16,7 @@ function LabPreview({ workBlock, day, setDay, workOpen, setWorkOpen }) {
   }
 
   return <section className="lab-preview" aria-label="Interactive sample workspace">
-    <div className="lab-preview-top"><Layers size={17} aria-hidden="true" /><strong>Biology 204</strong><span>Sample workspace</span></div>
+    <div className="lab-preview-top"><Layers size={17} aria-hidden="true" /><strong>{scenario.course}</strong><span>Sample workspace</span></div>
     <div className="lab-preview-body">
       <div className="lab-schedule">
         <div className="lab-week" role="group" aria-label="Choose a day">
@@ -24,36 +25,32 @@ function LabPreview({ workBlock, day, setDay, workOpen, setWorkOpen }) {
         </div>
         <ol className="lab-agenda" aria-label={day + ' agenda'}>
           {day === 'Wednesday' ? <>
-            <li><span>10:30 AM</span><strong>Biology lecture</strong></li>
+            <li><span>10:30 AM</span><strong>{scenario.lecture}</strong></li>
             <li className="lab-work-row"><span>11:15 AM</span>
               <button ref={workBlock} type="button" aria-expanded={workOpen} aria-controls="lab-session-plan" onClick={() => setWorkOpen(open => !open)}>
-                <strong>Start lab report</strong><small><Clock size={13} aria-hidden="true" /> 45 min</small>
+                <strong>{scenario.work}</strong><small><Clock size={13} aria-hidden="true" /> 45 min</small>
               </button>
             </li>
             <li><span>12:00 PM</span><strong>Statistics class</strong></li>
-          </> : <li><span>11:59 PM</span><strong>Lab report due</strong></li>}
+          </> : <li><span>11:59 PM</span><strong>{scenario.assignment} due</strong></li>}
         </ol>
         <div id="lab-session-plan" className="lab-session-plan" hidden={!workOpen || day !== 'Wednesday'}>
-          <strong>Wednesday’s writing plan</strong>
-          <p>Open the reference table, outline the results, then draft the first paragraph before statistics.</p>
+          <strong>Wednesday’s work plan</strong>
+          <p>{scenario.plan}</p>
         </div>
       </div>
       <aside className="lab-preview-files" aria-label="Related documents">
-        <h3>Lab report files</h3>
+        <h3>Assignment files</h3>
         <button type="button" className="lab-packet-button" aria-expanded={packetOpen} aria-controls="lab-packet-preview" onClick={() => setPacketOpen(open => !open)}>
           <FileText size={18} aria-hidden="true" />
-          <span><strong>Biology lab packet.pdf</strong><small>{packetOpen ? 'Close preview' : 'Open sample packet'}</small></span>
+          <span><strong>{scenario.source}</strong><small>{packetOpen ? 'Close preview' : 'Open sample packet'}</small></span>
         </button>
         <div id="lab-packet-preview" className="lab-packet-preview" hidden={!packetOpen}>
           <p>Pages 3–4 of 8 · Sample excerpt</p>
           <table>
-            <caption>Osmosis reference table</caption>
-            <thead><tr><th scope="col">Solution</th><th scope="col">Water movement</th></tr></thead>
-            <tbody>
-              <tr><td>Hypotonic</td><td>Into the cell</td></tr>
-              <tr><td>Hypertonic</td><td>Out of the cell</td></tr>
-              <tr><td>Isotonic</td><td>No net movement</td></tr>
-            </tbody>
+            <caption>{scenario.excerpt}</caption>
+            <thead><tr>{scenario.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <tbody>{scenario.rows.map(([topic, detail]) => <tr key={topic}><td>{topic}</td><td>{detail}</td></tr>)}</tbody>
           </table>
         </div>
       </aside>
@@ -63,6 +60,8 @@ function LabPreview({ workBlock, day, setDay, workOpen, setWorkOpen }) {
 
 export default function LandingPage() {
   useDocumentTabTitle('AssignmentTracker | From deadline to study plan')
+  const [scenario] = useState(chooseLandingScenario)
+  useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
   const features = useRef(null)
   const preview = useRef(null)
   const workBlock = useRef(null)
@@ -95,8 +94,8 @@ export default function LandingPage() {
     <main>
       <section className="landing-hero landing-width" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-          <h1 id="landing-title">Your lab report is due Friday. <span>When are you writing it?</span></h1>
-          <p>Bring in your Canvas deadlines, find time between classes, and keep the lab packet beside your draft.</p>
+          <h1 id="landing-title">Your {scenario.assignment} is due Friday. <span>When will you work on it?</span></h1>
+          <p>Bring in your Canvas deadlines, find time between classes, and keep the PDF beside your work.</p>
           <div className="landing-hero-actions">
             <button className="landing-button" type="button" onClick={trySampleWeek}>
               Try a sample week <CalendarDays size={17} aria-hidden="true" />
@@ -105,11 +104,11 @@ export default function LandingPage() {
           </div>
         </div>
         <div ref={preview} tabIndex={-1} className="landing-lab-preview-position">
-          <LabPreview workBlock={workBlock} day={day} setDay={setDay} workOpen={workOpen} setWorkOpen={setWorkOpen} />
+          <SampleWeekPreview scenario={scenario} workBlock={workBlock} day={day} setDay={setDay} workOpen={workOpen} setWorkOpen={setWorkOpen} />
         </div>
       </section>
 
-      <LandingStory features={features} />
+      <LandingStory features={features} scenario={scenario} />
       <section className="landing-cta landing-width" aria-labelledby="landing-cta">
         <div>
           <h2 id="landing-cta">Start with your next deadline.</h2>
