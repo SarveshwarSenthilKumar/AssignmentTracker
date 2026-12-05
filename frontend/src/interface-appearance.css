@@ -243,3 +243,12 @@ html:is([data-app-loading-animations="off"], [data-app-motion="reduced"]) .loadi
     min-block-size: 44px;
   }
 }
+
+@supports (corner-shape: squircle) {
+  .app-navigation.platform-header,
+  .app-navigation .an-panel,
+  .app-navigation .an-mobile-panel,
+  .guest-account-prompt {
+    corner-shape: squircle;
+  }
+}
