@@ -518,7 +518,6 @@ app.post('/api/account/policies/accept',authenticateToken,async(req,res)=>{
 // Fail promptly rather than buffering authentication queries while MongoDB is offline.
 app.use(['/api/auth/login','/api/auth/register'], (req,res,next)=>{
   res.set('Cache-Control','no-store');
-  if(!process.env.JWT_SECRET)return res.status(503).json({message:'Sign-in is unavailable because the backend is missing JWT_SECRET. Configure it and restart the backend.'});
   if(mongoose.connection.readyState!==1)return res.status(503).json({message:'The account database is not connected yet. Check the backend MongoDB configuration and try again shortly.'});
   next();
 });
@@ -536,8 +535,18 @@ app.post('/api/auth/register', async (req, res) => {
     const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
 
-    if (!username || !email || typeof password !== 'string' || !password) {
-      return res.status(400).json({ message: 'All fields are required' });
+    const fieldErrors = {};
+    if (!username || username.length > 80 || /[@\p{Cc}]/u.test(username)) {
+      fieldErrors.username = 'Enter a username up to 80 characters without @ or control characters.';
+    }
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) {
+      fieldErrors.email = 'Enter a valid email address up to 254 characters.';
+    }
+    if (typeof password !== 'string' || password.length < 8 || !password.trim() || Buffer.byteLength(password, 'utf8') > 72) {
+      fieldErrors.password = 'Use at least 8 characters and at most 72 UTF-8 bytes.';
+    }
+    if (Object.keys(fieldErrors).length) {
+      return res.status(400).json({ message: 'Check the highlighted fields.', fieldErrors });
     }
 
     if(req.body.termsAccepted!==true||req.body.termsReviewed!==true)return res.status(428).json({message:'Review and agree to the Terms and Conditions before creating an account.'});
@@ -549,7 +558,7 @@ app.post('/api/auth/register', async (req, res) => {
     if (usernameTaken) conflicts.push('username');
     if (conflicts.length) return registrationConflict(res, conflicts);
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
     const user = new User({ username, email, password: hashedPassword, termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
     await user.save();
     return res.status(201).json({ message: 'Account created. Sign in to open your workspace.' });

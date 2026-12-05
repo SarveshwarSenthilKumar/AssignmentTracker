@@ -25,6 +25,10 @@ export default function Auth({ initialMode = 'signin' }) {
     setError('')
     setNotice('')
     setFieldErrors({})
+    if (!isLogin && (!password.trim() || new TextEncoder().encode(password).length > 72)) {
+      setFieldErrors({ password: 'Use at least 8 characters and at most 72 UTF-8 bytes.' })
+      return
+    }
     setLoading(true)
 
     const controller=new AbortController()
@@ -55,7 +59,7 @@ export default function Auth({ initialMode = 'signin' }) {
       }
 
       if (!response.ok) {
-        if (!isLogin && response.status === 409 && data.fieldErrors) setFieldErrors(data.fieldErrors)
+        if (!isLogin && data.fieldErrors) setFieldErrors(data.fieldErrors)
         if (isLogin && response.status === 400 && data?.message === 'Email and password are required') {
           throw new Error('This backend only supports email sign-in. Use your email or update and restart the backend to sign in with a username.')
         }
@@ -99,7 +103,7 @@ export default function Auth({ initialMode = 'signin' }) {
                 <label htmlFor="auth-username" className="block text-slate-400 mb-2 text-sm">Username</label>
                 <input
                   type="text"
-                  id="auth-username" autoComplete="username"
+                  id="auth-username" autoComplete="username" maxLength={80}
                   aria-invalid={!!fieldErrors.username}
                   aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
                   value={username}
@@ -116,7 +120,7 @@ export default function Auth({ initialMode = 'signin' }) {
               <label htmlFor="auth-email" className="block text-slate-400 mb-2 text-sm">{isLogin ? 'Username or email' : 'Email'}</label>
               <input
                 type={isLogin ? 'text' : 'email'}
-                id="auth-email" autoComplete={isLogin ? 'username' : 'email'}
+                id="auth-email" autoComplete={isLogin ? 'username' : 'email'} maxLength={isLogin ? 320 : 254}
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
                 autoCapitalize="none"
@@ -137,11 +141,14 @@ export default function Auth({ initialMode = 'signin' }) {
                 type={showPassword ? 'text' : 'password'}
                 id="auth-password" autoComplete={isLogin ? 'current-password' : 'new-password'}
                   value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={!!fieldErrors.password}
+                aria-describedby={fieldErrors.password ? 'auth-password-error' : !isLogin ? 'auth-password-help' : undefined}
+                onChange={(e) => { setPassword(e.target.value); setFieldErrors(previous => ({ ...previous, password: undefined })) }}
                 placeholder="••••••••"
                 className="w-full pl-4 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
                 required
-                minLength="6"
+                minLength={isLogin ? undefined : 8}
+                maxLength={isLogin ? 1024 : 72}
               />
               <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls="auth-password"
                 title={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(previous => !previous)}
@@ -149,6 +156,9 @@ export default function Auth({ initialMode = 'signin' }) {
                 {showPassword ? <EyeOff size={18} aria-hidden="true"/> : <Eye size={18} aria-hidden="true"/>}
               </button>
               </div>
+              {fieldErrors.password
+                ? <p id="auth-password-error" className="mt-2 text-sm text-red-400">{fieldErrors.password}</p>
+                : !isLogin && <p id="auth-password-help" className="mt-2 text-sm text-slate-400">Use at least 8 characters.</p>}
             </div>
 
             {!isLogin&&<SignupTermsReview reviewed={termsReviewed} accepted={termsAccepted} onReviewed={()=>setTermsReviewed(true)} onAccepted={setTermsAccepted} disabled={loading}/>}
@@ -178,6 +188,7 @@ export default function Auth({ initialMode = 'signin' }) {
               type="button"
               onClick={() => {
                 setIsLogin(!isLogin)
+                setPassword('')
                 setNotice('')
                 setFieldErrors({})
                 setShowPassword(false)

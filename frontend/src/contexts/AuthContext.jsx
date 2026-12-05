@@ -61,6 +61,25 @@ function usePlatformAppearance(user, token, loading = false) {
   }, [token, user?.aiEnabled])
 }
 
+function readCachedSessionId() {
+  try { return localStorage.getItem('sessionId') } catch { return null }
+}
+
+function cacheSession(id, user) {
+  try {
+    localStorage.setItem('user', JSON.stringify(user))
+    localStorage.setItem('sessionId', id)
+  } catch { /* The server cookie still supports online sessions. */ }
+}
+
+function removeCachedSession(id) {
+  if (!id || readCachedSessionId() !== id) return
+  try {
+    localStorage.removeItem('user')
+    localStorage.removeItem('sessionId')
+  } catch { /* Browser storage may be blocked. */ }
+}
+
 function cachedAppearance() {
   try {
     if (!sessionIdPattern.test(localStorage.getItem('sessionId') || '')) return null
@@ -141,10 +160,7 @@ export const AuthProvider = ({ children }) => {
 
   function clearSession(id) {
     if (currentSession.current !== id) return
-    if (localStorage.getItem('sessionId') === id) {
-      localStorage.removeItem('user')
-      localStorage.removeItem('sessionId')
-    }
+    removeCachedSession(id)
     adoptSession(null, null)
   }
 
@@ -155,16 +171,13 @@ export const AuthProvider = ({ children }) => {
       controller = new AbortController()
       const { signal } = controller
       const previous = currentSession.current
-      const cachedId = localStorage.getItem('sessionId')
+      const cachedId = readCachedSessionId()
       try {
         const response = await fetch(sessionPath, { signal, cache: 'no-store' })
         if (signal.aborted || currentSession.current !== previous) return
         if (response.status === 401) {
-          if (cachedId && localStorage.getItem('sessionId') === cachedId) {
-            localStorage.removeItem('user')
-            localStorage.removeItem('sessionId')
-            clearOfflineWorkspace(cachedId).catch(() => {})
-          }
+          removeCachedSession(cachedId)
+          if (cachedId && cachedId !== previous) clearOfflineWorkspace(cachedId).catch(() => {})
           clearSession(previous)
           return
         }
@@ -173,10 +186,7 @@ export const AuthProvider = ({ children }) => {
         if (signal.aborted || currentSession.current !== previous) return
         if (!sessionIdPattern.test(sessionId) || typeof user?.id !== 'string') return
         if (sessionId !== previous) adoptSession(sessionId, user)
-        if (localStorage.getItem('sessionId') !== sessionId) {
-          localStorage.setItem('user', JSON.stringify(user))
-          localStorage.setItem('sessionId', sessionId)
-        }
+        if (readCachedSessionId() !== sessionId) cacheSession(sessionId, user)
       } catch {
         if (!signal.aborted && !previous && navigator.onLine === false && sessionIdPattern.test(cachedId || '')) {
           const cached = cachedAppearance()
@@ -189,12 +199,14 @@ export const AuthProvider = ({ children }) => {
     const changed = event => {
       if (event.key === 'sessionId' || event.key === null) restore()
     }
-    const legacyToken = localStorage.getItem('token')
-    if (legacyToken) {
-      localStorage.removeItem('token')
-      if (!localStorage.getItem('sessionId')) localStorage.removeItem('user')
-      clearOfflineWorkspace(legacyToken).catch(() => {})
-    }
+    try {
+      const legacyToken = localStorage.getItem('token')
+      if (legacyToken) {
+        localStorage.removeItem('token')
+        if (!readCachedSessionId()) localStorage.removeItem('user')
+        clearOfflineWorkspace(legacyToken).catch(() => {})
+      }
+    } catch { /* Legacy cleanup is optional when browser storage is blocked. */ }
     restore()
     window.addEventListener('storage', changed)
     window.addEventListener('online', restore)
@@ -211,8 +223,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = (id, user) => {
     adoptSession(id, user)
-    localStorage.setItem('user', JSON.stringify(user))
-    localStorage.setItem('sessionId', id)
+    cacheSession(id, user)
   }
 
   async function logout() {
