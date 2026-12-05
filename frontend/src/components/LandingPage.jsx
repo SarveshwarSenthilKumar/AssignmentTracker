@@ -93,6 +93,7 @@ export default function LandingPage() {
   const [plans, setPlans] = useState(() => Object.fromEntries(landingScenarios.map(course => [course.id, readSamplePlan(course.id)])))
   const planned = !!plans[scenario.id]
   const [theme, setTheme] = useState(readLandingTheme)
+  const requestedTheme = useRef(theme)
   useEffect(() => { rememberLandingScenario(scenario.id) }, [scenario])
   const landing = useRef(null)
   const [variant] = useState(readLandingVariant)
@@ -134,7 +135,8 @@ export default function LandingPage() {
   }
 
   function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
+    const next = requestedTheme.current === 'dark' ? 'light' : 'dark'
+    requestedTheme.current = next
     transitionTheme(() => setTheme(next))
     try { window.localStorage.setItem(themeStorageKey, next) } catch { /* The theme still applies for this visit. */ }
   }

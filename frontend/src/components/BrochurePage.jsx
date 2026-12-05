@@ -23,6 +23,7 @@ export default function BrochurePage() {
   const accountHref = isAuthenticated ? '#/home' : '#/signup'
   const accountLabel = isAuthenticated ? 'Open workspace' : 'Start my week'
   const [theme, setTheme] = useState(getTheme)
+  const requestedTheme = useRef(theme)
   const ThemeIcon = theme === 'dark' ? Sun : Moon
   const [active, setActive] = useState('plan')
   const tour = useRef(null)
@@ -45,7 +46,8 @@ export default function BrochurePage() {
   }
 
   function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
+    const next = requestedTheme.current === 'dark' ? 'light' : 'dark'
+    requestedTheme.current = next
     transitionTheme(() => setTheme(next))
     try { window.localStorage.setItem(themeKey, next) } catch { /* This visit keeps the selection. */ }
   }
