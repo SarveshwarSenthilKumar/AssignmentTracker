@@ -1,12 +1,12 @@
 import SignupTermsReview from './SignupTermsReview'
 import {TERMS_VERSION} from './TermsPage'
 import {readApiJson} from '../lib/apiResponse'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Eye, EyeOff, FileText, Layers, Loader2 } from 'lucide-react'
 import './AuthPage.css'
 
-export default function Auth({ initialMode = 'signin' }) {
+export default function Auth({ initialMode = 'signin', referralCode = '' }) {
   const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
   const [termsReviewed,setTermsReviewed]=useState(false),[termsAccepted,setTermsAccepted]=useState(false)
   const [username, setUsername] = useState('')
@@ -18,6 +18,26 @@ export default function Auth({ initialMode = 'signin' }) {
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
+  const [invite, setInvite] = useState(null)
+
+  useEffect(() => {
+    if (!referralCode) return
+    if (!/^[A-Za-z0-9_-]{32}$/.test(referralCode)) {
+      setInvite({ message:'This referral link is unavailable. You can still create an account.' })
+      return
+    }
+    const controller = new AbortController()
+    fetch('/api/public/signup-referrals/' + referralCode, { cache:'no-store', signal:controller.signal })
+      .then(async response => {
+        const data = await readApiJson(response)
+        if (!response.ok || typeof data.username !== 'string') throw new Error()
+        if (!controller.signal.aborted) setInvite({ username:data.username })
+      }).catch(() => {
+        if (!controller.signal.aborted) setInvite({ message:'Could not confirm the referral link. You can still create an account.' })
+      })
+    return () => controller.abort()
+  }, [referralCode])
+
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -39,7 +59,7 @@ export default function Auth({ initialMode = 'signin' }) {
       const identifier = email.trim()
       const body = isLogin
         ? { identifier, password, ...(/^[^\s@]+@[^\s@]+$/.test(identifier) && { email: identifier.toLowerCase() }) }
-        : { username:username.trim(), email:email.trim().toLowerCase(), password,termsReviewed,termsAccepted,termsVersion:TERMS_VERSION }
+        : { username:username.trim(), email:email.trim().toLowerCase(), password,termsReviewed,termsAccepted,termsVersion:TERMS_VERSION, ...(referralCode && { referralCode }) }
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -102,6 +122,9 @@ export default function Auth({ initialMode = 'signin' }) {
         <h1 id="auth-title">{isLogin ? 'Sign in to your workspace' : 'Create your account'}</h1>
         <p className="auth-access-description">{isLogin ? 'Open your assignments, files, and study plans.' : 'Give your next assignment a place to start.'}</p>
 
+        {!isLogin && referralCode && <p className="auth-access-invite" role="status">
+          {invite?.username ? <><strong>{invite.username}</strong> invited you to join AssignmentTracker.</> : invite?.message || 'Checking your invitation…'}
+        </p>}
         {notice && <p role="status" className="auth-access-feedback">{notice}</p>}
         {error && <p role="alert" className="auth-access-feedback is-error">{error}</p>}
 

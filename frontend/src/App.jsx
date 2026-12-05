@@ -61,6 +61,7 @@ import { readApiJson } from './lib/apiResponse'
 import AccountAISettings from './components/AccountAISettings'
 import SetupBanner from './components/SetupBanner'
 import AccountFriends from './components/AccountFriends'
+import AccountSignupReferrals from './components/AccountSignupReferrals'
 import TaskFolderSharing from './components/TaskFolderSharing'
 import SetupBannerSettings from './components/SetupBannerSettings'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
@@ -1944,8 +1945,10 @@ function App({onFaviconPage, currentHash}) {
   if (!isAuthenticated) {
     const publicHome = !currentHash || /^#\/?(?:home|welcome)?\/?$/.test(currentHash)
     if (publicHome) return <LandingPage />
-    const signingUp = /^#\/signup\/?$/.test(currentHash)
-    return <Auth key={signingUp ? 'signup' : 'signin'} initialMode={signingUp ? 'signup' : 'signin'} />
+    const [authPath, authQuery] = (currentHash || '').split('?', 2)
+    const signingUp = /^#\/signup\/?$/.test(authPath)
+    const referralCode = signingUp ? new URLSearchParams(authQuery).get('ref') || '' : ''
+    return <Auth key={signingUp ? 'signup:' + referralCode : 'signin'} initialMode={signingUp ? 'signup' : 'signin'} referralCode={referralCode} />
   }
 
   const calendarPage = page === 'calendar' && (
@@ -2512,6 +2515,7 @@ function App({onFaviconPage, currentHash}) {
         {page === 'account' && !personalization && (
           <div className="account-page">
             <AccountFriends key={user?.id} token={token}/>
+            <AccountSignupReferrals key={'signup-referrals:' + user?.id} token={token} />
             <section className="account-overview account-card" aria-labelledby="account-profile-title">
               <div className="account-profile-heading">
                 <h2 id="account-profile-title">Your profile</h2>

@@ -77,3 +77,5 @@
 
 .auth-access .auth-access-guest { display:inline-flex; align-items:center; gap:7px; margin-top:14px; padding:7px 0; color:var(--auth-accent); font-size:.87rem; font-weight:680; }
 .auth-access .auth-access-guest:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.auth-access-invite { margin:0 0 14px; padding:10px 12px; border:1px solid #4d746f; border-radius:8px; background:#193239; overflow-wrap:anywhere; font-size:.87rem; }

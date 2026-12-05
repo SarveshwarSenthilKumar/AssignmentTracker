@@ -10,6 +10,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { createAccountSessions, protectSessionWrites } = require('./accountSessions');
 const bcrypt = require('bcryptjs');
+const { findInviter, registerSignupReferrals } = require('./signupReferrals');
 const multer = require('multer');
 const https = require('https');
 const { isIP } = require('node:net');
@@ -71,6 +72,8 @@ const userSchema = new mongoose.Schema({
   friendInviteHash: { type: String, select: false, index: { sparse: true } },
   friendInviteExpiresAt: { type: Date, select: false },
   friendInviteMessage: { type: String, maxlength: 300, select: false },
+  signupReferralCode: { type: String, select: false, index: { unique: true, sparse: true } },
+  signupReferredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', select: false, index: { sparse: true } },
   approvalPending: Boolean,
   sessionGeneration: { type: Number, default: 0 },
   deactivatedAt: { type: Date, default: null },
@@ -558,8 +561,13 @@ app.post('/api/auth/register', async (req, res) => {
     if (usernameTaken) conflicts.push('username');
     if (conflicts.length) return registrationConflict(res, conflicts);
 
-    const hashedPassword = await bcrypt.hash(password, 12);
-    const user = new User({ username, email, password: hashedPassword, termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
+    const [hashedPassword, inviter] = await Promise.all([
+      bcrypt.hash(password, 12),
+      findInviter(User, req.body.referralCode),
+    ]);
+    const user = new User({ username, email, password: hashedPassword,
+      ...(inviter && { signupReferredBy: inviter._id }),
+      termsAcceptance:{version:TERMS_VERSION,acceptedAt:new Date(),method:'signup-checkbox'} });
     await user.save();
     return res.status(201).json({ message: 'Account created. Sign in to open your workspace.' });
 
@@ -578,6 +586,7 @@ const serializeSessionUser = user => ({
   themeMode: ['light','system'].includes(user.themeMode)?user.themeMode:'dark', appearance:user.appearance??null, taskColumnNames:user.taskColumnNames??null,
 });
 accountSessions.register(app, authenticateToken, serializeSessionUser);
+registerSignupReferrals(app, authenticateToken, User);
 
 // Login
 app.post('/api/auth/login', async (req, res) => {

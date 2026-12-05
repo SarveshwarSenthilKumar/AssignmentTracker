@@ -1,0 +1,13 @@
+.signup-referrals-heading,.signup-referrals-link { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+.signup-referrals-heading { justify-content:space-between; }
+.signup-referrals-heading h2 { margin:0; }
+.signup-referrals-heading span { display:inline-flex; align-items:center; gap:7px; padding:5px 9px; border:1px solid var(--border); border-radius:7px; background:var(--surface-raised); font-size:.84rem; }
+.signup-referrals > p { margin:9px 0 12px; color:var(--text-secondary); }
+.signup-referrals-link { align-items:flex-end; }
+.signup-referrals-link label { display:grid; gap:5px; flex:1 1 250px; min-width:0; font-size:.84rem; }
+.signup-referrals-link input { width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:7px; background:var(--surface-input); }
+.signup-referrals button { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:6px 9px; border:1px solid var(--border); border-radius:7px; }
+.signup-referrals button:not(:disabled):hover { background:var(--surface-raised); }
+.signup-referrals button:disabled { opacity:.65; }
+.signup-referrals-refresh { margin-top:9px; }
+.signup-referrals .signup-referrals-error { color:var(--danger); }
