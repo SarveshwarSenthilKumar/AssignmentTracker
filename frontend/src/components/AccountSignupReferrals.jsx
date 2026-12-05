@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link2, RefreshCw, Users } from 'lucide-react'
 import { readApiJson } from '../lib/apiResponse'
 import CopyTextButton from './CopyTextButton'
 import './AccountSignupReferrals.css'
 
 const endpoint = '/api/account/signup-referrals'
+const refreshAfterMs = 60_000
 
 export default function AccountSignupReferrals({ token }) {
-  const [data, setData] = useState(null)
+  const [snapshot, setSnapshot] = useState(null)
+  const data = snapshot?.owner === token ? snapshot.data : null
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const controller = useRef(null)
+  const lastCheck = useRef(0)
 
-  async function request(method) {
+  const request = useCallback(async method => {
+    lastCheck.current = Date.now()
     controller.current?.abort()
     const next = new AbortController()
     controller.current = next
@@ -23,19 +27,31 @@ export default function AccountSignupReferrals({ token }) {
       const result = await readApiJson(response)
       if (!response.ok) throw new Error(result.message || 'Could not load your referrals.')
       if (!Number.isSafeInteger(result.signupCount) || typeof result.code !== 'string') throw new Error('The server did not return your referral details.')
-      if (!next.signal.aborted) setData(result)
+      if (!next.signal.aborted) setSnapshot({ owner: token, data: result })
     } catch (failure) {
       if (!next.signal.aborted) setError(failure.message)
     } finally {
-      if (!next.signal.aborted) setBusy('')
+      if (!next.signal.aborted) {
+        controller.current = null
+        setBusy('')
+      }
     }
-  }
+  }, [token])
 
   useEffect(() => {
     if (!token) return
     request('GET')
-    return () => controller.current?.abort()
-  }, [token])
+    const revalidate = () => {
+      if (document.visibilityState === 'visible' && !controller.current && Date.now() - lastCheck.current >= refreshAfterMs) {
+        request('GET')
+      }
+    }
+    document.addEventListener('visibilitychange', revalidate)
+    return () => {
+      document.removeEventListener('visibilitychange', revalidate)
+      controller.current?.abort()
+    }
+  }, [request, token])
 
   const link = data?.code ? new URL(`#/signup?ref=${encodeURIComponent(data.code)}`, window.location.href).href : ''
   return <section className="account-card signup-referrals" aria-labelledby="signup-referrals-title" aria-busy={!!busy}>
