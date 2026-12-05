@@ -1,3 +1,4 @@
+import GuestPreviewCallout from './GuestPreviewCallout'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock, FileText, Layers, Moon, Sun } from 'lucide-react'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
@@ -190,13 +191,7 @@ export default function LandingPage() {
       <LandingProductDemos sectionRef={demos} theme={theme} />
       <LandingDetectiveDemo theme={theme} />
       <FeatureExplorer />
-      <section className="landing-cta landing-width" aria-labelledby="landing-cta">
-        <div>
-          <h2 id="landing-cta">Give your next deadline a plan.</h2>
-          <p>Pick one assignment. Give it a spot in your week and put the file you need beside it.</p>
-        </div>
-        {!loading && <a className="landing-button" href={accountHref} data-landing-cta="footer">{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
-      </section>
+      <GuestPreviewCallout className="landing-cta landing-width" accountHref={loading ? undefined : accountHref} accountLabel={accountLabel} />
     </main>
     <footer className="landing-footer landing-width">
       <span>AssignmentTracker</span>

@@ -1,0 +1,18 @@
+.landing-page .guest-preview-callout {
+  align-items: center;
+  border-color: color-mix(in srgb, var(--landing-glow) 42%, var(--landing-line));
+}
+.guest-preview-callout .guest-preview-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.guest-preview-actions .landing-secondary { display: inline-flex; align-items: center; }
+@media (max-width: 760px) {
+  .landing-page .guest-preview-callout { align-items: flex-start; flex-direction: column; }
+}
+@media print {
+  .guest-preview-callout { display: none; }
+}

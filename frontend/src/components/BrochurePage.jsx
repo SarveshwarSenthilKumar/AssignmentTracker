@@ -1,3 +1,4 @@
+import GuestPreviewCallout from './GuestPreviewCallout'
 import CopyTextButton from './CopyTextButton'
 import { useRef, useState } from 'react'
 import BrochureTour, { brochureDemos } from './BrochureTour'
@@ -126,10 +127,7 @@ export default function BrochurePage() {
           )
         })}
       </div>
-      <section className="brochure-join" aria-labelledby="brochure-join-title">
-        <div><h2 id="brochure-join-title">Give your next deadline a plan.</h2><p>Start with one assignment, a time to work, and the file you’ll need.</p></div>
-        {!loading && <a className="landing-button" href={accountHref}>{accountLabel} <ArrowRight size={17} aria-hidden="true" /></a>}
-      </section>
+      <GuestPreviewCallout className="brochure-join" accountHref={loading ? undefined : accountHref} accountLabel={accountLabel} />
     </main>
     <footer className="landing-footer landing-width">
       <span>AssignmentTracker</span>
