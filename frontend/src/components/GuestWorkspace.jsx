@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, Moon, Smartphone, Sun, X } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Download, Lock, Moon, Smartphone, Sun, X } from 'lucide-react'
 import LoadingStatus from './LoadingStatus'
 import AppNavigation, { defaultNavigationPins, navigationPages } from './AppNavigation'
 import HomePage from './HomePage'
@@ -30,9 +30,15 @@ const normalizeEvent = event => ({ ...event, _id:event.id, title:event.title, ki
 const EMPTY_FOLDERS = []
 const guestPins = [...defaultNavigationPins, 'detective-wall']
 const accountFeatures = {
-  tasks: 'shared task folders and Canvas assignments',
-  calendar: 'Canvas sync, university feeds, and event sharing',
-  'detective-wall': 'account-backed walls and creating tasks directly from pins',
+  home: ['Pick up on another device', 'An account keeps your signed-in workspace available across devices and lets you bring in Canvas deadlines.'],
+  workspace: ['Take your setup with you', 'Save workspace profiles to your account so your layouts and scratchpads are ready on your other devices.'],
+  tasks: ['Bring your classes and teammates into the plan', 'Import Canvas assignments and share a task folder so everyone can see what’s due.'],
+  calendar: ['Put coursework and campus plans on one calendar', 'Connect Canvas, subscribe to supported university feeds, and share events with the people joining you.'],
+  documents: ['Keep files ready wherever you work', 'Save documents to your account, share them with classmates, and follow comments and file activity.'],
+  notes: ['Keep your notes close on any device', 'Save notes to your account so you can open them alongside your course files after signing in.'],
+  study: ['Build a question bank you can come back to', 'Save questions with answers and sources, then revisit material in the review queue.'],
+  jobs: ['Keep the posting and the application together', 'Store resumes and cover letters alongside saved jobs, and open the interview practice tools.'],
+  'detective-wall': ['Turn a pin into your next task', 'Save walls to your account and turn evidence or ideas into linked tasks you can follow up on.'],
 }
 
 const makeId = () => crypto.randomUUID()
@@ -176,6 +182,21 @@ function GuestList({ kind, items, add, patch, remove }) {
     </li>)}</ul>
     {!items.length && <p>{study ? 'No topics yet.' : 'No postings yet.'}</p>}
   </>
+}
+
+function GuestAccountPrompt({ page }) {
+  const [title, description] = accountFeatures[page]
+  return <aside className="guest-account-prompt" aria-labelledby="guest-account-prompt-title">
+    <span className="guest-account-prompt-icon"><Lock size={17} aria-hidden="true" /></span>
+    <div className="guest-account-prompt-copy">
+      <h2 id="guest-account-prompt-title">{title}</h2>
+      <p>{description}</p>
+    </div>
+    <div className="guest-account-prompt-actions">
+      <a href="#/signin">Sign in</a>
+      <a href="#/signup" className="guest-account-prompt-primary">Create an account <ArrowRight size={15} aria-hidden="true" /></a>
+    </div>
+  </aside>
 }
 
 export default function GuestWorkspace({ hash }) {
@@ -347,8 +368,8 @@ export default function GuestWorkspace({ hash }) {
       {(error || storageError) && <div role="alert" className="guest-error">{storageError || error}{error && <button type="button" onClick={() => setError('')}>Dismiss</button>}</div>}
       {view !== 'home' && <div className={'platform-page-title' + (view === 'documents' ? ' documents-page-title' : '')}>
         <div className="platform-page-title-row"><h1>{views[view]}</h1></div>
-        {accountFeatures[view] && <p className="guest-feature-access"><a href="#/signin">Sign in</a> for {accountFeatures[view]}.</p>}
       </div>}
+      <GuestAccountPrompt page={view} />
       {view === 'home' && <HomePage user={{ id:'local-guest-workspace' }} hiddenFeatures={guestHidden} localEntries={events}
         tasks={tasks} documents={files} folders={EMPTY_FOLDERS} onNavigate={navigate} onOpenTask={openTask}
         onOpenDocument={openPdf} onOpenCalendar={() => navigate('calendar')} onNewTask={() => { setFocusedTaskId(null); navigate('tasks') }}
@@ -380,7 +401,7 @@ export default function GuestWorkspace({ hash }) {
         <button type="button" onClick={openWall}>Open wall</button>
       </div></div></section>}
       <input type="file" accept=".pdf,application/pdf" ref={upload} hidden onChange={event => { openUpload(event.target.files?.[0]); event.target.value = '' }} />
-      <footer className="platform-legal-footer"><a href="#/landing">Landing page</a><a href="#/brochure">Feature brochure</a><a href="#/signin">Sign in for sync and sharing</a></footer>
+      <footer className="platform-legal-footer"><a href="#/landing">Landing page</a><a href="#/brochure">Feature brochure</a></footer>
     </main>
 
     {phoneMounted && <Suspense fallback={<LoadingStatus label="Opening Study Phone…" />}><StudyPhone userId="local-guest-workspace" localOnly startOpen tasks={tasks} /></Suspense>}

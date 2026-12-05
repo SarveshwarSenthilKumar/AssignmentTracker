@@ -16,4 +16,14 @@
 .guest-tool-loading button { padding:8px; border:1px solid var(--border); border-radius:7px; }
 .guest-list .guest-edit-task { flex:0 0 100%; margin:4px 0 2px; }
 
-.guest-feature-access a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+
+.guest-account-prompt { display:flex; flex-wrap:wrap; align-items:center; gap:10px 13px; margin:0 0 16px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface-panel); }
+.guest-account-prompt-icon { display:grid; place-items:center; width:34px; height:34px; flex:none; border:1px solid var(--border); border-radius:8px; background:var(--surface-raised); color:var(--accent); }
+.guest-account-prompt-copy { flex:1 1 280px; }
+.guest-account-prompt-copy h2 { margin:0 0 3px; font-size:.92rem; font-weight:700; }
+.guest-account-prompt-copy p { margin:0; color:var(--text-secondary); font-size:.82rem; line-height:1.45; }
+.guest-account-prompt-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.guest-account-prompt-actions a { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 9px; border:1px solid var(--border); border-radius:7px; font-size:.82rem; font-weight:650; }
+.guest-account-prompt-actions a:hover { border-color:var(--accent); }
+.guest-account-prompt-actions a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.guest-account-prompt-actions .guest-account-prompt-primary { color:white; background:var(--accent-solid); border-color:var(--accent-solid); }
