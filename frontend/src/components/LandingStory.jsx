@@ -18,16 +18,10 @@ const questions = [
 
 export default function LandingStory({ features }) {
   return <>
-    <section className="landing-feature-strip landing-width" aria-label="What you can do">
-      {[[CalendarDays, 'Plan the week'], [FileText, 'Edit the source'], [BookOpen, 'Practice what matters'], [Briefcase, 'Prepare for what’s next']].map(([Icon, label]) => (
-        <div key={label}><Icon size={18} aria-hidden="true" />{label}</div>
-      ))}
-    </section>
-
     <section ref={features} tabIndex={-1} className="landing-story landing-width" aria-labelledby="landing-story-title">
       <header>
-        <h2 id="landing-story-title">From assigned to understood.</h2>
-        <p>Follow a biology lab from the first deadline to exam day. Every step has a place to go.</p>
+        <h2 id="landing-story-title">How the lab report comes together</h2>
+        <p>Start with the Friday deadline. By Wednesday you know when to write, where the reference tables are, and what to review next.</p>
       </header>
       <div className="landing-workflow">
         <article className="landing-workflow-card landing-workflow-plan">
@@ -38,13 +32,13 @@ export default function LandingStory({ features }) {
             <p>Example week <span>Biology 204</span></p>
             <ul>
               <li><span className="landing-example-day">MON</span><strong>Read the lab packet</strong></li>
-              <li><span className="landing-example-day">WED</span><strong>Block time for the draft</strong></li>
+              <li><span className="landing-example-day">WED</span><strong>11:15 AM · Start lab report</strong></li>
               <li><span className="landing-example-day">FRI</span><strong>Lab report due</strong></li>
             </ul>
           </div>
         </article>
         <article className="landing-workflow-card landing-workflow-pdf">
-          <div><FileText size={23} aria-hidden="true" /><h3>Make course files work for you.</h3>
+          <div><FileText size={23} aria-hidden="true" /><h3>Keep the two pages you’ll actually use.</h3>
             <p>Mark up the packet, then pull out the reference tables into their own PDF. Choose whether to keep the original pages. Organize everything in your library and open the notes and source file in separate tabs.</p>
           </div>
           <div className="landing-example">
@@ -69,12 +63,12 @@ export default function LandingStory({ features }) {
           </div>
         </article>
       </div>
-      <a className="landing-story-link" href="#/brochure">Try these workflows in the interactive brochure <ArrowUpRight size={17} aria-hidden="true" /></a>
+      <a className="landing-story-link" href="#/brochure">Try the live demo <ArrowUpRight size={17} aria-hidden="true" /></a>
     </section>
 
     <section className="landing-toolkit landing-width" aria-labelledby="landing-toolkit-title">
       <header>
-        <h2 id="landing-toolkit-title">Build a workspace around the way you work.</h2>
+        <h2 id="landing-toolkit-title">From group projects to internship applications</h2>
         <p>Set up for deep work, group projects, or your next application without losing track of class.</p>
       </header>
       <div className="landing-toolkit-grid">
