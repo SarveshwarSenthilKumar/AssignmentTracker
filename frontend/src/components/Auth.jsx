@@ -3,7 +3,8 @@ import {TERMS_VERSION} from './TermsPage'
 import {readApiJson} from '../lib/apiResponse'
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock, Eye, EyeOff, FileText, Layers, Loader2 } from 'lucide-react'
+import './AuthPage.css'
 
 export default function Auth({ initialMode = 'signin' }) {
   const [isLogin, setIsLogin] = useState(initialMode !== 'signup')
@@ -76,131 +77,100 @@ export default function Auth({ initialMode = 'signin' }) {
     }
   }
 
-  return (
-    <div className="auth-screen min-h-screen flex items-center justify-center px-4">
-      <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <a className="inline-block mb-4 text-sm text-slate-400 hover:text-white" href="#/welcome">← Back to AssignmentTracker</a>
-          <h1 className="text-3xl font-semibold text-white mb-2 tracking-tight">
-            Assignment Tracker
-          </h1>
-          <p className="text-slate-400 text-lg">
-            {isLogin ? 'Sign in to your workspace' : 'Create your account'}
-          </p>
+  function switchMode(nextMode) {
+    if (loading || nextMode === isLogin) return
+    setIsLogin(nextMode)
+    setPassword('')
+    setNotice('')
+    setFieldErrors({})
+    setShowPassword(false)
+    setError('')
+  }
+
+  return <main className="auth-access">
+    <header className="auth-access-nav">
+      <a href="#/welcome" className="auth-access-brand"><span><Layers size={20} aria-hidden="true" /></span>AssignmentTracker</a>
+      <a href="#/welcome" className="auth-access-back"><ArrowLeft size={16} aria-hidden="true" /> Back to home</a>
+    </header>
+
+    <div className="auth-access-layout">
+      <section className="auth-access-panel" aria-labelledby="auth-title">
+        <div className="auth-access-switch" role="group" aria-label="Account access">
+          <button type="button" aria-pressed={isLogin} disabled={loading} onClick={() => switchMode(true)}>Sign in</button>
+          <button type="button" aria-pressed={!isLogin} disabled={loading} onClick={() => switchMode(false)}>Sign up</button>
         </div>
+        <h1 id="auth-title">{isLogin ? 'Sign in to your workspace' : 'Create your account'}</h1>
+        <p className="auth-access-description">{isLogin ? 'Open your assignments, files, and study plans.' : 'Give your next assignment a place to start.'}</p>
 
-        <div className="auth-card bg-white/5 border border-white/10 rounded-2xl p-8">
-          {notice && <p role="status" className="mb-4 rounded-lg border border-white/10 p-3 text-sm">{notice}</p>}
-          {error && (
-            <div role="alert" className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-lg">
-              <p className="text-red-400 text-sm">{error}</p>
-            </div>
-          )}
+        {notice && <p role="status" className="auth-access-feedback">{notice}</p>}
+        {error && <p role="alert" className="auth-access-feedback is-error">{error}</p>}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && (
-              <div>
-                <label htmlFor="auth-username" className="block text-slate-400 mb-2 text-sm">Username</label>
-                <input
-                  type="text"
-                  id="auth-username" autoComplete="username" maxLength={80}
-                  aria-invalid={!!fieldErrors.username}
-                  aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
-                  value={username}
-                  onChange={(e) => { setUsername(e.target.value); setFieldErrors(previous => ({ ...previous, username: undefined })) }}
-                  placeholder="Choose a username"
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                  required
-                />
-                {fieldErrors.username && <p id="auth-username-error" className="mt-2 text-sm text-red-400">{fieldErrors.username}</p>}
-              </div>
-            )}
+        <form onSubmit={handleSubmit} className="auth-access-form" aria-busy={loading}>
+          {!isLogin && <div className="auth-access-field">
+            <label htmlFor="auth-username">Username</label>
+            <input type="text" id="auth-username" name="username" autoComplete="username" maxLength={80}
+              aria-invalid={!!fieldErrors.username} aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
+              value={username} onChange={event => { setUsername(event.target.value); setFieldErrors(previous => ({ ...previous, username: undefined })) }}
+              placeholder="Choose a username" required />
+            {fieldErrors.username && <p id="auth-username-error" className="auth-access-field-error">{fieldErrors.username}</p>}
+          </div>}
 
-            <div>
-              <label htmlFor="auth-email" className="block text-slate-400 mb-2 text-sm">{isLogin ? 'Username or email' : 'Email'}</label>
-              <input
-                type={isLogin ? 'text' : 'email'}
-                id="auth-email" autoComplete={isLogin ? 'username' : 'email'} maxLength={isLogin ? 320 : 254}
-                aria-invalid={!!fieldErrors.email}
-                aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
-                autoCapitalize="none"
-                spellCheck={false}
-                  value={email}
-                onChange={(e) => { setEmail(e.target.value); setFieldErrors(previous => ({ ...previous, email: undefined })) }}
-                placeholder={isLogin ? 'Username or email' : 'your@email.com'}
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                required
-              />
-              {fieldErrors.email && <p id="auth-email-error" className="mt-2 text-sm text-red-400">{fieldErrors.email}</p>}
-            </div>
+          <div className="auth-access-field">
+            <label htmlFor="auth-email">{isLogin ? 'Username or email' : 'Email'}</label>
+            <input type={isLogin ? 'text' : 'email'} id="auth-email" name={isLogin ? 'identifier' : 'email'}
+              autoComplete={isLogin ? 'username' : 'email'} maxLength={isLogin ? 320 : 254}
+              aria-invalid={!!fieldErrors.email} aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+              autoCapitalize="none" spellCheck={false} value={email}
+              onChange={event => { setEmail(event.target.value); setFieldErrors(previous => ({ ...previous, email: undefined })) }}
+              placeholder={isLogin ? 'Enter your username or email' : 'you@example.com'} required />
+            {fieldErrors.email && <p id="auth-email-error" className="auth-access-field-error">{fieldErrors.email}</p>}
+          </div>
 
-            <div>
-              <label htmlFor="auth-password" className="block text-slate-400 mb-2 text-sm">Password</label>
-              <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                id="auth-password" autoComplete={isLogin ? 'current-password' : 'new-password'}
-                  value={password}
+          <div className="auth-access-field">
+            <label htmlFor="auth-password">Password</label>
+            <div className="auth-access-password">
+              <input type={showPassword ? 'text' : 'password'} id="auth-password" name="password"
+                autoComplete={isLogin ? 'current-password' : 'new-password'} value={password}
                 aria-invalid={!!fieldErrors.password}
                 aria-describedby={fieldErrors.password ? 'auth-password-error' : !isLogin ? 'auth-password-help' : undefined}
-                onChange={(e) => { setPassword(e.target.value); setFieldErrors(previous => ({ ...previous, password: undefined })) }}
-                placeholder="••••••••"
-                className="w-full pl-4 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                required
-                minLength={isLogin ? undefined : 8}
-                maxLength={isLogin ? 1024 : 72}
-              />
+                onChange={event => { setPassword(event.target.value); setFieldErrors(previous => ({ ...previous, password: undefined })) }}
+                required minLength={isLogin ? undefined : 8} maxLength={isLogin ? 1024 : 72} />
               <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls="auth-password"
-                title={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(previous => !previous)}
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-400 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">
-                {showPassword ? <EyeOff size={18} aria-hidden="true"/> : <Eye size={18} aria-hidden="true"/>}
+                title={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(previous => !previous)}>
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
               </button>
-              </div>
-              {fieldErrors.password
-                ? <p id="auth-password-error" className="mt-2 text-sm text-red-400">{fieldErrors.password}</p>
-                : !isLogin && <p id="auth-password-help" className="mt-2 text-sm text-slate-400">Use at least 8 characters.</p>}
             </div>
-
-            {!isLogin&&<SignupTermsReview reviewed={termsReviewed} accepted={termsAccepted} onReviewed={()=>setTermsReviewed(true)} onAccepted={setTermsAccepted} disabled={loading}/>}
-
-            <button
-              type="submit"
-              disabled={loading||(!isLogin&&(!termsReviewed||!termsAccepted))}
-              className="w-full px-6 py-4 bg-primary-600 hover:bg-primary-700 disabled:bg-primary-800 text-white rounded-xl font-medium transition-all   flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="animate-spin" size={20} />
-                  {isLogin ? 'Signing in...' : 'Creating account...'}
-                </>
-              ) : (
-                isLogin ? 'Sign In' : 'Create Account'
-              )}
-            </button>
-          </form>
-          <nav className="auth-terms-link" aria-label="Terms and privacy">
-            <p>Review the platform’s terms and privacy information.</p>
-            <div><a href="#/terms">Terms and Conditions</a><a href="#/privacy">Privacy Policy</a></div>
-          </nav>
-
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setIsLogin(!isLogin)
-                setPassword('')
-                setNotice('')
-                setFieldErrors({})
-                setShowPassword(false)
-                setError('')
-              }}
-              className="text-slate-400 hover:text-white transition-colors"
-            >
-              {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
-            </button>
+            {fieldErrors.password
+              ? <p id="auth-password-error" className="auth-access-field-error">{fieldErrors.password}</p>
+              : !isLogin && <p id="auth-password-help" className="auth-access-field-help">Use at least 8 characters.</p>}
           </div>
+
+          {!isLogin && <SignupTermsReview reviewed={termsReviewed} accepted={termsAccepted}
+            onReviewed={() => setTermsReviewed(true)} onAccepted={setTermsAccepted} disabled={loading} />}
+
+          <button type="submit" className="auth-access-submit" disabled={loading || (!isLogin && (!termsReviewed || !termsAccepted))}>
+            {loading ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" />{isLogin ? 'Signing in…' : 'Creating account…'}</>
+              : <>{isLogin ? 'Sign in' : 'Create account'}<ArrowRight size={18} aria-hidden="true" /></>}
+          </button>
+        </form>
+        <nav className="auth-access-legal" aria-label="Terms and privacy">
+          <a href="#/terms">Terms and Conditions</a><a href="#/privacy">Privacy Policy</a>
+        </nav>
+      </section>
+
+      <aside className="auth-access-preview" aria-labelledby="auth-preview-title">
+        <div className="auth-access-preview-copy">
+          <h2 id="auth-preview-title">{isLogin ? 'Pick up where you left off.' : 'Make room for the work.'}</h2>
+          <p>Your deadlines, course files, and next study session are all within reach.</p>
         </div>
-      </div>
+        <div className="auth-access-preview-card">
+          <div className="auth-access-preview-top"><CalendarDays size={17} aria-hidden="true" /><strong>Wednesday</strong><span>Sample week</span></div>
+          <div className="auth-access-preview-slot"><Clock size={17} aria-hidden="true" /><div><strong>Outline the lab report</strong><small>11:15 AM · 45 min</small></div></div>
+          <div className="auth-access-preview-row"><FileText size={17} aria-hidden="true" /><span>Biology lab packet.pdf</span></div>
+          <div className="auth-access-preview-row"><Check size={17} aria-hidden="true" /><span>Review the reference table</span></div>
+        </div>
+        <a href="#/brochure" className="auth-access-tour">Explore AssignmentTracker <ArrowRight size={16} aria-hidden="true" /></a>
+      </aside>
     </div>
-  )
+  </main>
 }
