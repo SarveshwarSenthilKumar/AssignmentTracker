@@ -2705,10 +2705,11 @@ function App({onFaviconPage, currentHash}) {
         {/* Command Menu */}
         {available('commands') && showCommandMenu && (
           <div className="app-inline-panel">
-            <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md max-h-[85dvh] overflow-y-auto">
+            <div role="region" aria-label="Command Menu" className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md max-h-[85dvh] overflow-y-auto">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-2xl font-bold text-white">Command Menu</h3>
                 <button
+                  aria-label="Close Command Menu"
                   onClick={() => setShowCommandMenu(false)}
                   className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-all"
                 >
@@ -2717,12 +2718,19 @@ function App({onFaviconPage, currentHash}) {
               </div>
 
               {commandNotice&&<p role="status" className="mb-4 text-sm text-slate-300">{commandNotice}</p>}
+              <nav aria-label="Quick navigation" className="mb-4 flex flex-wrap gap-2">
+                {[['tasks', 'Tasks'], ['calendar', 'Calendar'], ['documents', 'Documents'], ['workspace', 'Workspace']]
+                  .filter(([route]) => available(route))
+                  .map(([route, label]) => <a key={route} href={`#/${route}`} onClick={() => setShowCommandMenu(false)}
+                    className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/10">{label}</a>)}
+              </nav>
               <section aria-label="Hidden pages" className="mb-5 space-y-2"><h4 className="text-sm font-medium text-slate-300">Hidden pages</h4>{hiddenPages.map(item=><button key={item.route} type="button" onClick={()=>executeCommand(`open ${item.route}`)} className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-left text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400"><strong className="block text-sm">{item.label}</strong><span className="block text-xs text-slate-400">{item.description}</span><code className="mt-1 block text-xs">open {item.route} · /#/{item.route}</code></button>)}</section>
               <form onSubmit={handleCommandSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-slate-400 text-sm mb-2">Enter Command</label>
+                  <label htmlFor="workspace-command" className="block text-slate-400 text-sm mb-2">Enter Command</label>
                   <input
                     ref={commandInputRef}
+                    id="workspace-command"
                     type="text"
                     value={commandInput}
                     onChange={(e) => setCommandInput(e.target.value)}
