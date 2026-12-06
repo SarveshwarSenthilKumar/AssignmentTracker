@@ -21,65 +21,86 @@ const Cell = memo(function Cell({ value }) {
   return <span className="study-table-cell">{content}</span>
 })
 
-function makeSession(pairs, mode) {
-  const cards = shuffle(pairs)
+function makeSession(cards, mode, answerLabels) {
+  const shuffled = shuffle(cards)
   const rounds = []
   if (mode === 'matching') {
-    for (let index = 0; index < cards.length; index += 6) {
-      const prompts = cards.slice(index, index + 6)
-      rounds.push({ prompts, answers: shuffle(prompts) })
+    for (let index = 0; index < shuffled.length; index += 6) {
+      const prompts = shuffled.slice(index, index + 6)
+      const groups = answerLabels.map((label, column) => ({
+        label, column,
+        choices: shuffle(prompts.filter(item => item.answers[column])
+          .map(item => ({ id: item.id, value: item.answers[column] }))),
+      })).filter(group => group.choices.length)
+      rounds.push({ prompts, groups })
     }
   }
-  return { mode, cards, rounds }
+  return { mode, cards: shuffled, rounds, answerLabels }
 }
 
-function MatchingRound({ round, promptLabel, answerLabel, number, total, onNext }) {
+function MatchingRound({ round, promptLabel, number, total, onNext }) {
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
   const [message, setMessage] = useState('')
-  const matchedAnswers = Object.values(matches)
-  const complete = matchedAnswers.length === round.prompts.length
+  const goal = round.groups.reduce((count, group) => count + group.choices.length, 0)
+  const matched = Object.values(matches).reduce((count, group) => count + Object.keys(group).length, 0)
+  const complete = matched === goal
+  const finishedPrompt = (item, progress) => item.answers.every((answer, column) =>
+    !answer || Object.hasOwn(progress[column] || {}, item.id))
 
-  function match(answer) {
+  function match(column, choice) {
     if (!selected) {
       setMessage('Select a prompt first.')
       return
     }
-    const samePair = answer.answer === selected.answer
-    // Repeated prompts can be paired in either order when their labels match.
-    const equivalent = round.prompts.find(prompt => !Object.hasOwn(matches, prompt.id) &&
-      prompt.prompt === selected.prompt && prompt.answer === answer.answer)
-    const correctPrompt = samePair ? selected : equivalent
-    if (!correctPrompt) {
-      setMessage('Try a different answer for the selected prompt.')
+    const group = matches[column] || {}
+    // Equal-looking prompts can be matched in either order.
+    const candidates = [selected, ...round.prompts.filter(item => item.id !== selected.id && item.prompt === selected.prompt)]
+    const prompt = candidates.find(item => !Object.hasOwn(group, item.id) && item.answers[column] === choice.value)
+    if (!prompt) {
+      setMessage('Try another answer or select a different prompt.')
       return
     }
-    setMatches(previous => ({ ...previous, [correctPrompt.id]: answer.id }))
-    setSelected(null)
+    const next = { ...matches, [column]: { ...group, [prompt.id]: choice.id } }
+    setMatches(next)
+    if (finishedPrompt(selected, next)) setSelected(null)
     setMessage('Correct match.')
   }
 
   return <>
-    <p>Round {number} of {total}. Select a prompt, then choose its match.</p>
+    <p>Round {number} of {total}. Select a prompt, then find its match in each answer column.</p>
     <div className="study-table-match">
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
-        {round.prompts.map(item => <button key={item.id} type="button" aria-pressed={selected?.id === item.id}
-          disabled={Object.hasOwn(matches, item.id)} onClick={() => { setSelected(item); setMessage('') }}>
-          <Cell value={item.prompt} />{Object.hasOwn(matches, item.id) && <span>Matched</span>}
-        </button>)}
+        {round.prompts.map(item => {
+          const done = finishedPrompt(item, matches)
+          const required = item.answers.filter(Boolean).length
+          const found = item.answers.filter((answer, column) => answer && Object.hasOwn(matches[column] || {}, item.id)).length
+          return <button key={item.id} type="button" aria-pressed={selected?.id === item.id}
+            disabled={done} onClick={() => { setSelected(item); setMessage('') }}>
+            <Cell value={item.prompt} /><span>{done ? 'Matched' : `${found}/${required}`}</span>
+          </button>
+        })}
       </section>
-      <section aria-label="Answers"><h3><Cell value={answerLabel} /></h3>
-        {round.answers.map(item => <button key={item.id} type="button" disabled={matchedAnswers.includes(item.id)}
-          onClick={() => match(item)}><Cell value={item.answer} />{matchedAnswers.includes(item.id) && <span>Matched</span>}</button>)}
-      </section>
+      <div className="study-table-answer-groups">
+        {round.groups.map(({ column, choices, label }) => {
+          const used = Object.values(matches[column] || {})
+          return <section key={column} aria-labelledby={`study-table-answer-${column}`}>
+            <h3 id={`study-table-answer-${column}`}><Cell value={label} /></h3>
+            {choices.map(choice => <button key={choice.id} type="button" disabled={used.includes(choice.id)}
+              onClick={() => match(column, choice)}>
+              <Cell value={choice.value} />{used.includes(choice.id) && <span>Matched</span>}
+            </button>)}
+          </section>
+        })}
+      </div>
     </div>
-    <p role="status">{matchedAnswers.length} of {round.prompts.length} matched. {message}</p>
+    <p role="status">{matched} of {goal} answers matched. {message}</p>
     {complete && <div className="study-table-actions">{number === total ? <strong>All rounds complete.</strong> :
       <button type="button" onClick={onNext}>Next round</button>}</div>}
   </>
 }
 
-function Flashcards({ cards, promptLabel, answerLabel }) {
+function Flashcards({ cards, promptLabel, answerLabels }) {
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
   function goTo(next) {
@@ -91,7 +112,9 @@ function Flashcards({ cards, promptLabel, answerLabel }) {
     <div className="study-table-card">
       <h3><Cell value={promptLabel} /></h3>
       <p><Cell value={cards[index].prompt} /></p>
-      {revealed && <><h3><Cell value={answerLabel} /></h3><p><Cell value={cards[index].answer} /></p></>}
+      {revealed && cards[index].answers.map((answer, column) => answer && <div key={column}>
+        <h3><Cell value={answerLabels[column]} /></h3><p><Cell value={answer} /></p>
+      </div>)}
     </div>
     <div className="study-table-actions">
       <button type="button" disabled={index === 0} onClick={() => goTo(index - 1)}>Previous</button>
@@ -104,7 +127,7 @@ function Flashcards({ cards, promptLabel, answerLabel }) {
 export default function StudyTablePractice({ onClose }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
-  const [columns, setColumns] = useState({ prompt: 0, answer: 1 })
+  const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
   const [session, setSession] = useState(null)
   const [round, setRound] = useState(0)
   const [error, setError] = useState('')
@@ -113,7 +136,7 @@ export default function StudyTablePractice({ onClose }) {
     event.preventDefault()
     try {
       setTable(parsePracticeTable(source))
-      setColumns({ prompt: 0, answer: 1 })
+      setColumns({ prompt: 0, answers: [1] })
       setError('')
     } catch (failure) { setError(failure.message) }
   }
@@ -130,19 +153,42 @@ export default function StudyTablePractice({ onClose }) {
     setError('')
   }
 
+  function changePrompt(prompt) {
+    setColumns(previous => {
+      const answers = previous.answers.filter(column => column !== prompt)
+      return { prompt, answers: answers.length ? answers : [previous.prompt] }
+    })
+    setError('')
+  }
+
+  function toggleAnswer(column) {
+    setColumns(previous => ({
+      ...previous,
+      answers: previous.answers.includes(column)
+        ? previous.answers.filter(value => value !== column)
+        : [...previous.answers, column].sort((a, b) => a - b),
+    }))
+    setError('')
+  }
+
   function start(mode) {
-    const pairs = table.rows.map((row, id) => ({ id, prompt: row[columns.prompt], answer: row[columns.answer] }))
-      .filter(pair => pair.prompt && pair.answer)
-    if (pairs.length < 2) {
+    const cards = table.rows.map((row, id) => ({
+      id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
+    })).filter(card => card.prompt && card.answers.some(Boolean))
+    if (cards.length < 2) {
       setError('Choose columns with at least two rows that have both a prompt and an answer.')
+      return
+    }
+    if (columns.answers.some((_, index) => !cards.some(card => card.answers[index]))) {
+      setError('Each selected answer column needs at least one answer on a row with a prompt.')
       return
     }
     setError('')
     setRound(0)
-    setSession(makeSession(pairs, mode))
+    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column])))
   }
 
-  const labels = table && { promptLabel: table.headers[columns.prompt], answerLabel: table.headers[columns.answer] }
+  const promptLabel = table?.headers[columns.prompt]
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
     <header className="study-review-header">
@@ -165,27 +211,32 @@ export default function StudyTablePractice({ onClose }) {
           </tr>)}</tbody>
         </table>
       </div>
-      <div className="study-table-actions">
-        {Object.entries(columns).map(([side, value]) => <label key={side}>{side === 'prompt' ? 'Prompt column' : 'Answer column'}
-          <select value={value} onChange={event => setColumns(previous => ({ ...previous, [side]: Number(event.target.value) }))}>
-            {table.headers.map((header, index) => <option key={index} value={index}>
-              {index + 1}. {header.replace(/\s+\\{1,2}\([\s\S]*$/, '')}
-            </option>)}
-          </select>
+      <label>Prompt column
+        <select value={columns.prompt} onChange={event => changePrompt(Number(event.target.value))}>
+          {table.headers.map((header, index) => <option key={index} value={index}>
+            {index + 1}. {header.replace(/\s+\\{1,2}\([\s\S]*$/, '')}
+          </option>)}
+        </select>
+      </label>
+      <fieldset className="study-table-answer-options">
+        <legend>Answer columns</legend>
+        <p>Select one or more columns. Empty answer cells are skipped.</p>
+        {table.headers.map((header, index) => index !== columns.prompt && <label key={index}>
+          <input type="checkbox" checked={columns.answers.includes(index)} onChange={() => toggleAnswer(index)} />
+          <Cell value={header} />
         </label>)}
-      </div>
-      {columns.prompt === columns.answer && <p>Choose two different columns.</p>}
+      </fieldset>
       <div className="study-table-actions">
-        <button type="button" disabled={columns.prompt === columns.answer} onClick={() => start('matching')}>Start matching</button>
-        <button type="button" disabled={columns.prompt === columns.answer} onClick={() => start('flashcards')}>Start flashcards</button>
+        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching')}>Start matching</button>
+        <button type="button" disabled={!columns.answers.length} onClick={() => start('flashcards')}>Start flashcards</button>
         <button type="button" onClick={() => { setTable(null); setError('') }}>Edit table</button>
       </div>
     </div>}
     {session && <>
       <div className="study-table-actions"><button type="button" onClick={() => setSession(null)}>Change columns or mode</button></div>
       {session.mode === 'matching' ? <MatchingRound key={round} round={session.rounds[round]} number={round + 1}
-        total={session.rounds.length} onNext={() => setRound(value => value + 1)} {...labels} /> :
-        <Flashcards cards={session.cards} {...labels} />}
+        total={session.rounds.length} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} /> :
+        <Flashcards cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
     {error && <p role="alert">{error}</p>}
   </section>

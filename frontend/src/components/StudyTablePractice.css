@@ -3,7 +3,13 @@
 .study-table-practice .study-form textarea { min-height: 220px; font-family: monospace; }
 .study-table-practice .study-table-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; }
 .study-table-actions label, .study-table-actions select { min-width: 0; max-width: 100%; }
+.study-table-answer-options { min-width: 0; margin-block: 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.study-table-answer-options legend { font-weight: 650; }
+.study-table-practice .study-table-answer-options label { display: flex; align-items: center; gap: 8px; margin-block: 8px; }
+.study-table-practice .study-table-answer-options input { width: auto; flex: none; }
 .study-table-match { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 3vw, 24px); margin-block: 16px; }
+.study-table-answer-groups { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); align-content: start; gap: 14px; }
+.study-table-match:has(.study-table-answer-groups > section + section) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .study-table-match section { min-width: 0; display: grid; align-content: start; gap: 8px; }
 .study-table-match h3, .study-table-card h3 { font-weight: 650; }
 .study-table-match button {
@@ -25,5 +31,6 @@
 .study-table-preview caption { text-align: start; color: var(--text-secondary); }
 .study-table-preview :is(th, td) { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: start; }
 @media (max-width: 540px) {
+  .study-table-match:has(.study-table-answer-groups > section + section) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .study-table-match button { display: grid; justify-content: stretch; gap: 3px; }
 }
