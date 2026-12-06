@@ -21,15 +21,18 @@ const Cell = memo(function Cell({ value }) {
   return <span className="study-table-cell">{content}</span>
 })
 
-function makeSession(cards, mode, answerLabels, restarting = false) {
+function makeSession(cards, mode, answerLabels, { count = cards.length, fullPrep = false, previous = [] } = {}) {
   const shuffled = shuffle(cards)
-  if (restarting && shuffled.every((card, index) => card.id === cards[index].id)) {
+  if (shuffled.length > 1 && previous.length === count &&
+      shuffled.slice(0, count).every((card, index) => card.id === previous[index].id)) {
     shuffled.push(shuffled.shift())
   }
+  const selected = shuffled.slice(0, count)
   const rounds = []
   if (mode === 'matching') {
-    for (let index = 0; index < shuffled.length; index += 6) {
-      const prompts = shuffled.slice(index, index + 6)
+    const roundSize = fullPrep ? count : 6
+    for (let index = 0; index < selected.length; index += roundSize) {
+      const prompts = selected.slice(index, index + roundSize)
       const groups = answerLabels.map((label, column) => ({
         label, column,
         choices: shuffle(prompts.filter(item => item.answers[column])
@@ -38,10 +41,10 @@ function makeSession(cards, mode, answerLabels, restarting = false) {
       rounds.push({ prompts, groups })
     }
   }
-  return { mode, cards: shuffled, rounds, answerLabels }
+  return { mode, cards: selected, rounds, answerLabels, fullPrep }
 }
 
-function MatchingRound({ round, promptLabel, number, total, onNext }) {
+function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext }) {
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
   const [message, setMessage] = useState('')
@@ -71,8 +74,8 @@ function MatchingRound({ round, promptLabel, number, total, onNext }) {
   }
 
   return <>
-    <p>Round {number} of {total}. Select a prompt, then find its match in each answer column.</p>
-    <div className="study-table-match">
+    <p>{fullPrep ? `Full prep · ${round.prompts.length} prompts.` : `Round ${number} of ${total}.`} Select a prompt, then find its match in each answer column.</p>
+    <div className={fullPrep ? 'study-table-match study-table-full-prep' : 'study-table-match'}>
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
         {round.prompts.map(item => {
           const done = finishedPrompt(item, matches)
@@ -98,7 +101,7 @@ function MatchingRound({ round, promptLabel, number, total, onNext }) {
       </div>
     </div>
     <p role="status">{matched} of {goal} answers matched. {message}</p>
-    {complete && <div className="study-table-actions">{number === total ? <strong>All rounds complete.</strong> :
+    {complete && <div className="study-table-actions">{number === total ? <strong>{fullPrep ? 'Full prep complete.' : 'All rounds complete.'}</strong> :
       <button type="button" onClick={onNext}>Next round</button>}</div>}
   </>
 }
@@ -131,16 +134,22 @@ export default function StudyTablePractice({ onClose }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
+  const [practiceCount, setPracticeCount] = useState('')
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
   const [round, setRound] = useState(0)
   const [error, setError] = useState('')
+  const cards = (table?.rows || []).map((row, id) => ({
+    id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
+  })).filter(card => card.prompt && card.answers.some(Boolean))
+  const selectedCount = Number(practiceCount) < cards.length ? practiceCount : ''
 
   function load(event) {
     event.preventDefault()
     try {
       setTable(parsePracticeTable(source))
       setColumns({ prompt: 0, answers: [1] })
+      setPracticeCount('')
       setError('')
     } catch (failure) { setError(failure.message) }
   }
@@ -175,12 +184,9 @@ export default function StudyTablePractice({ onClose }) {
     setError('')
   }
 
-  function start(mode) {
-    const cards = table.rows.map((row, id) => ({
-      id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
-    })).filter(card => card.prompt && card.answers.some(Boolean))
-    if (cards.length < 2) {
-      setError('Choose columns with at least two rows that have both a prompt and an answer.')
+  function start(mode, fullPrep = false) {
+    if (!cards.length) {
+      setError('Choose columns with at least one row that has both a prompt and an answer.')
       return
     }
     if (columns.answers.some((_, index) => !cards.some(card => card.answers[index]))) {
@@ -189,11 +195,14 @@ export default function StudyTablePractice({ onClose }) {
     }
     setError('')
     setRound(0)
-    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column])))
+    const count = fullPrep || !selectedCount ? cards.length : Number(selectedCount)
+    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), { count, fullPrep }))
   }
 
   function randomize() {
-    setSession(makeSession(session.cards, session.mode, session.answerLabels, true))
+    setSession(makeSession(cards, session.mode, session.answerLabels, {
+      count: session.cards.length, fullPrep: session.fullPrep, previous: session.cards,
+    }))
     setRound(0)
     setShuffleCount(count => count + 1)
   }
@@ -236,19 +245,29 @@ export default function StudyTablePractice({ onClose }) {
           <Cell value={header} />
         </label>)}
       </fieldset>
+      <label>Rows to practice
+        <select value={selectedCount} disabled={!cards.length} onChange={event => setPracticeCount(event.target.value)}>
+          <option value="">{cards.length ? `All available rows (${cards.length})` : 'No available rows'}</option>
+          {Array.from({ length: Math.max(0, cards.length - 1) }, (_, index) => (
+            <option key={index + 1} value={index + 1}>{index + 1}</option>
+          ))}
+        </select>
+      </label>
+      <p>Matching uses up to six prompts per round. Full prep uses every available row on one board.</p>
       <div className="study-table-actions">
         <button type="button" disabled={!columns.answers.length} onClick={() => start('matching')}>Start matching</button>
+        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching', true)}>Start full prep</button>
         <button type="button" disabled={!columns.answers.length} onClick={() => start('flashcards')}>Start flashcards</button>
         <button type="button" onClick={() => { setTable(null); setError('') }}>Edit table</button>
       </div>
     </div>}
     {session && <>
       <div className="study-table-actions">
-        <button type="button" onClick={() => setSession(null)}>Change columns or mode</button>
+        <button type="button" onClick={() => setSession(null)}>Change practice settings</button>
         <button type="button" onClick={randomize}>Randomize and restart</button>
       </div>
       {session.mode === 'matching' ? <MatchingRound key={`${shuffleCount}-${round}`} round={session.rounds[round]} number={round + 1}
-        total={session.rounds.length} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} /> :
+        total={session.rounds.length} fullPrep={session.fullPrep} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} /> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
     {error && <p role="alert">{error}</p>}
