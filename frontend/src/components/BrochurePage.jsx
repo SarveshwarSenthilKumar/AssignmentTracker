@@ -5,6 +5,7 @@ import BrochureTour, { brochureDemos } from './BrochureTour'
 import { useAuth } from '../contexts/AuthContext'
 import { ArrowRight, CalendarDays, Check, FileText, Layers, Moon, Printer, Search, Sun } from 'lucide-react'
 import { brochureSections } from '../lib/brochureSections'
+import { brochureFeatureDetails } from '../lib/brochureFeatureDetails'
 import { transitionTheme } from '../lib/transitionTheme'
 import './LandingPage.css'
 import './BrochurePage.css'
@@ -30,11 +31,16 @@ export default function BrochurePage() {
   const catalogHeading = useRef(null)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
+  const [featureView, setFeatureView] = useState('overview')
+  const [detailCategory, setDetailCategory] = useState('')
+  const detailed = featureView === 'details'
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const sections = brochureSections.map(section => {
+  const source = detailed ? brochureFeatureDetails : brochureSections
+  const selectedCategory = detailed ? detailCategory : category
+  const sections = source.map(section => {
     const matches = section.features.map(([title, description]) => {
       const text = [section.title, title, description].join(' ').toLowerCase()
-      return (!category || category === section.id) && terms.every(term => text.includes(term))
+      return (!selectedCategory || selectedCategory === section.id) && terms.every(term => text.includes(term))
     })
     return { ...section, matches }
   })
@@ -54,7 +60,8 @@ export default function BrochurePage() {
 
   function resetFilters() {
     setSearch('')
-    setCategory('')
+    if (detailed) setDetailCategory('')
+    else setCategory('')
   }
 
   return <div className="landing-page brochure-page brochure-experience" data-brochure-theme={theme}>
@@ -71,7 +78,7 @@ export default function BrochurePage() {
     <main className="landing-width">
       <header className="brochure-intro">
         <h1>All AssignmentTracker features</h1>
-        <p>Browse the full feature list or try the interactive demos below.</p>
+        <p>Try the interactive demos, browse the overview, or open Feature details for workflows, supported formats, and limits.</p>
       </header>
 
       <BrochureTour active={active} onChange={setActive} theme={theme} sectionRef={tour} />
@@ -89,47 +96,68 @@ export default function BrochurePage() {
           <button className="landing-secondary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" /> Print or save as PDF</button>
         </div>
       </div>
-      <div className="brochure-filters">
-        <label>
-          Search features
-          <span className="brochure-search"><Search size={18} aria-hidden="true" />
-            <input type="search" placeholder="Try PDF, Canvas, or interview" value={search} onChange={event => setSearch(event.target.value)} />
-          </span>
-        </label>
-        <label>
-          Category
-          <select value={category} onChange={event => setCategory(event.target.value)}>
-            <option value="">All categories</option>
-            {brochureSections.map(section => <option key={section.id} value={section.id}>{section.title}</option>)}
-          </select>
-        </label>
+      <div className="brochure-feature-tabs" role="tablist" aria-label="Feature catalog view" onKeyDown={event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const next = event.key === 'Home' ? 'overview' : event.key === 'End' ? 'details' : detailed ? 'overview' : 'details'
+        setFeatureView(next)
+        event.currentTarget.querySelector(`#brochure-tab-${next}`)?.focus()
+      }}>
+        {[['overview', 'Overview'], ['details', 'Feature details']].map(([id, label]) => (
+          <button key={id} id={`brochure-tab-${id}`} type="button" role="tab"
+            aria-selected={featureView === id} aria-controls="brochure-feature-panel"
+            tabIndex={featureView === id ? 0 : -1} onClick={() => setFeatureView(id)}>{label}</button>
+        ))}
       </div>
-      {!hasResults && <div className="brochure-empty">
-        <p role="status">No features match these filters.</p>
-        <button className="landing-secondary" type="button" onClick={resetFilters}>Clear filters</button>
-      </div>}
+      <section id="brochure-feature-panel" role="tabpanel" aria-labelledby={`brochure-tab-${featureView}`}>
+        <div className={`brochure-filters${detailed ? ' brochure-filters-detailed' : ''}`}>
+          <label>
+            Search features
+            <span className="brochure-search"><Search size={18} aria-hidden="true" />
+              <input type="search" placeholder="Try PDF, Canvas, or interview" value={search} onChange={event => setSearch(event.target.value)} />
+            </span>
+          </label>
+          {!detailed && <label>
+            Category
+            <select value={category} onChange={event => setCategory(event.target.value)}>
+              <option value="">All categories</option>
+              {brochureSections.map(section => <option key={section.id} value={section.id}>{section.title}</option>)}
+            </select>
+          </label>}
+        </div>
+        {detailed && <div className="brochure-detail-categories" role="group" aria-label="Filter feature details by category">
+          <button type="button" aria-pressed={!detailCategory} onClick={() => setDetailCategory('')}>All categories</button>
+          {brochureFeatureDetails.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={detailCategory === id} onClick={() => setDetailCategory(id)}>{label}</button>
+          ))}
+        </div>}
+        {!hasResults && <div className="brochure-empty">
+          <p role="status">No features match these filters.</p>
+          <button className="landing-secondary" type="button" onClick={resetFilters}>Clear filters</button>
+        </div>}
 
-      <div className="brochure-catalog">
-        {sections.map(({ id, title, features, matches }) => {
-          const demo = brochureDemos.find(item => item.categories.includes(id))
-          return (
-            <section key={id} className="brochure-category" aria-labelledby={`brochure-${id}`} hidden={!matches.some(Boolean)}>
-              <div className="brochure-category-title">
-                <h2 id={`brochure-${id}`}>{title}</h2>
-                {demo && <button className="brochure-demo-action" type="button" onClick={() => openDemo(demo.id)}>Try the example <ArrowRight size={14} aria-hidden="true" /></button>}
-              </div>
-              <ul>
-                {features.map(([name, description], index) => (
-                  <li key={name} hidden={!matches[index]}>
-                    <h3>{name}</h3>
-                    <p>{description}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-      </div>
+        <div className={`brochure-catalog${detailed ? ' brochure-catalog-detailed' : ''}`}>
+          {sections.map(({ id, title, features, matches }) => {
+            const demo = brochureDemos.find(item => item.categories.includes(id))
+            return (
+              <section key={id} className="brochure-category" aria-labelledby={`brochure-${id}`} hidden={!matches.some(Boolean)}>
+                <div className="brochure-category-title">
+                  <h2 id={`brochure-${id}`}>{title}</h2>
+                  {demo && <button className="brochure-demo-action" type="button" onClick={() => openDemo(demo.id)}>Try the example <ArrowRight size={14} aria-hidden="true" /></button>}
+                </div>
+                <ul>
+                  {features.map(([name, description], index) => (
+                    <li key={name} hidden={!matches[index]}>
+                      <h3>{name}</h3>
+                      <p>{description}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
+      </section>
       <GuestPreviewCallout className="brochure-join" accountHref={loading ? undefined : accountHref} accountLabel={accountLabel} />
     </main>
     <footer className="landing-footer landing-width">

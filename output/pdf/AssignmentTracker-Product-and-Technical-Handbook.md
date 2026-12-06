@@ -44,7 +44,7 @@ This edition covers implementation through commit `43385a8`. The Update logbook 
 
 ## Other changes since November 30
 
-- The public landing page and searchable feature brochure include interactive previews, links to guest mode, and sign-in and sign-up. The updated sign-up flow supports referral links. Study Phone requires sign-in.
+- The public landing page and searchable feature brochure include interactive previews, links to guest mode, and sign-in and sign-up. In the full brochure, switch from **Overview** to **Feature details** to browse or search complete workflows, supported formats, account requirements and limits by category. **Print or save as PDF** prints the chosen brochure view. The updated sign-up flow supports referral links. Study Phone requires sign-in.
 - Use the command menu for quick navigation. The library supports folder and Trash drag-and-drop, individual icon colors, opening documents in a new tab and undo for starring changes. Rename rolls back if saving fails.
 - In an eligible PDF, go to page 2 or later and open **Pages**. Choose **Copy pages to a new PDF** to keep them in the original or **Move pages to a new PDF** to remove them. Both actions take the current page and all following pages. The File Converter in Documents supports image conversions, PDF output from images, PDF pages to images, PDF text extraction and delimited data conversion.
 - In Documents, choose **Study guide from outline**, enter a Unit / Topics table or one topic per line, and review the generated draft before saving a PDF. This feature requires configured Gemini access.
