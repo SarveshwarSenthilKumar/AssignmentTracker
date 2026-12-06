@@ -66,7 +66,7 @@ export const tutorialTopics = [
     ['pdf-advanced', 'Use PDF quick actions and reference inserts', 'documents', 'Documents', [
       'Press N in an editable PDF outside a text field. Choose New task or New calendar event and fill in the form. Quick actions also opens Tasks, Calendar or Workspace in a separate tab.',
       'Open Insert and look for Unit circle or the trigonometry reference. Use the unit circle for angles in degrees and radians and exact coordinates. The trigonometry reference includes exact sine, cosine and tangent and labeled special triangles.',
-      'Open More tools for Copy region, graphing, calculation and number-line tools. Review any recognized expression before using a result or adding it to the page.'
+      'Use More tools → Copy region to capture part of a page. Open More tools again to paste it or save it as a PNG or one-page PDF. Review any expression recognized by the graphing, calculation or number-line tools before using it.'
     ], 'Insert a math reference on a spare page or open Quick actions and preview the event form.'],
     ['notes', 'Write notes, import notebooks and build practice packets', 'documents', 'Documents', [
       'Choose New notes for the writing studio. Start from a template or write your own content with formatting and math, then inspect the preview before creating the document.',

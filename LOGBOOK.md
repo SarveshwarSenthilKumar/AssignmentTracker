@@ -1,12 +1,12 @@
 # AssignmentTracker update logbook
 
-Updated: November 4, 2026 (America/Chicago).
+Updated December 6, 2026 (America/Chicago).
 
 ## Numbering and coverage
 
-This logbook covers all 399 commits reachable from HEAD `f6e5afa`, with committed updates numbered 001–399. Commit numbers were assigned oldest to newest and existing numbers are preserved. These are documentation references, not application release versions. Dates and original subjects come from Git history. Unmerged branches and work outside this checkout are not covered.
+The numbered history covers 870 commits through `43385a8`. Existing update numbers are preserved. Updates identify recorded changes. Dates and subjects come from Git history. Unmerged branches and working-tree changes are outside this count.
 
-Update 400 records the handbook refresh and has no commit hash yet. Append the next unused number for future work; never renumber existing entries. Multiple changes in one commit share its update number. Original subjects are historical descriptions; expanded notes explain current behavior and later reversions.
+The earlier entries retain their detailed file lists. Later entries record the original subject, date and commit, with implementation notes for selected changes. Use the commit to inspect its full file list.
 
 ## Verification and setup
 
@@ -16,10 +16,15 @@ Backend routes/models require a backend restart; Vite proxy changes require a fr
 
 ## Current feature breakdown
 
-This is a source-based summary of the implemented feature set as of November 4, 2026, not a claim of runtime testing. Recent behavior and setup are grouped below; the complete numbered history follows. Progress tasks are part of the main platform, not Daily Events.
+Recent changes appear first. Earlier workflows and their update references follow.
 
 | Area | Current behavior | Reference | Setup or boundary |
 | --- | --- | --- | --- |
+| PDF snippets | Copy a page region and save it as a PNG or one-page PDF. | [Update 870](#update-870) | More tools → Copy region, then More tools → Save snippet. |
+| PDF selection and reference inserts | Click outside to dismiss handles. Unit-circle labels use staggered placement. | [Update 867](#update-867) | Reinsert old unit-circle images to apply the new layout. |
+| Guest workspace | Browser-local documents and other guest data expire together after 24 hours. | [Update 868](#update-868) | Export guest data or download files before the displayed deadline. |
+| Guest limits | Five PDFs including Trash, 40 pages and 10 MB per PDF, plus caps for annotations, lists, notes and the Detective Wall. | [Update 869](#update-869) | See the handbook for all caps. |
+| Study guide from outline | Generate and review a draft from a topic list, then create a PDF. | [Update 865](#update-865) | Documents with configured Gemini access. |
 | Tasks & progress | Targets, daily amounts, history, totals and manual task status. | [Update 374](#update-374) | Account → Tasks; restart backend for progress routes. |
 | Daily Events data | Fresh TXST collection, progress and preservation of the previous complete export. | [Update 363](#update-363) | node daily-events/server.js; static hosts only reload exports. |
 | Personal events | Add/delete personal events, hide/restore campus entries, and use My events calendars. | [Update 368](#update-368) | Saved per browser/site, not to the main account. |
@@ -43,37 +48,2867 @@ This is a source-based summary of the implemented feature set as of November 4, 
 
 | Update | Date | Change | Commit |
 | --- | --- | --- | --- |
-| [Update 400](#update-400) | 2026-11-04 | Current product/technical handbook and PDF | `pending` |
-| [Update 399](#update-399) | 2026-11-04 | Refresh feature breakdown and numbered history | `f6e5afa` |
-| [Update 398](#update-398) | 2026-11-04 | Restyled checkboxes to match the design | `d9c77a4` |
-| [Update 397](#update-397) | 2026-11-03 | Implemented a match device tone toggle | `348077a` |
-| [Update 396](#update-396) | 2026-11-03 | Implemented a complete dark and light mode toggle | `c02aa33` |
-| [Update 395](#update-395) | 2026-11-03 | Added a light and dark mode toggle | `1a9c458` |
-| [Update 394](#update-394) | 2026-11-03 | Improved CSS for improved polishing of features | `546cc69` |
-| [Update 393](#update-393) | 2026-11-03 | Improving the UI for the main app for small screen | `073a751` |
-| [Update 392](#update-392) | 2026-11-03 | Updated privacy policy to fit features | `d42f268` |
-| [Update 391](#update-391) | 2026-11-03 | Updated terms of service to keep up with features | `255ad5b` |
-| [Update 390](#update-390) | 2026-11-03 | Updated cold emails to use more humanized language | `b985fe0` |
-| [Update 389](#update-389) | 2026-11-03 | Added a cold email feature to the app | `532933e` |
-| [Update 388](#update-388) | 2026-11-03 | Updated LinkedIn connection for OAuth | `dc8bb81` |
-| [Update 387](#update-387) | 2026-11-03 | Updated GitHub connection to use OAuth | `0d884f0` |
-| [Update 386](#update-386) | 2026-11-03 | Updated policy logic to work with lags | `5d439d6` |
-| [Update 385](#update-385) | 2026-11-02 | Added a dedicated interview coach | `b690d77` |
-| [Update 384](#update-384) | 2026-11-02 | Added support for same wifi hosting | `f7c18ce` |
-| [Update 383](#update-383) | 2026-11-02 | Added five total cards for metrics | `cd58dc4` |
-| [Update 382](#update-382) | 2026-11-02 | Added total events stored and other metrics | `7c5cc93` |
-| [Update 381](#update-381) | 2026-11-02 | Added a more important card for next event | `8b4a973` |
-| [Update 380](#update-380) | 2026-11-02 | Added a major idea with systems behind it | `e6cb7aa` |
-| [Update 379](#update-379) | 2026-11-02 | Added a toggle for show every full title | `6210354` |
-| [Update 378](#update-378) | 2026-11-02 | Added a happening now banner at top of daily | `10423b9` |
-| [Update 377](#update-377) | 2026-11-02 | Added a expand day next to controls for daily | `e4b14e2` |
-| [Update 376](#update-376) | 2026-11-02 | Added a my events tab closer to calendar for daily | `85a1f3c` |
-| [Update 375](#update-375) | 2026-11-02 | Added more color schemes | `210d995` |
-| [Update 374](#update-374) | 2026-11-02 | Fully implemented progress tasks for tracker | `ad3f52b` |
+| [Update 870](#update-870) | 2026-12-06 | Implemented a snippet to save system | `43385a8` |
+| [Update 869](#update-869) | 2026-12-06 | Added a hard limit for guest accounts | `3a7e022` |
+| [Update 868](#update-868) | 2026-12-06 | Guest documents and data expire after one day | `af58a3d` |
+| [Update 867](#update-867) | 2026-12-06 | Clicking outside a box now removes handles | `2933861` |
+| [Update 866](#update-866) | 2026-12-06 | Fixed the unit circle insert to fix overlap | `8278d8a` |
+| [Update 865](#update-865) | 2026-12-05 | Added a create outline button | `5ffae5f` |
+| [Update 864](#update-864) | 2026-12-05 | Keep document action menus scrollable within the viewport | `6395bfe` |
+| [Update 863](#update-863) | 2026-12-05 | Keep rapid theme toggles in sync during animations | `190a060` |
+| [Update 862](#update-862) | 2026-12-05 | Let supported mobile Back gestures dismiss the command menu | `a9b2861` |
+| [Update 861](#update-861) | 2026-12-05 | Apply balanced wrapping to the brochure intro | `1ea7e56` |
+| [Update 860](#update-860) | 2026-12-05 | Warm the brochure route on navigation intent | `f3f4b6e` |
+| [Update 859](#update-859) | 2026-12-05 | Offer undo after starring or unstarring documents | `1079ee9` |
+| [Update 858](#update-858) | 2026-12-05 | Update document names optimistically with rollback | `9e26835` |
+| [Update 857](#update-857) | 2026-12-05 | Support swiping down to close the tab color sheet | `1d81091` |
+| [Update 856](#update-856) | 2026-12-05 | Reuse task creation keys when retrying a save | `275f87a` |
+| [Update 855](#update-855) | 2026-12-05 | Make theme animations interruptible | `3d220ed` |
+| [Update 854](#update-854) | 2026-12-05 | Animate public theme changes with browser view transitions | `6789df7` |
+| [Update 853](#update-853) | 2026-12-05 | Revalidate referral counts when returning to the tab | `61f4a9a` |
+| [Update 852](#update-852) | 2026-12-05 | Show the command menu keyboard shortcut | `a515f9d` |
+| [Update 851](#update-851) | 2026-12-05 | Add quick navigation to the command menu | `e229b3a` |
+| [Update 850](#update-850) | 2026-12-05 | Respect safe area insets on public entry pages | `1f550c1` |
+| [Update 849](#update-849) | 2026-12-05 | Add skeletons while guest and shared routes load | `7d16099` |
+| [Update 848](#update-848) | 2026-12-05 | Use continuous corners where supported | `6cf305a` |
+| [Update 847](#update-847) | 2026-12-05 | Increase touch targets for compact navigation controls | `8dcaba0` |
+| [Update 846](#update-846) | 2026-12-05 | Balance wrapping in prominent headlines | `6d74192` |
+
+## Update 870
+
+**Date:** 2026-12-06. **Commit:** `43385a86da7a655ee799799ed19c4973b7c6c0ae`.
+
+**Change:** Implemented a snippet to save system
+
+Use More tools → Copy region and choose Save snippet as PNG or Save snippet as PDF. The result is a separate download containing the selected area and its visible annotations.
+
+## Update 869
+
+**Date:** 2026-12-06. **Commit:** `3a7e0223abd6f7a921c99bab6d59f32dcb72280b`.
+
+**Change:** Added a hard limit for guest accounts
+
+Guest mode limits PDF count, pages, individual file and annotation size, workspace lists, notes and wall storage. The local PDF editor is isolated from signed-in sharing and annotation-kit credentials.
+
+## Update 868
+
+**Date:** 2026-12-06. **Commit:** `af58a3d31398ca3323427832ad4ebe758740c76d`.
+
+**Change:** Guest documents and data expire after one day
+
+The browser-local guest workspace and its documents share a 24-hour expiry. The workspace shows the deadline and offers an export before cleanup.
+
+## Update 867
+
+**Date:** 2026-12-06. **Commit:** `29338618dfc32f7212a415c63252e2f136ac449c`.
+
+**Change:** Clicking outside a box now removes handles
+
+Click outside a selected insert, text box or sticky note to dismiss its outline and handles.
+
+## Update 866
+
+**Date:** 2026-12-06. **Commit:** `8278d8a8c5c12f2d91257bc77bd8c4a3e819ce06`.
+
+**Change:** Fixed the unit circle insert to fix overlap
+
+The unit-circle insert staggers degree and radian labels and adjusts guide lines. Reinsert an existing diagram to use the updated layout.
+
+## Update 865
+
+**Date:** 2026-12-05. **Commit:** `5ffae5f69ee9aed7e24f0f1959b010f4948b1728`.
+
+**Change:** Added a create outline button
+
+Documents can generate a study guide from a topic outline with configured Gemini access. Review the draft before creating the PDF.
+
+## Update 864
+
+**Date:** 2026-12-05. **Commit:** `6395bfe03ef2d4d231512e43edf0e6b84abae614`.
+
+**Change:** Keep document action menus scrollable within the viewport
+
+## Update 863
+
+**Date:** 2026-12-05. **Commit:** `190a060968dbebe495ba28274889b5d573ede313`.
+
+**Change:** Keep rapid theme toggles in sync during animations
+
+## Update 862
+
+**Date:** 2026-12-05. **Commit:** `a9b2861a331b8b6ca74668e51d71b0c1850d4083`.
+
+**Change:** Let supported mobile Back gestures dismiss the command menu
+
+## Update 861
+
+**Date:** 2026-12-05. **Commit:** `1ea7e56aeb89f7b4c6e4dee65cc3d90ad9a2e108`.
+
+**Change:** Apply balanced wrapping to the brochure intro
+
+## Update 860
+
+**Date:** 2026-12-05. **Commit:** `f3f4b6e3043e3c2c1f4093b9054fd8c745fcf5da`.
+
+**Change:** Warm the brochure route on navigation intent
+
+## Update 859
+
+**Date:** 2026-12-05. **Commit:** `1079ee9ad7c24df0261e8ac4eef5e594f87825f2`.
+
+**Change:** Offer undo after starring or unstarring documents
+
+## Update 858
+
+**Date:** 2026-12-05. **Commit:** `9e268353c794e7b33ff3384894a1e42e01421c7d`.
+
+**Change:** Update document names optimistically with rollback
+
+## Update 857
+
+**Date:** 2026-12-05. **Commit:** `1d810919ef7974efb68e1cf81e3db7ccfff0b3a7`.
+
+**Change:** Support swiping down to close the tab color sheet
+
+## Update 856
+
+**Date:** 2026-12-05. **Commit:** `275f87ad3b54b9b0b552acaf6435c6e584553cdf`.
+
+**Change:** Reuse task creation keys when retrying a save
+
+## Update 855
+
+**Date:** 2026-12-05. **Commit:** `3d220ed7910be07dbe03978102d80665108bb1b8`.
+
+**Change:** Make theme animations interruptible
+
+## Update 854
+
+**Date:** 2026-12-05. **Commit:** `6789df789049ff5e4b2b486e73294923d638bffc`.
+
+**Change:** Animate public theme changes with browser view transitions
+
+## Update 853
+
+**Date:** 2026-12-05. **Commit:** `61f4a9aa591625348d67a661976faa42baca4336`.
+
+**Change:** Revalidate referral counts when returning to the tab
+
+## Update 852
+
+**Date:** 2026-12-05. **Commit:** `a515f9dd6886b23d21bdb2914ebc66002f953c07`.
+
+**Change:** Show the command menu keyboard shortcut
+
+## Update 851
+
+**Date:** 2026-12-05. **Commit:** `e229b3ad2f41b934353dea57c5c6d3543202fe99`.
+
+**Change:** Add quick navigation to the command menu
+
+## Update 850
+
+**Date:** 2026-12-05. **Commit:** `1f550c1ac45b90a31374ca11c4650ba07dd986ca`.
+
+**Change:** Respect safe area insets on public entry pages
+
+## Update 849
+
+**Date:** 2026-12-05. **Commit:** `7d16099b1816510e4e02ce050479c3dfd34dc15c`.
+
+**Change:** Add skeletons while guest and shared routes load
+
+## Update 848
+
+**Date:** 2026-12-05. **Commit:** `6cf305a3406fa1220c09ef7893cf403d5b853394`.
+
+**Change:** Use continuous corners where supported
+
+## Update 847
+
+**Date:** 2026-12-05. **Commit:** `8dcaba06de06957f25f3c50eb62d622040da114f`.
+
+**Change:** Increase touch targets for compact navigation controls
+
+## Update 846
+
+**Date:** 2026-12-05. **Commit:** `6d741926c55c7909ace7a96c59bb3f393e9e9255`.
+
+**Change:** Balance wrapping in prominent headlines
+
+## Update 845
+
+**Date:** 2026-12-05. **Commit:** `eb73e87ef9c673770540957f4c2c3b9ba61a1402`.
+
+**Change:** Align numeric displays with tabular figures
+
+## Update 844
+
+**Date:** 2026-12-05. **Commit:** `64f17754bdffd424ae973d58ab69222cf00b63cf`.
+
+**Change:** Completed iterative bug testing for platform
+
+## Update 843
+
+**Date:** 2026-12-05. **Commit:** `f0459e855ad8a46fc5eb935547aa374358e8e217`.
+
+**Change:** Implemented signup referral features
+
+## Update 842
+
+**Date:** 2026-12-05. **Commit:** `3dc9bec79a793121776e412656584ab7ed53ac26`.
+
+**Change:** Study phone now requires a user sign in
+
+## Update 841
+
+**Date:** 2026-12-05. **Commit:** `450b2f16c1fa6d0d2037b7d5c039629cc3a698ea`.
+
+**Change:** Added a highlighted guest workspace button
+
+## Update 840
+
+**Date:** 2026-12-05. **Commit:** `5d6f62e1b2913d66fa86655777b6f5000e0b2647`.
+
+**Change:** Guest pages now explain what signing in unlocks
+
+## Update 839
+
+**Date:** 2026-12-05. **Commit:** `e14c7653666d92d3807c02d7e4d6a5de8cf95212`.
+
+**Change:** Added more features to the guest workspace
+
+## Update 838
+
+**Date:** 2026-12-05. **Commit:** `b7b49d34783a266f650db5c484476be856cc79e9`.
+
+**Change:** Improved guest mode to properly reflect
+
+## Update 837
+
+**Date:** 2026-12-05. **Commit:** `7a02de134ad41b89506807ea9f6ea8cc704ebdb2`.
+
+**Change:** Implemented a free version of the platform
+
+## Update 836
+
+**Date:** 2026-12-05. **Commit:** `7313096ca5d9dbbe4ba91da6eeae73bd1fdd031f`.
+
+**Change:** Redesigned the signup and login pages
+
+## Update 835
+
+**Date:** 2026-12-05. **Commit:** `52abdd55acd3b850c5082c3db1465ccb9caa2fd1`.
+
+**Change:** Updated the brochure to replace the hero graphic
+
+## Update 834
+
+**Date:** 2026-12-05. **Commit:** `d4c43b14639ff06022d6c23c0599c740df577483`.
+
+**Change:** Improved the full brochure page to follow blue
+
+## Update 833
+
+**Date:** 2026-12-05. **Commit:** `776cbe83a2dc00a2275fde4801c7208ac6fc84e9`.
+
+**Change:** Added a link to the full brochure from landing pg
+
+## Update 832
+
+**Date:** 2026-12-05. **Commit:** `ba912ff35cd1233f0bc30b0e603054aa53a012b4`.
+
+**Change:** Added a try the detective wall button
+
+## Update 831
+
+**Date:** 2026-12-05. **Commit:** `6626246d127bcafda8d5406042e839923ed923b3`.
+
+**Change:** Updated landing page from the outline
+
+## Update 830
+
+**Date:** 2026-12-05. **Commit:** `0ebd4eab17784c682ed60192f9cf4ba9f4c0e4a9`.
+
+**Change:** Improved landing page from prior version
+
+## Update 829
+
+**Date:** 2026-12-05. **Commit:** `10db2aeece9cb7185b95ca2ef7da714db0753c17`.
+
+**Change:** Redesigned landing page around real students
+
+## Update 828
+
+**Date:** 2026-12-05. **Commit:** `7008a5e38805714087dc45e83dbeb98ddf628e43`.
+
+**Change:** Added a landing page for signed in users
+
+## Update 827
+
+**Date:** 2026-12-04. **Commit:** `447372caf304e1c7bfe15c6058c7f0bf66cf3171`.
+
+**Change:** Landing page PDF demo now opens the actual edition
+
+## Update 826
+
+**Date:** 2026-12-04. **Commit:** `45cd7c848060feb9fd0c2ad4447c104e79f832ef`.
+
+**Change:** Landing page now toggle changes the modals
+
+## Update 825
+
+**Date:** 2026-12-04. **Commit:** `33726cf46c6742f5fce13eac8472c3cf0b7f804b`.
+
+**Change:** Landing page pdf now opens to a blank page
+
+## Update 824
+
+**Date:** 2026-12-04. **Commit:** `e39fcf9712aa7f4715c4222d8d1e1bc098676f9c`.
+
+**Change:** Added a light and dark mode toggle
+
+## Update 823
+
+**Date:** 2026-12-04. **Commit:** `948027e858912f6a0023c1a19874972f0c982c2f`.
+
+**Change:** Updated landing page to include pdf editor
+
+## Update 822
+
+**Date:** 2026-12-04. **Commit:** `4aed84bdaeda1fbd501fb4f8db010e47637a3b07`.
+
+**Change:** Randomizes the subject for landing page
+
+## Update 821
+
+**Date:** 2026-12-04. **Commit:** `1ecb0b764c47cac502c276b0fd2cfe9b47a7dedd`.
+
+**Change:** Pivoted around your lab report
+
+## Update 820
+
+**Date:** 2026-12-04. **Commit:** `524719219f3b479535421b2363e964e3375c7254`.
+
+**Change:** Added task status changes for app
+
+## Update 819
+
+**Date:** 2026-12-04. **Commit:** `8beae59d549f7d0cb2e5ef868d6b946df18631bd`.
+
+**Change:** Added lightweight skeleton loaders
+
+## Update 818
+
+**Date:** 2026-12-04. **Commit:** `f873cbcf3f4fdc85dba6678d8ddd0aec15751a2e`.
+
+**Change:** Implemented copy buttons where necessary
+
+## Update 817
+
+**Date:** 2026-12-04. **Commit:** `e69eb38b50445bc451636642f043e11e3165d898`.
+
+**Change:** IMplemented loading animations where possible
+
+## Update 816
+
+**Date:** 2026-12-04. **Commit:** `ae7682e41f406e9d949e80a36ba469f30ccfab72`.
+
+**Change:** Improved the authentication for site
+
+## Update 815
+
+**Date:** 2026-12-03. **Commit:** `8aed1007cb78d20c3f0c0af654cb0b52a6496380`.
+
+**Change:** Improved landing page for customers
+
+## Update 814
+
+**Date:** 2026-12-03. **Commit:** `327b603662eebecd9ed3289a91d6ecbead9382b5`.
+
+**Change:** Improved the looks of the feature brochure
+
+## Update 813
+
+**Date:** 2026-12-03. **Commit:** `3fa6a6659f7a557479171413ae7bcebf4f38d2c7`.
+
+**Change:** Created a public feature brochure with features
+
+## Update 812
+
+**Date:** 2026-12-03. **Commit:** `cc03ec7437a346f42ce0db4db309d5c25c0084b9`.
+
+**Change:** Removed tab color icon from landing page
+
+## Update 811
+
+**Date:** 2026-12-03. **Commit:** `0764be4fcd6218544c419b233d6aeb2d5a952731`.
+
+**Change:** Created a futuristic public landing page
+
+## Update 810
+
+**Date:** 2026-12-03. **Commit:** `5ade48e0e7bb254d9eba82f7f91dd520a69584e9`.
+
+**Change:** Added the ability to change the icon color of docs
+
+## Update 809
+
+**Date:** 2026-12-03. **Commit:** `1f5432516c05a07256e5bc3d0a742030739c6bd4`.
+
+**Change:** Implemented an open in new tab button
+
+## Update 808
+
+**Date:** 2026-12-03. **Commit:** `d36958048ec4b1124a699d5941e3f35f5237e34b`.
+
+**Change:** Added the ability to open calendar grid in new tab
+
+## Update 807
+
+**Date:** 2026-12-03. **Commit:** `1faed6a5e0df93e68df3eebd1c0ebfafefc452eb`.
+
+**Change:** Added ability to drag docs into the trash
+
+## Update 806
+
+**Date:** 2026-12-03. **Commit:** `209c3f16a2374f571c09539a287d6e33e42925d3`.
+
+**Change:** Improved the UI of the main document library
+
+## Update 805
+
+**Date:** 2026-12-03. **Commit:** `88c4ec07e781b2993e6478a1b7c75d12b7aed810`.
+
+**Change:** Added option to toggle tab icon page by page
+
+## Update 804
+
+**Date:** 2026-12-03. **Commit:** `bc59be60522ee3dced4eed86da9f73f1a126403a`.
+
+**Change:** Added the tab icon button to every page
+
+## Update 803
+
+**Date:** 2026-12-03. **Commit:** `6053523d826795d408a36b3a542360c0870786eb`.
+
+**Change:** Deleted unnecessary file for unis
+
+## Update 802
+
+**Date:** 2026-12-03. **Commit:** `e7839f0fee9d442bf7f7b3cdfb2ff2bf827303e4`.
+
+**Change:** Added more universities for calendar options
+
+## Update 801
+
+**Date:** 2026-12-03. **Commit:** `d0cd6d23a068658e3a3711b7a10635696270125f`.
+
+**Change:** Implemented a file converter to docs
+
+## Update 800
+
+**Date:** 2026-12-02. **Commit:** `0fc8d39b8ce5d4e3418fd680d5b1fee619e81937`.
+
+**Change:** Improved getting events for other unis
+
+## Update 799
+
+**Date:** 2026-12-02. **Commit:** `fe2053fa635a5a9eafadf123ab0680d82009a18a`.
+
+**Change:** Updated possible unis for the doc
+
+## Update 798
+
+**Date:** 2026-12-02. **Commit:** `243427b9cfe9ba31a2eeb40518fc8b14fb8e7b3d`.
+
+**Change:** Updated university events picker for more unis
+
+## Update 797
+
+**Date:** 2026-12-02. **Commit:** `716c3456ef87d968c8f8d5b11a09a8943f26134d`.
+
+**Change:** Researched a list of possible unis for future
+
+## Update 796
+
+**Date:** 2026-12-02. **Commit:** `3c553369e6c49aa5161d65bbd6bf08402993e6a8`.
+
+**Change:** Restored stronger styling for different types
+
+## Update 795
+
+**Date:** 2026-12-02. **Commit:** `79d58df0d786b7fa1cbf02d93a84b66125164b77`.
+
+**Change:** Fixed the random sizing bug in slides restyler
+
+## Update 794
+
+**Date:** 2026-12-02. **Commit:** `ac813d3ee166ea73ace6b991b46dd9edb3cc0aeb`.
+
+**Change:** Added a study checklist on the study page
+
+## Update 793
+
+**Date:** 2026-12-02. **Commit:** `ded1390fc8a5e521fa57a02b35d0b5265b2b59fc`.
+
+**Change:** Added an easy rename toggle by clicking title
+
+## Update 792
+
+**Date:** 2026-12-02. **Commit:** `4541f7ebf67f67814fb4dae6f3186c417144247f`.
+
+**Change:** Fixed the see what has changed flash
+
+## Update 791
+
+**Date:** 2026-12-02. **Commit:** `3d85b26c8bbdd1620e0766ed29b42a0afcfbfa00`.
+
+**Change:** Optimized PDF loading from library
+
+## Update 790
+
+**Date:** 2026-12-02. **Commit:** `bb8c4f6c4e33b132373fd34c7ed7c789c269d2e5`.
+
+**Change:** Improved document load times further
+
+## Update 789
+
+**Date:** 2026-12-02. **Commit:** `93d0f6c958aff8f3ae8cb3d817ace812c34aa95c`.
+
+**Change:** Improved document load times for editor
+
+## Update 788
+
+**Date:** 2026-12-02. **Commit:** `7e1cbf759fef276cbaa8bd60d35c497b66b41e3f`.
+
+**Change:** Added option to either copy or move into a new doc
+
+## Update 787
+
+**Date:** 2026-12-02. **Commit:** `41c597d598de952f7d3670e6989a98be5e8989ab`.
+
+**Change:** Added pagination for all necessary
+
+## Update 786
+
+**Date:** 2026-12-02. **Commit:** `c01d650df97a3f48fd740b8e9a09a339821b468c`.
+
+**Change:** Implemented a separate pages feature
+
+## Update 785
+
+**Date:** 2026-12-02. **Commit:** `5709d1a574f8eaaf7e726b1ece0669ac52fc30a5`.
+
+**Change:** Fixing error in server.js for waiting for db
+
+## Update 784
+
+**Date:** 2026-12-02. **Commit:** `5019cea8f6eb39a9630204896b43cd1d37dee8a4`.
+
+**Change:** Fixed the issue with PDF upload button
+
+## Update 783
+
+**Date:** 2026-12-01. **Commit:** `f91527d4af36029ebfb0196a5ae8b933444d3049`.
+
+**Change:** Fixed overstringent AI harm recalls
+
+## Update 782
+
+**Date:** 2026-12-01. **Commit:** `2f6fa7c464135a325e26bd3aad2cc5e1ca229142`.
+
+**Change:** Fixed minor bug with the ask assistant button
+
+## Update 781
+
+**Date:** 2026-12-01. **Commit:** `fc966bd261fd08e2078b4fa1076d39351c3b6bb4`.
+
+**Change:** Tried to improve lag when loading pages
+
+## Update 780
+
+**Date:** 2026-12-01. **Commit:** `93587cc471f40d4902d431d38277902f504bc3fd`.
+
+**Change:** Completed all suggestions from security audit
+
+## Update 779
+
+**Date:** 2026-12-01. **Commit:** `d90cafadd0a17c0885c7e5bc1ac54f4eaf96a22e`.
+
+**Change:** Harden audit 16 outbound provider requests and response limits
+
+## Update 778
+
+**Date:** 2026-12-01. **Commit:** `7451583fcc36486c3a2e1ee8baa7b412d8a8c5a2`.
+
+**Change:** Harden audit 22 require explicit opt-in to sensitive AI scopes
+
+## Update 777
+
+**Date:** 2026-12-01. **Commit:** `3d5e1883762aa753698720cfe3da21fec1a5f870`.
+
+**Change:** Harden audit 21 coordinate workspace reset and writes across replicas
+
+## Update 776
+
+**Date:** 2026-12-01. **Commit:** `9702097821e1e0edfa17b8c900f92326cf1a8d76`.
+
+**Change:** Harden audit 20 align document collaboration with account policy
+
+## Update 775
+
+**Date:** 2026-12-01. **Commit:** `e8fa42b1a149969500f0698d1168817edcdcce80`.
+
+**Change:** Harden audit 19 expire and paginate public task-folder links
+
+## Update 774
+
+**Date:** 2026-12-01. **Commit:** `c79cc3aab1fa060cfc7c5f8ffa032b22d44dfad6`.
+
+**Change:** Harden audit 18 redact inaccessible shared-file activity
+
+## Update 773
+
+**Date:** 2026-12-01. **Commit:** `737a266e6720f204dc120dd382f127c8de033b2f`.
+
+**Change:** Harden audit 17 OneNote rendering and Word XML parsing
+
+## Update 772
+
+**Date:** 2026-12-01. **Commit:** `2933fb9782f19b2dd6443cf99d0ef1f27a3138b3`.
+
+**Change:** Improved positioning of the main search bar
+
+## Update 771
+
+**Date:** 2026-12-01. **Commit:** `e2cfaebe961871f64b89ae22322ea2b2c3477299`.
+
+**Change:** Added a large search bar to home screen
+
+## Update 770
+
+**Date:** 2026-11-30. **Commit:** `d3b9b5793883c75b4bb45606339e9b1a5bfd9926`.
+
+**Change:** Ran a comprehensive bug fixing test and fixed
+
+## Update 769
+
+**Date:** 2026-11-30. **Commit:** `b6025fdef34ac82b6cb013a87a5121b00e11181f`.
+
+**Change:** Updated handbook to be more exhaustive
+
+## Update 768
+
+**Date:** 2026-11-30. **Commit:** `499469699beefe9c73f018a1d1b45bfea893d597`.
+
+**Change:** Added more features to the lookup and tutorial
+
+## Update 767
+
+**Date:** 2026-11-30. **Commit:** `a55d97669569745c3074f494112f2cfbb024f3cd`.
+
+**Change:** Removed manual approval for accounts
+
+## Update 766
+
+**Date:** 2026-11-30. **Commit:** `95877c06c4a66b13c914a50ae95d01862a6ef58e`.
+
+**Change:** Implemented tappable math keys for functions
+
+## Update 765
+
+**Date:** 2026-11-30. **Commit:** `a7f1fa01af2feb8082b2d82afd58b4c2f27c460f`.
+
+**Change:** Confirmed that fullscreen does not interfere
+
+## Update 764
+
+**Date:** 2026-11-30. **Commit:** `fa28be9624b7f1f74f1a0c486ee2fe6e817e3d9e`.
+
+**Change:** Made sure that the side panels do not interfere
+
+## Update 763
+
+**Date:** 2026-11-30. **Commit:** `dff084343079ee68da9580e54778b1595fd2b6ad`.
+
+**Change:** Made the default toolbar one line for pdf editor
+
+## Update 762
+
+**Date:** 2026-11-30. **Commit:** `d75981886d233e94ca1f5e3c56bbf430cbaf12b7`.
+
+**Change:** Implemented the NFL for calendar updates
+
+## Update 761
+
+**Date:** 2026-11-30. **Commit:** `fb2ca6e77a3d494b75689bcdcbf2a7e3e3f95627`.
+
+**Change:** Added more ideas for sports to add
+
+## Update 760
+
+**Date:** 2026-11-30. **Commit:** `3eeb9570fffd8787f0c2b1a0255867621dce8376`.
+
+**Change:** Added NBA alongside F1 for sports seasons
+
+## Update 759
+
+**Date:** 2026-11-30. **Commit:** `f52efbf649f8daf804b7c328c6304d1961da2753`.
+
+**Change:** Complete redesigm of personalization button
+
+## Update 758
+
+**Date:** 2026-11-30. **Commit:** `756b074875f2e46727e992adcf61f587adb755af`.
+
+**Change:** Increased the size of the preview for customs
+
+## Update 757
+
+**Date:** 2026-11-30. **Commit:** `1737482942b8c2d81faed482de4fbf2e9b9e9fec`.
+
+**Change:** Added a toggle for slide numbers and for headings
+
+## Update 756
+
+**Date:** 2026-11-30. **Commit:** `845c082e01152b2800266ae8f4b3ff14de84e29a`.
+
+**Change:** Added a get slides transcript feature
+
+## Update 755
+
+**Date:** 2026-11-30. **Commit:** `8bc85c43dad61d831031315b4fd7ab4f628d3010`.
+
+**Change:** Implemented a customize for AI feature
+
+## Update 754
+
+**Date:** 2026-11-30. **Commit:** `9b1ae2a9afd2c871e162c3df346a2b93bee565a0`.
+
+**Change:** Added a fallback for MongoDB startup
+
+## Update 753
+
+**Date:** 2026-11-30. **Commit:** `bc23f2dd8fdcc1aebf70986df984af7685c2e4f2`.
+
+**Change:** Implemented free zoom instead of lock
+
+## Update 752
+
+**Date:** 2026-11-30. **Commit:** `e931daecdc1142f29edadb08c827fccffbbb49ba`.
+
+**Change:** Fixed error which caused random undos
+
+## Update 751
+
+**Date:** 2026-11-30. **Commit:** `38aa892dcfbad627e74dae23498d1a7f0db66ed6`.
+
+**Change:** Fixed error which prevented pdf loading
+
+## Update 750
+
+**Date:** 2026-11-30. **Commit:** `42bb96124c58d6ee7ba66f4a9cb2a2f6a7c6fc7e`.
+
+**Change:** Fixing issue with loading pdfs
+
+## Update 749
+
+**Date:** 2026-11-29. **Commit:** `c126d34bed6de73cfb2a2c2ba9b0c42dbaaf23c6`.
+
+**Change:** Reworked slide restyler so each slide is worked
+
+## Update 748
+
+**Date:** 2026-11-29. **Commit:** `56a93a651ac9182eb9b33356287a910c68e1c6d7`.
+
+**Change:** Improved style restyler to be more filling
+
+## Update 747
+
+**Date:** 2026-11-29. **Commit:** `9b00e9caa25ebca6bc1c68e2eb164ce7729b559b`.
+
+**Change:** Added more exciting options for theme
+
+## Update 746
+
+**Date:** 2026-11-29. **Commit:** `81e0a32a93ef95ab717933e72ab36028394bab45`.
+
+**Change:** Improved the slide restyler to properly format
+
+## Update 745
+
+**Date:** 2026-11-29. **Commit:** `df495f9dad79c28521562bd57afee48046d770eb`.
+
+**Change:** Improved the connection of real themes
+
+## Update 744
+
+**Date:** 2026-11-29. **Commit:** `4eeb79438ec08d3a7cf5f43bdeae0ef6e5d01a13`.
+
+**Change:** Added a single make it creative button
+
+## Update 743
+
+**Date:** 2026-11-29. **Commit:** `5b0079e8096cf1c946d584ea0dcefd4f088b66bd`.
+
+**Change:** Improved the level of customization
+
+## Update 742
+
+**Date:** 2026-11-29. **Commit:** `fe121145fd30a8dc49c018a2b2b9c40fc322ca65`.
+
+**Change:** Added a proper preview for restyling presentations
+
+## Update 741
+
+**Date:** 2026-11-29. **Commit:** `755cf73852638653a223e7983c9eb639069cb502`.
+
+**Change:** Fixing the format for the downloads of the pptx
+
+## Update 740
+
+**Date:** 2026-11-29. **Commit:** `c8d0cb790a6b4cc04ab47b8ad4edd27402c4ccc3`.
+
+**Change:** Developing a slide restyler for an assignment
+
+## Update 739
+
+**Date:** 2026-11-29. **Commit:** `15f314735c08beb35972cde01509df3bba8578fa`.
+
+**Change:** Finished first 15 audits from security logs
+
+## Update 738
+
+**Date:** 2026-11-29. **Commit:** `29ad0855ead6bac3a406764d6e1910992e5a630e`.
+
+**Change:** Harden audit 16 public network destination checks and DNS deadlines
+
+## Update 737
+
+**Date:** 2026-11-29. **Commit:** `d2eef174bef170f70a8bc44c356da68722d84dc5`.
+
+**Change:** Fix audit 15 redact server errors and correlate request failures
+
+## Update 736
+
+**Date:** 2026-11-29. **Commit:** `5709bfa27c3a9d2f898b520aceac4275cc073b77`.
+
+**Change:** Harden audit 14 administrator account controls
+
+## Update 735
+
+**Date:** 2026-11-29. **Commit:** `eb764ee29935c9ae7b4b18e3e3169ce343814d57`.
+
+**Change:** Fix audit 13 constrain every OneNote subprocess and archive entry
+
+## Update 734
+
+**Date:** 2026-11-29. **Commit:** `dff13521db17c390cb2fc36d2005853d3e286c2a`.
+
+**Change:** Fix audit 12 require review and expiry for public editing
+
+## Update 733
+
+**Date:** 2026-11-29. **Commit:** `9e09a52c569fa331c5b9a697a7b8cecd9e5f81a8`.
+
+**Change:** Fix audit 11 encrypt and purge offline workspace data
+
+## Update 732
+
+**Date:** 2026-11-29. **Commit:** `ebc720b7fd89521495bcf14cc3b111e45a2623c9`.
+
+**Change:** Fix audit 10 fail closed when policy acceptance is unknown
+
+## Update 731
+
+**Date:** 2026-11-29. **Commit:** `ff590d6bd48cb73b295805d59539694cf4cf8e79`.
+
+**Change:** Fix audit 09 separate encryption keys for AI and sharing
+
+## Update 730
+
+**Date:** 2026-11-29. **Commit:** `63b1b208bd5a3e9937e71c5220a74c5095afa1a5`.
+
+**Change:** Fix audit 08 isolate and pin desktop browsing
+
+## Update 729
+
+**Date:** 2026-11-29. **Commit:** `e6e7f378397a69eccfc2df9cf2552a1c2fa9e1ef`.
+
+**Change:** Fix audit 07 centralized response protection
+
+## Update 728
+
+**Date:** 2026-11-29. **Commit:** `166e367ca61813f79a70008d4da13a29ed01d3b3`.
+
+**Change:** Fix audit 06 npm dependency advisories
+
+## Update 727
+
+**Date:** 2026-11-29. **Commit:** `65a53f41398e698c4fa3ded5785a5d64d454ab7d`.
+
+**Change:** Centralized AI safety checks across chat
+
+## Update 726
+
+**Date:** 2026-11-29. **Commit:** `82539ee1bee9cb03c1b60797b178c44bc1ffcc86`.
+
+**Change:** Implemented rate limits for sign in and api routes
+
+## Update 725
+
+**Date:** 2026-11-29. **Commit:** `6e4553762d26ff43c53106fe304d13cf69daa382`.
+
+**Change:** Canvas tokens are now stored with an encryption
+
+## Update 724
+
+**Date:** 2026-11-29. **Commit:** `b176d81449050f532d4449ce7741eb018255b7e1`.
+
+**Change:** Improved security with better session security
+
+## Update 723
+
+**Date:** 2026-11-29. **Commit:** `f71aecb4b6a45b40984117232c996e28037812ea`.
+
+**Change:** Fixed error for saving error of customization
+
+## Update 722
+
+**Date:** 2026-11-29. **Commit:** `1335333f9b8202852636a50ecdf611e7838bfa28`.
+
+**Change:** Fixed PDF vulnerability
+
+## Update 721
+
+**Date:** 2026-11-29. **Commit:** `373ef3de3373ff64e7a9abfeb1e8bf22e3d60506`.
+
+**Change:** Patching exposed template loader
+
+## Update 720
+
+**Date:** 2026-11-28. **Commit:** `1ee4070b88d8f6aafe77ecdde8241754e5c8cbfd`.
+
+**Change:** Expanded the depth of security audit
+
+## Update 719
+
+**Date:** 2026-11-28. **Commit:** `a7b638bf40e8d6ad1bbb4491129ec130f2652fef`.
+
+**Change:** First iteration of a security check
+
+## Update 718
+
+**Date:** 2026-11-28. **Commit:** `88d07704a8f6d2cece24df531423babafafec549`.
+
+**Change:** Fixed Vite error for prior update
+
+## Update 717
+
+**Date:** 2026-11-28. **Commit:** `d2dc0b18d74af80a9071719c2723c1eba330bba1`.
+
+**Change:** Added a proper personalization update for platform
+
+## Update 716
+
+**Date:** 2026-11-28. **Commit:** `c522ad84996b356f261e90d442b4a0c9bb3bdba5`.
+
+**Change:** Updated notes with close to final iteration
+
+## Update 715
+
+**Date:** 2026-11-28. **Commit:** `d976ea55d8e64a295c763498c3ba9f722136820e`.
+
+**Change:** Calendar appointments can now have notes or desc
+
+## Update 714
+
+**Date:** 2026-11-28. **Commit:** `c87b3b6d82b276b80ee91f6eabff24cbddfb93a2`.
+
+**Change:** Added AI practice for proper question bank
+
+## Update 713
+
+**Date:** 2026-11-28. **Commit:** `4c6924b0b4a414eafcc817353632584671a90aa1`.
+
+**Change:** Proper implementation of simplify with AI
+
+## Update 712
+
+**Date:** 2026-11-28. **Commit:** `c9de1aca59f92828d08fdaf6b2ca7c8de4b15494`.
+
+**Change:** First iteration of upload and analyze
+
+## Update 711
+
+**Date:** 2026-11-28. **Commit:** `75dbbb550369e243fba2ef9221a6a1f7de6011e6`.
+
+**Change:** Implemented all feature ideas
+
+## Update 710
+
+**Date:** 2026-11-28. **Commit:** `c18062d6810c895fc1acfe562ed7669a01e3ea30`.
+
+**Change:** Added add source for questions
+
+## Update 709
+
+**Date:** 2026-11-28. **Commit:** `232248c0b376ab2c08015ab7c496088c0b5c2064`.
+
+**Change:** Added a review queue for question bank
+
+## Update 708
+
+**Date:** 2026-11-28. **Commit:** `5f59c7ee42e85e444308b84e459ecfcb88d8b899`.
+
+**Change:** Implemented reusable search filters
+
+## Update 707
+
+**Date:** 2026-11-28. **Commit:** `26704a5a83525373c5a9ddae182a399c17c68522`.
+
+**Change:** Implemented multiple workspace profiles
+
+## Update 706
+
+**Date:** 2026-11-28. **Commit:** `dfd974974a434fb2d3912522625d7334d775305c`.
+
+**Change:** Allow user to compare event updates
+
+## Update 705
+
+**Date:** 2026-11-28. **Commit:** `1d717969c62b9e2ace69aa1fd80d6a7db9473c0f`.
+
+**Change:** Added audience links for each group
+
+## Update 704
+
+**Date:** 2026-11-28. **Commit:** `b57107423203c714272324cad69b5af876a5dd34`.
+
+**Change:** Implemented checkpoints in the PDF editor
+
+## Update 703
+
+**Date:** 2026-11-28. **Commit:** `171013b660bf2d87e44bb1bf10b31e27a2681e9c`.
+
+**Change:** Implemented board presentation steps
+
+## Update 702
+
+**Date:** 2026-11-28. **Commit:** `bb092ecd82e8c58a71c3dbbd1fa6e5c2275f5893`.
+
+**Change:** Added ability to create task from detective wall
+
+## Update 701
+
+**Date:** 2026-11-28. **Commit:** `b9e84eb72bfd42d865bb24fa454e48fe5ab86bf8`.
+
+**Change:** Implemented annotation kits for favorite tools
+
+## Update 700
+
+**Date:** 2026-11-28. **Commit:** `975923104dc835522bca228a2f8d83a542d1079b`.
+
+**Change:** Added history for comparing revisions for docs
+
+## Update 699
+
+**Date:** 2026-11-28. **Commit:** `ab60d01bdb4198a937cd4fbac73859313bb8804b`.
+
+**Change:** Added manage stages to have up to 12 columns
+
+## Update 698
+
+**Date:** 2026-11-28. **Commit:** `194521ec6eec6f648f2e54bfff2a8cca3daf53d6`.
+
+**Change:** Added a shared file activity inbox
+
+## Update 697
+
+**Date:** 2026-11-28. **Commit:** `48fc64ada3cda391cbe62a088838bc2eeebbbe29`.
+
+**Change:** Implemented a handoff feature for documents
+
+## Update 696
+
+**Date:** 2026-11-28. **Commit:** `574c40d54a1839c8d44b1c978763376dba3b6ac6`.
+
+**Change:** Bookmarks and folders now sync to profile
+
+## Update 695
+
+**Date:** 2026-11-28. **Commit:** `ab1e5a1cf5f04c51fb5fd1e2ceb7db15f0042431`.
+
+**Change:** Created an AI list of features
+
+## Update 694
+
+**Date:** 2026-11-28. **Commit:** `024806b85233e5f76a2246afac2c33bff15e7a72`.
+
+**Change:** Added messages when inviting someone to a doc
+
+## Update 693
+
+**Date:** 2026-11-28. **Commit:** `a8d675a748f1642547cb3791f1a1fe907030ce2f`.
+
+**Change:** Added messages to invite by link
+
+## Update 692
+
+**Date:** 2026-11-28. **Commit:** `ff279d51d1711823ce65434d4f5fd502c75457b6`.
+
+**Change:** Implemented a message feature for friend requests
+
+## Update 691
+
+**Date:** 2026-11-28. **Commit:** `f34a21e2adc0e3dffbe5c6b1ad24aedba1c311ca`.
+
+**Change:** Added a create link for friendship system
+
+## Update 690
+
+**Date:** 2026-11-28. **Commit:** `b9c57d64649f755f4d1ac818ee9901f07bf10361`.
+
+**Change:** Added an add by username feature instead of email
+
+## Update 689
+
+**Date:** 2026-11-28. **Commit:** `99845af2726239dbde30e6c35f2f3c9e072be0ec`.
+
+**Change:** Updated the nav bar to be better UI designed
+
+## Update 688
+
+**Date:** 2026-11-28. **Commit:** `405049f48af4a2ad59ff207eee08d620bfc560d8`.
+
+**Change:** Updated customization for nav menus
+
+## Update 687
+
+**Date:** 2026-11-28. **Commit:** `ce7deb44b4d0b87c1105c203b899f14025407ade`.
+
+**Change:** Added a welcome banner which shows tutorial
+
+## Update 686
+
+**Date:** 2026-11-28. **Commit:** `fbb6d8c08eafaa8476cdb572e0761e04b14222f8`.
+
+**Change:** Added ability to rename the folders for tasks
+
+## Update 685
+
+**Date:** 2026-11-27. **Commit:** `e63bf6e9386ea9669ad8a585ff7c1bb8bbf35ee0`.
+
+**Change:** Fixing React bug where tutorial stays
+
+## Update 684
+
+**Date:** 2026-11-27. **Commit:** `ae68b6971da73acb7cc0f4b004429c6599642c54`.
+
+**Change:** Updated normal setting for open in new tab header
+
+## Update 683
+
+**Date:** 2026-11-27. **Commit:** `dee001a5a4c7475d0b5267d706f1f943cbffa10c`.
+
+**Change:** Added open in new tab button outside of nav bar
+
+## Update 682
+
+**Date:** 2026-11-27. **Commit:** `4302c6dcac09367ec41c0cfc444be5a990f53d8b`.
+
+**Change:** Added a toggle for open in new tab buttons
+
+## Update 681
+
+**Date:** 2026-11-27. **Commit:** `9782a51eb5e576519da0da5e35cb4fde445d60d4`.
+
+**Change:** Updated workspace to include new sections
+
+## Update 680
+
+**Date:** 2026-11-27. **Commit:** `4f92089dc36531de7509fc9e8d43d4708bb1bea4`.
+
+**Change:** Fixed placement of all sections
+
+## Update 679
+
+**Date:** 2026-11-27. **Commit:** `12d36e790013549be36ddc5eb47d436bedd37013`.
+
+**Change:** Implemented second phase of bookmark folders
+
+## Update 678
+
+**Date:** 2026-11-27. **Commit:** `6dc59f9452d390719a82f1885bcfa9e915a6582c`.
+
+**Change:** Added bookmark folders
+
+## Update 677
+
+**Date:** 2026-11-27. **Commit:** `437d9bb2ba7099e8fefed0e2859364e2a27f8836`.
+
+**Change:** Added ability to turn off sections of the platform
+
+## Update 676
+
+**Date:** 2026-11-27. **Commit:** `b83322691b47e37437f669f30e9cd1c01bf98d80`.
+
+**Change:** Added ability for the user to share calendar event
+
+## Update 675
+
+**Date:** 2026-11-27. **Commit:** `f55e9b83cbd8b13713e1da5d16c4ac7377fea014`.
+
+**Change:** Updated bookmarks section to have suggested links
+
+## Update 674
+
+**Date:** 2026-11-27. **Commit:** `86aee7c8abfdf3fc5555752ffb797192d8e38a46`.
+
+**Change:** Added a separate bookmarks section
+
+## Update 673
+
+**Date:** 2026-11-27. **Commit:** `f3dc4aebd1f2042bd10fc82c032b00ed734658cd`.
+
+**Change:** Tutorial now stays in tutorial page properly
+
+## Update 672
+
+**Date:** 2026-11-27. **Commit:** `33732f764a4135ab6288e92ede94a8367809dec4`.
+
+**Change:** Sorted events features for notes
+
+## Update 671
+
+**Date:** 2026-11-27. **Commit:** `96b425b1973551aa8be20d1cf6d46eb2eba0e641`.
+
+**Change:** Implemented assignment time estimates
+
+## Update 670
+
+**Date:** 2026-11-27. **Commit:** `d79984b705d658cdaa5fe3a11dd62884bc1de86c`.
+
+**Change:** Updated tutorial to be more in depth
+
+## Update 669
+
+**Date:** 2026-11-26. **Commit:** `22a6a01e8b6d2b2a9e05f785125ada7cc8d191e4`.
+
+**Change:** Added a shared safety clause for every AI prompt
+
+## Update 668
+
+**Date:** 2026-11-26. **Commit:** `d55eeb878e5079f1df92afa80291b506776c2fee`.
+
+**Change:** Updating ideas with completed ideas
+
+## Update 667
+
+**Date:** 2026-11-26. **Commit:** `eff577e426b0479a59322a02ff24ea5fd33407e9`.
+
+**Change:** Added tab icon color to the tools menu with button
+
+## Update 666
+
+**Date:** 2026-11-26. **Commit:** `9fdd0621f5f8282db2cc4b242c9d59e4654e8c5d`.
+
+**Change:** Implemented a hidden feature to change the color
+
+## Update 665
+
+**Date:** 2026-11-26. **Commit:** `06e99b7ba9306a2fdb82660b41ffdb507ac88329`.
+
+**Change:** Added a setting to turn off descriptive favicon
+
+## Update 664
+
+**Date:** 2026-11-26. **Commit:** `35426c36ab1155473f07011e074d08ad291439d1`.
+
+**Change:** Every page now has a fitting favicon
+
+## Update 663
+
+**Date:** 2026-11-26. **Commit:** `ad4a7b9ce61252292720b7452ce64777d8f3d45c`.
+
+**Change:** Added the option to do research for cold emails
+
+## Update 662
+
+**Date:** 2026-11-26. **Commit:** `57ee60b3aca501db1ebc2dbd9367c6c8e5900a43`.
+
+**Change:** Separated original and famous mysteries
+
+## Update 661
+
+**Date:** 2026-11-26. **Commit:** `5b1756f517c267742b75d1df33fd9a764c057212`.
+
+**Change:** Updated ideas and got rid of implemented ideas
+
+## Update 660
+
+**Date:** 2026-11-26. **Commit:** `05d2e4d8293b7b6d5814122ab1f2c122c87db4fc`.
+
+**Change:** Added more iconic detective cases to app
+
+## Update 659
+
+**Date:** 2026-11-26. **Commit:** `4b70f572f3bd02e779718eae402bddba10ff8bba`.
+
+**Change:** Added four more original detective wall mysteries
+
+## Update 658
+
+**Date:** 2026-11-26. **Commit:** `0f00160a3216ca3da14bdce92c7c7d4cbae20f57`.
+
+**Change:** Added shareable task folders for platform
+
+## Update 657
+
+**Date:** 2026-11-26. **Commit:** `7a60656f684e71e71203dd8fef68cb1618b3721c`.
+
+**Change:** Added a friends feature for the main platform
+
+## Update 656
+
+**Date:** 2026-11-26. **Commit:** `d27c07d072e61c8a8a7f058efff12c9ac468d469`.
+
+**Change:** Added recent recipients for sharing docs
+
+## Update 655
+
+**Date:** 2026-11-26. **Commit:** `7309ff13245fa875564774389545429fd0c16abc`.
+
+**Change:** Removed implemented idea from before
+
+## Update 654
+
+**Date:** 2026-11-25. **Commit:** `fc439fdb3728ad71242408a89c20007e334eb737`.
+
+**Change:** Implemented a lock fullscreen for detective wall
+
+## Update 653
+
+**Date:** 2026-11-25. **Commit:** `618df8582bdea0643ce582497c0518c29ad025c7`.
+
+**Change:** Implemented resize handles for board
+
+## Update 652
+
+**Date:** 2026-11-25. **Commit:** `13ba6a938b5f9b8640e50971ada2716d3ed0f105`.
+
+**Change:** Added proper flexibillty for color for board
+
+## Update 651
+
+**Date:** 2026-11-25. **Commit:** `58bb7ff2735420b044243fbf861901f3f11c08ac`.
+
+**Change:** Added proper credits for fictional scenario
+
+## Update 650
+
+**Date:** 2026-11-25. **Commit:** `8144d3f49dff34b6be39a48837a424238cb715d8`.
+
+**Change:** Updated ToS for fictional scenarios
+
+## Update 649
+
+**Date:** 2026-11-25. **Commit:** `b2876362b5f10774fe86d54af6f054932f5ef217`.
+
+**Change:** Added a wood frame for detective wall
+
+## Update 648
+
+**Date:** 2026-11-25. **Commit:** `f25fe650359945646f3aeb0c02ada3aed1a37753`.
+
+**Change:** Added a full screen button under tools
+
+## Update 647
+
+**Date:** 2026-11-25. **Commit:** `0344562c80f6fee38ab853b392c1ef0d24ce6dd5`.
+
+**Change:** Implemented a fullscreen toggle for platform
+
+## Update 646
+
+**Date:** 2026-11-25. **Commit:** `78b79bbd18479de0ccdaefb28d14595f9849eddf`.
+
+**Change:** Completed entire idea paragraph
+
+## Update 645
+
+**Date:** 2026-11-25. **Commit:** `0e89135fbfbbd675b6139426eb2e42e481118d96`.
+
+**Change:** Added ability to change the appearance of wall
+
+## Update 644
+
+**Date:** 2026-11-25. **Commit:** `720ef6ecb9dffaa89edc53635ec3c4c0e55c78a6`.
+
+**Change:** Updated customizability for board background
+
+## Update 643
+
+**Date:** 2026-11-25. **Commit:** `d041efc8af4f3907e1e526be1788123b758b086d`.
+
+**Change:** Added a complexity picker for detective wall
+
+## Update 642
+
+**Date:** 2026-11-25. **Commit:** `3e1c13867f40b535b1d1b325b878bf278ca6963b`.
+
+**Change:** Minor tweak to UI for creating tasks
+
+## Update 641
+
+**Date:** 2026-11-25. **Commit:** `7094af45bd74884043b1903ae4d22c06a9824e34`.
+
+**Change:** Updated so fake wall extend properly
+
+## Update 640
+
+**Date:** 2026-11-24. **Commit:** `02e399b39be4e2191fbcb7ee1c98e0eb200ee976`.
+
+**Change:** Added mover handles for objects
+
+## Update 639
+
+**Date:** 2026-11-24. **Commit:** `27c95006632111ac1a054d50ae1ea23972b7bcb8`.
+
+**Change:** Added a pivot slider for whiteboards and editors
+
+## Update 638
+
+**Date:** 2026-11-24. **Commit:** `cdb080d3a6066a420851797d454b6256563013e0`.
+
+**Change:** Added handwritten sticky notes to pdf editor
+
+## Update 637
+
+**Date:** 2026-11-24. **Commit:** `6ad0000559012cf0820b7df985566f512cc36320`.
+
+**Change:** Added ability to have handwritten sticky notes
+
+## Update 636
+
+**Date:** 2026-11-24. **Commit:** `406bc54caf5de685aef5464dfc4855b65474990a`.
+
+**Change:** Updated so one finger scroll was the standard
+
+## Update 635
+
+**Date:** 2026-11-24. **Commit:** `2927934478e28b62d825fefbf9affe943933bc31`.
+
+**Change:** Added a one finger draw or scroll toggle for users
+
+## Update 634
+
+**Date:** 2026-11-24. **Commit:** `6c82f6469b969c6a8bfd6a6b6fd4378d6321b0de`.
+
+**Change:** Fixed performance issues for pdf editor
+
+## Update 633
+
+**Date:** 2026-11-24. **Commit:** `bc4f46d9822f942de2d051027d81cb9c7517a159`.
+
+**Change:** Added a trig reference for special triangles
+
+## Update 632
+
+**Date:** 2026-11-24. **Commit:** `c45b3143dcb77091056065eb5ec8ed832d5e480c`.
+
+**Change:** Added the ability to insert the unit circle
+
+## Update 631
+
+**Date:** 2026-11-24. **Commit:** `3bafda36f2cbdb185519646d14f9dd275e9f6fed`.
+
+**Change:** Added a quick actions menu with N for new task
+
+## Update 630
+
+**Date:** 2026-11-24. **Commit:** `e547a3a677b7d3c4aec73ef03682420f35bcebe8`.
+
+**Change:** Added a keybind for creating a calendar event
+
+## Update 629
+
+**Date:** 2026-11-24. **Commit:** `3b5ff0cdb4cbd78234dca7dc145b475da71f214e`.
+
+**Change:** Fixed text size increases to increase text size
+
+## Update 628
+
+**Date:** 2026-11-24. **Commit:** `318740e7fa4ba88624ba71ac2b08e503716bd47d`.
+
+**Change:** Fixed lag while zooming for detective wall
+
+## Update 627
+
+**Date:** 2026-11-24. **Commit:** `f9a06c099a36ba3f59ee7b87663e1b23e85d651f`.
+
+**Change:** Updated ideas with more useful ideas
+
+## Update 626
+
+**Date:** 2026-11-23. **Commit:** `b7540f1b2b048c780e776b8ffdb33c1a0223d08a`.
+
+**Change:** Added more ideas for detective board in future
+
+## Update 625
+
+**Date:** 2026-11-23. **Commit:** `6df916b0ccb23753304849de76d642af7032e5ad`.
+
+**Change:** Removed Ask Assistant button for zen mode
+
+## Update 624
+
+**Date:** 2026-11-23. **Commit:** `df3e555879b738d978b60a4477276345c6d168db`.
+
+**Change:** Created a zen mode for detective wall
+
+## Update 623
+
+**Date:** 2026-11-23. **Commit:** `2d80570fa85d4e49870682a1d6cf7ed33245dd3b`.
+
+**Change:** Added pack closer and spread apart buttons
+
+## Update 622
+
+**Date:** 2026-11-23. **Commit:** `79e55d1309088ad874a947a6f3f7011cdd2b8d2e`.
+
+**Change:** Enlarging can now allow for natural spacing
+
+## Update 621
+
+**Date:** 2026-11-23. **Commit:** `7ee069e01135a9fb347296a6f93519bcefd521f3`.
+
+**Change:** Added a proper fullscreen for the detective wall
+
+## Update 620
+
+**Date:** 2026-11-23. **Commit:** `732a3335130ad7c84177da4333224cba425e5ddc`.
+
+**Change:** Text changes can affect notes diagonally
+
+## Update 619
+
+**Date:** 2026-11-23. **Commit:** `f1b4dadea83b13226e13d728d96e05b44c5fd34a`.
+
+**Change:** Updated sizing limits for text in detective
+
+## Update 618
+
+**Date:** 2026-11-23. **Commit:** `0330bc2cda1edb28708327c405b913a742565c47`.
+
+**Change:** Improved sizing for notes and images
+
+## Update 617
+
+**Date:** 2026-11-23. **Commit:** `500ff28bf906de4c4634d77114567cbb0d14c9cb`.
+
+**Change:** Added fictional famous scenarios to detective
+
+## Update 616
+
+**Date:** 2026-11-23. **Commit:** `078aa0b360fa17c3d6a0012375b11b2326db4a79`.
+
+**Change:** Fake generated clusters are more intricate
+
+## Update 615
+
+**Date:** 2026-11-23. **Commit:** `3b82de0f70808544683000d7e53ed850d84d9d62`.
+
+**Change:** Added a keybind to make a fully fictional case
+
+## Update 614
+
+**Date:** 2026-11-23. **Commit:** `3a3ba8df25cc9cdf55026fb6ae5e1e410b524e43`.
+
+**Change:** Updated handles for resizing for detective wall
+
+## Update 613
+
+**Date:** 2026-11-23. **Commit:** `a13e6a859d7b651f37d5493e729f7e31463c3b93`.
+
+**Change:** Added a drag for rectangle around notes feature
+
+## Update 612
+
+**Date:** 2026-11-23. **Commit:** `e6d1b82b98436e86a37db7f997ffe1f1ba14b572`.
+
+**Change:** Notes and image captions now expand vertically
+
+## Update 611
+
+**Date:** 2026-11-23. **Commit:** `c97fc7d8ab4bbc56e4620051c47438c14e829fc4`.
+
+**Change:** Fixed the error with Vite and the detective board
+
+## Update 610
+
+**Date:** 2026-11-23. **Commit:** `4d95a655287ac2a7a5e8730e8bcdf73ad2a48467`.
+
+**Change:** Panning is the standard for detective board
+
+## Update 609
+
+**Date:** 2026-11-23. **Commit:** `cb9028c38319a60eff8eba8b9b4b84725f5e895b`.
+
+**Change:** Updated mouse to be dragging for empty board
+
+## Update 608
+
+**Date:** 2026-11-23. **Commit:** `b7c6977c78b4685d01b06f49b4eb24ad8be866ff`.
+
+**Change:** Updated so zooms are scroll and sliders are height
+
+## Update 607
+
+**Date:** 2026-11-22. **Commit:** `853cd96a8566564467fafc93814f2603d2859ab4`.
+
+**Change:** Improved zoom controls for detective board
+
+## Update 606
+
+**Date:** 2026-11-22. **Commit:** `e7d2887fca29df3e4c1ca866bda6b13928f31c45`.
+
+**Change:** Updated string to be more intuitive and usable
+
+## Update 605
+
+**Date:** 2026-11-22. **Commit:** `3fdcfab1afecfd7e1c36b4abcbcc9cbc040a38e6`.
+
+**Change:** Added thickness sliders for string
+
+## Update 604
+
+**Date:** 2026-11-22. **Commit:** `a6f71a6028208d1e6a92030204e0d926ca9509e6`.
+
+**Change:** Doubled string thickness for detective wall
+
+## Update 603
+
+**Date:** 2026-11-22. **Commit:** `ed0c36099765e34675ad8c7cc21e0e2d6cdf7d8a`.
+
+**Change:** Fixed issue with detective walls
+
+## Update 602
+
+**Date:** 2026-11-22. **Commit:** `fce375e2dcbfc33281610639ae7ff1a080ec0703`.
+
+**Change:** Added a detective wall feature
+
+## Update 601
+
+**Date:** 2026-11-22. **Commit:** `7783e27c6150a2d7333312cf055ea22261205d3e`.
+
+**Change:** Fixed whiteboard thumbnails
+
+## Update 600
+
+**Date:** 2026-11-22. **Commit:** `e283992d20d7f3ae314b17dddf552086d718f285`.
+
+**Change:** Added an extend whiteboard feature
+
+## Update 599
+
+**Date:** 2026-11-22. **Commit:** `6e6df0de2839b8ef227fb63aa74d7111e3f3dba6`.
+
+**Change:** Developed a team whiteboards feature
+
+## Update 598
+
+**Date:** 2026-11-22. **Commit:** `61d29699261313bd6b533c107f26425acd54449c`.
+
+**Change:** Implemented a copied from note for docs
+
+## Update 597
+
+**Date:** 2026-11-22. **Commit:** `4b12e72b56b9b23e1eb711454e5355d926b7b003`.
+
+**Change:** Added settings to choose to remove banner
+
+## Update 596
+
+**Date:** 2026-11-22. **Commit:** `57e91ba9afbd6e22736fb5801e541b59a8005ce0`.
+
+**Change:** Added a setup banner at the top with setup tips
+
+## Update 595
+
+**Date:** 2026-11-22. **Commit:** `ad5d5bffd535b9da58ca9bc4c6d916ac0e2136ae`.
+
+**Change:** Updating ideas for the future
+
+## Update 594
+
+**Date:** 2026-11-22. **Commit:** `29c979669e92b3e86899ce78958bd552d4c01237`.
+
+**Change:** Added a hide when only user option
+
+## Update 593
+
+**Date:** 2026-11-21. **Commit:** `bdf9c0196c04100f64a7b1ee79a8a05852318167`.
+
+**Change:** Removed the floating editor layout button
+
+## Update 592
+
+**Date:** 2026-11-21. **Commit:** `51d797d50eab713b1363af1cd513c48de1c01d66`.
+
+**Change:** Added a proper zen mode to get rid of everything
+
+## Update 591
+
+**Date:** 2026-11-21. **Commit:** `22867a0067976c26ab8b98240f1c77d778fc9e24`.
+
+**Change:** Updated editor layout to have various hidden
+
+## Update 590
+
+**Date:** 2026-11-21. **Commit:** `c4fd6529678241ca7061d68afde6ca32ecec1f62`.
+
+**Change:** ADded ability to download with and without annots
+
+## Update 589
+
+**Date:** 2026-11-21. **Commit:** `d371c80b706a0cad6b9926d0c2fa4ff6b4f75f28`.
+
+**Change:** Added an expiry date to links for sharing
+
+## Update 588
+
+**Date:** 2026-11-21. **Commit:** `2d0569a74de9239773bea03b6f993cccb7376ee2`.
+
+**Change:** Sharing links nmnow does not expire
+
+## Update 587
+
+**Date:** 2026-11-21. **Commit:** `ff92743c120c8f772dd6ba7b70aa52037210d2be`.
+
+**Change:** Added a shared with me doc option
+
+## Update 586
+
+**Date:** 2026-11-21. **Commit:** `1b71d5d636f28591a8c6fbd168f56bfb1e1568bb`.
+
+**Change:** Fixed location of the what changed button
+
+## Update 585
+
+**Date:** 2026-11-21. **Commit:** `e067e10b3734960521c787ccfeb0759e259d9756`.
+
+**Change:** Added more descriptive edit history
+
+## Update 584
+
+**Date:** 2026-11-21. **Commit:** `21065d631aba621b79c346bfc4c45874a321f8ea`.
+
+**Change:** Implemented edit history for docs
+
+## Update 583
+
+**Date:** 2026-11-21. **Commit:** `0e42237f4d29b6bcd7b34919bf7fd5963f887db6`.
+
+**Change:** Updated ideas with more ideas for the future
+
+## Update 582
+
+**Date:** 2026-11-21. **Commit:** `9c7d84b1310046f1b1be5807c8a5c52334d63d78`.
+
+**Change:** Added a you do not have access widget
+
+## Update 581
+
+**Date:** 2026-11-21. **Commit:** `72c2f4886578ce7e0c8f69c3ed4c1c43aa61032b`.
+
+**Change:** Added a proper admin system for docs
+
+## Update 580
+
+**Date:** 2026-11-21. **Commit:** `a8306ba1089d5327b8de6fc5a5db6a0a971b618d`.
+
+**Change:** Added revoke controls under who is online
+
+## Update 579
+
+**Date:** 2026-11-20. **Commit:** `1d0629e91cdada291a24a591f9b550725d56c032`.
+
+**Change:** Implemented proper cursor tracking
+
+## Update 578
+
+**Date:** 2026-11-20. **Commit:** `69d80d468b4b33fe771c57a518a1a0540045895d`.
+
+**Change:** Fixed who is on feature to work properly
+
+## Update 577
+
+**Date:** 2026-11-20. **Commit:** `88954b4f5cb7bec579b3f07bdcb3db747f145b1a`.
+
+**Change:** Added a feature to see who is on a doc
+
+## Update 576
+
+**Date:** 2026-11-20. **Commit:** `08f037a3e26c550a52cbb6c209a6edab4f74034a`.
+
+**Change:** Updated notes with more ideas for the future
+
+## Update 575
+
+**Date:** 2026-11-20. **Commit:** `581c430fe99b692aad843d0117135b8cd217d3a7`.
+
+**Change:** Updated tools with live tracking
+
+## Update 574
+
+**Date:** 2026-11-20. **Commit:** `8a8fdc4f67db7eb6986864e7b477bb3c4ea8e501`.
+
+**Change:** Extending live sync to all tools
+
+## Update 573
+
+**Date:** 2026-11-20. **Commit:** `88d7c100aea3b7b2981405456703533b456bd3d0`.
+
+**Change:** Fixed real time editing for strokes
+
+## Update 572
+
+**Date:** 2026-11-20. **Commit:** `779f4713dd061278d4ee3a470fad72326d42b2eb`.
+
+**Change:** Implemented livetime editing syncs
+
+## Update 571
+
+**Date:** 2026-11-20. **Commit:** `01e279c2e24264c18d0db1883d17df8fd205ba0e`.
+
+**Change:** Fixed shared document open view
+
+## Update 570
+
+**Date:** 2026-11-20. **Commit:** `e1d45dc3e74776816578c15294bd6ca666fcc1d0`.
+
+**Change:** Implemented editing support for all file types
+
+## Update 569
+
+**Date:** 2026-11-20. **Commit:** `eb8e79819d70df321aa50bb5479ec9eb4a5c2fba`.
+
+**Change:** Added a share button to the header of pdf editor
+
+## Update 568
+
+**Date:** 2026-11-20. **Commit:** `74fc1d7e58d4815721316d471f691d14df92d12c`.
+
+**Change:** Fixed UI for mobile screens
+
+## Update 567
+
+**Date:** 2026-11-19. **Commit:** `b8eeaae2c87717e1c52e39be3aac160bedadcc36`.
+
+**Change:** Updated ideas with completed ideas
+
+## Update 566
+
+**Date:** 2026-11-19. **Commit:** `67366882698d3c9b65dfbc9e70dd9ab30815a8be`.
+
+**Change:** Removed repeating intros for tutorial
+
+## Update 565
+
+**Date:** 2026-11-19. **Commit:** `0383cb58d1eeb3e1a6a9817c9da8a086266f9296`.
+
+**Change:** Added an open in new tab for calendar
+
+## Update 564
+
+**Date:** 2026-11-19. **Commit:** `5ba6e8251f77e32724050b5854203a974a397aef`.
+
+**Change:** Tutorial is only highlighted for 72 hours
+
+## Update 563
+
+**Date:** 2026-11-19. **Commit:** `e5ee25f01474203871559e0c710842388f6a937b`.
+
+**Change:** Updated tutorial to be centerfold
+
+## Update 562
+
+**Date:** 2026-11-19. **Commit:** `057b38b849b543cb3c30bb748c0f9299befec297`.
+
+**Change:** Developed a tutorial for the platform
+
+## Update 561
+
+**Date:** 2026-11-19. **Commit:** `fc6bd9f2931eccb506615293e4d6d09ca2adbd89`.
+
+**Change:** Accounts require admin approval to log in
+
+## Update 560
+
+**Date:** 2026-11-19. **Commit:** `66d0b33487ae9003e0f4f4cd4b110eda61a44db5`.
+
+**Change:** Added a change password function to account
+
+## Update 559
+
+**Date:** 2026-11-18. **Commit:** `b7b752258ec0319e399244250580f39270297439`.
+
+**Change:** Updated book view to use dark mode if toggled
+
+## Update 558
+
+**Date:** 2026-11-18. **Commit:** `3151d06b8d4f495dbcd3d12930a507da6de4994f`.
+
+**Change:** Implemented a proper book view for files
+
+## Update 557
+
+**Date:** 2026-11-18. **Commit:** `b670c85e82861b84fc9f3ebd8f19bdc83f1dd0f4`.
+
+**Change:** Fixed convoluted UI for documents page
+
+## Update 556
+
+**Date:** 2026-11-18. **Commit:** `801d384ec92b142c84db892554ad46993088a878`.
+
+**Change:** Updated so Ctrl+F opens the find tab
+
+## Update 555
+
+**Date:** 2026-11-18. **Commit:** `860169166c4adcb9e9eb45c04d3baa45750fb95e`.
+
+**Change:** Added filters for find in pdf editor
+
+## Update 554
+
+**Date:** 2026-11-18. **Commit:** `34fd60939394ac7c943825e91efe2d3ce6eb2f94`.
+
+**Change:** Updated find to search for tools as well
+
+## Update 553
+
+**Date:** 2026-11-18. **Commit:** `9ee1872e155780248f74aab100ce87f10d0ca6d5`.
+
+**Change:** Fixed UI of side aligned toolbars
+
+## Update 552
+
+**Date:** 2026-11-18. **Commit:** `110f78e0c6b716b0c5b5446fdfcee50b6836600c`.
+
+**Change:** Position dropbar shows up after expand
+
+## Update 551
+
+**Date:** 2026-11-18. **Commit:** `45a0e001d91d0bc73de7a01ac790415d702a5591`.
+
+**Change:** Made move toolbar more visible
+
+## Update 550
+
+**Date:** 2026-11-18. **Commit:** `2cdd042b5c4f9bf152691cc701c203d2cd9c2be5`.
+
+**Change:** Fixed UI to show lock page button
+
+## Update 549
+
+**Date:** 2026-11-18. **Commit:** `c0fb56617147fb9271e9aeed8318f08857fa3d9f`.
+
+**Change:** Added a lock page button in pdf editor
+
+## Update 548
+
+**Date:** 2026-11-18. **Commit:** `fd079e7d65cd67ce41be42b98f435ebbb5f38bee`.
+
+**Change:** Added a tutorial feature next to find for pdfs
+
+## Update 547
+
+**Date:** 2026-11-18. **Commit:** `e1563155bc1e9515e742ea832edebf593663956d`.
+
+**Change:** Added a search functionality to the pdf editor
+
+## Update 546
+
+**Date:** 2026-11-18. **Commit:** `cfab9caacce8089d81dfc384f9d8b524459b7746`.
+
+**Change:** Changed name to sticky notes
+
+## Update 545
+
+**Date:** 2026-11-18. **Commit:** `1ac958c33e0b1a52332d66ec3523931d4dd1a793`.
+
+**Change:** Updated sizing mechanics for sticky notes
+
+## Update 544
+
+**Date:** 2026-11-18. **Commit:** `08601acd4f84958081401eab63fcfb16efd8655f`.
+
+**Change:** Updated sticky notes to be any color
+
+## Update 543
+
+**Date:** 2026-11-17. **Commit:** `55501f299a013be24b2358816c7db10b90726c10`.
+
+**Change:** Improved UI for insert post it note
+
+## Update 542
+
+**Date:** 2026-11-17. **Commit:** `358b78f4d0ec80cddfd2e5f51770129a52946333`.
+
+**Change:** Added the ability to add post-it notes
+
+## Update 541
+
+**Date:** 2026-11-17. **Commit:** `41e4cbb84c2b7c9c384cf9987b636bc3349f3958`.
+
+**Change:** Added ability to deactivate accounts by admin
+
+## Update 540
+
+**Date:** 2026-11-17. **Commit:** `de53ce34b43257071bfcc956d8895499683cdde2`.
+
+**Change:** Updated the privacy policy for deletion clause
+
+## Update 539
+
+**Date:** 2026-11-17. **Commit:** `976c00499ee0ff7f09145b0b2c9f59a4a273f9db`.
+
+**Change:** Updated TOS to also contain deletion clause
+
+## Update 538
+
+**Date:** 2026-11-17. **Commit:** `b27a1102ceea9720989b43f5e981f863d3ca9287`.
+
+**Change:** Added a clause allowing for account suspension
+
+## Update 537
+
+**Date:** 2026-11-17. **Commit:** `ca8267bb0801a761bb76c5150df06801e6d44c44`.
+
+**Change:** Updated default to not include TXST events
+
+## Update 536
+
+**Date:** 2026-11-16. **Commit:** `e1e530f83b965bf604d89ffa7b255847cdb28103`.
+
+**Change:** Improved checking for admin
+
+## Update 535
+
+**Date:** 2026-11-16. **Commit:** `4ac070c80f7641f18e4646f1d6d9e37026df1d85`.
+
+**Change:** Created a list all admins script
+
+## Update 534
+
+**Date:** 2026-11-16. **Commit:** `a81247fad36b807bc2e2cabc64e2052045e038cf`.
+
+**Change:** Implemented a view perks feature
+
+## Update 533
+
+**Date:** 2026-11-16. **Commit:** `66c99860a37282ac20e62bcad11e81b14ef701d3`.
+
+**Change:** Display an admin ticker for admin accounts
+
+## Update 532
+
+**Date:** 2026-11-16. **Commit:** `738c7b8c1252f38595d15db6e93fac5e76a1a91a`.
+
+**Change:** Added an offline mode for assignment tracker
+
+## Update 531
+
+**Date:** 2026-11-16. **Commit:** `d3dc8a83de6ca7dba7e4e734afe00884f67183a3`.
+
+**Change:** Updated to make sure that continuous scrolling
+
+## Update 530
+
+**Date:** 2026-11-16. **Commit:** `7aa4d904c9b916cd823624437ee05c4c4a075063`.
+
+**Change:** Updated Gemini to use user key instead of server
+
+## Update 529
+
+**Date:** 2026-11-16. **Commit:** `98f956b283c32e0e9a585119116f3b63ad70302b`.
+
+**Change:** Added a merge existing pdfs feature
+
+## Update 528
+
+**Date:** 2026-11-16. **Commit:** `70fda3797ec10fcb73ef1f84494fc8f0236d6a67`.
+
+**Change:** Developed an add admin script
+
+## Update 527
+
+**Date:** 2026-11-16. **Commit:** `95ec228f3333b61dbaef9ab81ca5867a709a0722`.
+
+**Change:** Added an account approval toggle
+
+## Update 526
+
+**Date:** 2026-11-16. **Commit:** `a734171af6798fe612152ab7fb2d0aba6419c81b`.
+
+**Change:** Implemented a search for duplicate fields
+
+## Update 525
+
+**Date:** 2026-11-16. **Commit:** `50791203a4636e0389b317a153ee078edf2dc117`.
+
+**Change:** Added a show password toggle for auth pages
+
+## Update 524
+
+**Date:** 2026-11-16. **Commit:** `7915d90f23c0f98b19aea9612de9418ade3c3b79`.
+
+**Change:** Updated backend entirely to match username
+
+## Update 523
+
+**Date:** 2026-11-16. **Commit:** `c02b9991347aa4dae102cac38b299992eb198b70`.
+
+**Change:** First iteration of using username instead of email
+
+## Update 522
+
+**Date:** 2026-11-16. **Commit:** `2169b57c4be8bfc45b877002f9488238e63d626e`.
+
+**Change:** Prepping code for deployment to Render
+
+## Update 521
+
+**Date:** 2026-11-16. **Commit:** `8e80bb1a83bf9f07083949ea90f7e0d336230698`.
+
+**Change:** Added handbook to gitignore but can be redone
+
+## Update 520
+
+**Date:** 2026-11-16. **Commit:** `4c411eb87c57da72161129c959651bb04ef08f91`.
+
+**Change:** Deleted handbook for space constraints
+
+## Update 519
+
+**Date:** 2026-11-16. **Commit:** `b2eacfda8967de91ca5ae46f171dc8791d9cb4b4`.
+
+**Change:** User can edit whether view only or editable
+
+## Update 518
+
+**Date:** 2026-11-16. **Commit:** `455737933e53e8eb4fca0118ba317b59dab7ff31`.
+
+**Change:** Added a share via link feature
+
+## Update 517
+
+**Date:** 2026-11-16. **Commit:** `7b5d71587a595e498db9f7d0e4f876a15c070a12`.
+
+**Change:** Updated tab titles to match doc titles
+
+## Update 516
+
+**Date:** 2026-11-15. **Commit:** `9419672363d0552e94c33ed61417b72b87ad7a71`.
+
+**Change:** Added create a quiz functionality
+
+## Update 515
+
+**Date:** 2026-11-15. **Commit:** `4f4939109ff48b7c7bc3f2f22f49aabf62961e04`.
+
+**Change:** Fixing UI for share functionality
+
+## Update 514
+
+**Date:** 2026-11-15. **Commit:** `a8930cfe86325b9c1b093741afdf272707e10454`.
+
+**Change:** Hid the find on page button for better UI
+
+## Update 513
+
+**Date:** 2026-11-15. **Commit:** `0f1191478b5d5f86334eecac3b3a024d8b9033ac`.
+
+**Change:** Improved UI by hiding the lock this section button
+
+## Update 512
+
+**Date:** 2026-11-15. **Commit:** `e83385aa1acb5ae106970c8ad50bb33e9ed56781`.
+
+**Change:** Folder owners can now assign viewers and editors
+
+## Update 511
+
+**Date:** 2026-11-15. **Commit:** `de53c8fdeda651f5174b4a0136fef97d7903d1f1`.
+
+**Change:** Added live editing for shared files
+
+## Update 510
+
+**Date:** 2026-11-15. **Commit:** `e455802e557d3a9d79b7db09d135fb1244a09e5b`.
+
+**Change:** Added read-only files for collaboration
+
+## Update 509
+
+**Date:** 2026-11-15. **Commit:** `5bf5926033d476aed894741ece7a09b9eaa5dfaa`.
+
+**Change:** Updated logic of naming to prevent copies
+
+## Update 508
+
+**Date:** 2026-11-15. **Commit:** `a3a42de8e3c442f4969ce8633f8dbbfa52a68e79`.
+
+**Change:** Fixed naming logic to dismiss duplicates
+
+## Update 507
+
+**Date:** 2026-11-15. **Commit:** `db297f4a7288a6de798666338564016fe9c39273`.
+
+**Change:** Added make a copy feature for files
+
+## Update 506
+
+**Date:** 2026-11-15. **Commit:** `2d75f608ff95fbc993ed0e65dc492b28d55e1fbc`.
+
+**Change:** Updated Privacy Policy with new updates
+
+## Update 505
+
+**Date:** 2026-11-15. **Commit:** `186f6f42ffe206b6a8415ca2eb9777987b6ffa31`.
+
+**Change:** Updated Terms of Service
+
+## Update 504
+
+**Date:** 2026-11-15. **Commit:** `52c3471116d15a562e8d19af1bb2840c23fc84b7`.
+
+**Change:** Added a password locked files feature
+
+## Update 503
+
+**Date:** 2026-11-15. **Commit:** `69d4d0e109be808e308281badf1c8d07eb52f36e`.
+
+**Change:** Added folder locking with passwords
+
+## Update 502
+
+**Date:** 2026-11-15. **Commit:** `41382b58ab4c8e8790ecad0f9725e3b89d155b02`.
+
+**Change:** Added choose password for locking sections
+
+## Update 501
+
+**Date:** 2026-11-15. **Commit:** `3be310ab9e5c3911c9858c74390e5cbc1975dad6`.
+
+**Change:** Updated lock toggles to account settings
+
+## Update 500
+
+**Date:** 2026-11-15. **Commit:** `1b26ad9759939a2cbe8536acefab749c3b7f6860`.
+
+**Change:** Added lockable sections for platform
+
+## Update 499
+
+**Date:** 2026-11-14. **Commit:** `6561e71c5fb8b29b19cd381a5bc73b3cb9327b9c`.
+
+**Change:** Added snap align for media uploads
+
+## Update 498
+
+**Date:** 2026-11-14. **Commit:** `1771eeb2212668ee7fede99e6fbc4c5010105670`.
+
+**Change:** Added snap align for inserts
+
+## Update 497
+
+**Date:** 2026-11-14. **Commit:** `72a513a5b36c482f412c9fd20d0db36c2e4eee5e`.
+
+**Change:** Fixed path errors for note generation
+
+## Update 496
+
+**Date:** 2026-11-14. **Commit:** `27df61ebcea4248f02747d531fe00f4e3e0a9dba`.
+
+**Change:** Attempt to fix pdf generation error
+
+## Update 495
+
+**Date:** 2026-11-14. **Commit:** `7eb64d51295333ef4a0b244c10d8f804f6f344d7`.
+
+**Change:** Added open calendar in new tab option
+
+## Update 494
+
+**Date:** 2026-11-14. **Commit:** `616454f0ec36c3985efc6e201baf713e1bf70553`.
+
+**Change:** Moved appointment button to top of selected day
+
+## Update 493
+
+**Date:** 2026-11-14. **Commit:** `cd7f5934d3f1648b73f12f9a13cf94339638f9d5`.
+
+**Change:** Updated UI for graph settings
+
+## Update 492
+
+**Date:** 2026-11-14. **Commit:** `51242b36c9d827dc5d9abb6ed4326c1f0c537463`.
+
+**Change:** Implemented a time range selector for graph
+
+## Update 491
+
+**Date:** 2026-11-14. **Commit:** `497403452c87d7330c81df70fa68ce08aed1037c`.
+
+**Change:** Added a collapse graph button to tasks page
+
+## Update 490
+
+**Date:** 2026-11-14. **Commit:** `0233d3f797fc0d7ea83ae674de75bbd2ae6c7fbe`.
+
+**Change:** Added toggle for commit graph in account settings
+
+## Update 489
+
+**Date:** 2026-11-14. **Commit:** `d4d3de422b1cf4096cda35fc1ea67b5193752411`.
+
+**Change:** Developed a GitHub style task streak graph
+
+## Update 488
+
+**Date:** 2026-11-14. **Commit:** `4a87bb2fc138790dccb9475f16852959f6a5a468`.
+
+**Change:** Added ability to add links to the media
+
+## Update 487
+
+**Date:** 2026-11-14. **Commit:** `ed97822a9a6e131368938ac1e10e496106e13f3c`.
+
+**Change:** Fixed styling for sort controls
+
+## Update 486
+
+**Date:** 2026-11-14. **Commit:** `609cadbca5ef165aa1057edf6827918eb8a8b54e`.
+
+**Change:** Added a star filter for tasks
+
+## Update 485
+
+**Date:** 2026-11-13. **Commit:** `cc60544662cb1f29b4bf92c1e31f4efeba63b3ec`.
+
+**Change:** Fixed starring logic for tasks
+
+## Update 484
+
+**Date:** 2026-11-13. **Commit:** `57584e50324fe7558e169fba80a71fc822238d27`.
+
+**Change:** First iteration of star system for tasks
+
+## Update 483
+
+**Date:** 2026-11-13. **Commit:** `e5874c67b6f424bd2781cf0a3af0679462c00da0`.
+
+**Change:** Added a starring system for documents
+
+## Update 482
+
+**Date:** 2026-11-13. **Commit:** `9e33395ea300e47124cc55b14831b4237959568c`.
+
+**Change:** Tweaked icons to match file type
+
+## Update 481
+
+**Date:** 2026-11-13. **Commit:** `1c6848328fb75c04d74c351bded5e4ef6f088cbd`.
+
+**Change:** Fixed sizing issue with account settings
+
+## Update 480
+
+**Date:** 2026-11-13. **Commit:** `1e658af9ec8f49ab67c859d2f190b41ae2f797f3`.
+
+**Change:** First update of account settings for UI
+
+## Update 479
+
+**Date:** 2026-11-13. **Commit:** `e223c307ea4fae6da0c94b06a5218883489b2f6f`.
+
+**Change:** Control click opens in new tabs
+
+## Update 478
+
+**Date:** 2026-11-13. **Commit:** `3ad04f8455e58787bbc0ae846a1046d454b0ec20`.
+
+**Change:** Find on page stays pinned to the top
+
+## Update 477
+
+**Date:** 2026-11-13. **Commit:** `b1c92ba8b05ce495e7b8fa967a97d654c5b0016c`.
+
+**Change:** Added a find on page function
+
+## Update 476
+
+**Date:** 2026-11-13. **Commit:** `76b44753a6eeb66ff28972f3db21dc7dff3e0957`.
+
+**Change:** Updated support for Gemini API keys
+
+## Update 475
+
+**Date:** 2026-11-13. **Commit:** `ece49efba3ac810c6f4b5717ceaedf9022db473b`.
+
+**Change:** Fixed retries for schedule import
+
+## Update 474
+
+**Date:** 2026-11-13. **Commit:** `7b51d0d94a9b4f9288d48e7d548d7507898d6a09`.
+
+**Change:** Added automatic retries for Gemini timeout
+
+## Update 473
+
+**Date:** 2026-11-13. **Commit:** `cb914d28c92d048f53dedfd59ae0ddd6b83c0526`.
+
+**Change:** Implemented ruler to the pdf editor toolkit
+
+## Update 472
+
+**Date:** 2026-11-13. **Commit:** `f66a7c0d60ba540bb628843a95929e4d01d910d1`.
+
+**Change:** Updated handbook for updates
+
+## Update 471
+
+**Date:** 2026-11-12. **Commit:** `bc77b932db066209f80177abd9bbd619cc8da35a`.
+
+**Change:** Added an open in new tab feature
+
+## Update 470
+
+**Date:** 2026-11-12. **Commit:** `433192be53b87577f022e5d4e11b0a0c9a352d2f`.
+
+**Change:** Implemented shrink day for full day calendar
+
+## Update 469
+
+**Date:** 2026-11-12. **Commit:** `1f951b13909fbcd8d2f7cf72e1e0671d93e2abfb`.
+
+**Change:** Added show full day option
+
+## Update 468
+
+**Date:** 2026-11-12. **Commit:** `dd7e6180ebb262a5c6326206f284819e143eb022`.
+
+**Change:** Added an all work day option
+
+## Update 467
+
+**Date:** 2026-11-12. **Commit:** `70311ca8e60b1649cca02d7e26d5fa611631d6fc`.
+
+**Change:** Added calculator ability for pdf editor graphs
+
+## Update 466
+
+**Date:** 2026-11-11. **Commit:** `778b85df3d4027674e2a1c1a4b558871d40f0279`.
+
+**Change:** Updated UI to highlight overdue
+
+## Update 465
+
+**Date:** 2026-11-11. **Commit:** `086716796bd711d96700aa168c767c813870abda`.
+
+**Change:** Added support for up to 8 tabs for stats
+
+## Update 464
+
+**Date:** 2026-11-11. **Commit:** `4f8fcbc063b1ecfb99961c50a62eb9bc103e1275`.
+
+**Change:** Added more stats for customizability
+
+## Update 463
+
+**Date:** 2026-11-11. **Commit:** `3344fbebe93d7a16e4f5216ebf6f5b10d8230e7b`.
+
+**Change:** Improved UI of home by adding previews
+
+## Update 462
+
+**Date:** 2026-11-11. **Commit:** `94aced91dfe24f6f058c67009984054e68547481`.
+
+**Change:** Added customize stats to home page
+
+## Update 461
+
+**Date:** 2026-11-11. **Commit:** `60abc1463e2df227fa3302d4a81fb1d7d26d524d`.
+
+**Change:** Added overdue counter to home page
+
+## Update 460
+
+**Date:** 2026-11-11. **Commit:** `e4da63efa7f1977a785cf8c45058a5ca6b4cab32`.
+
+**Change:** Added an overdue badge to tasks
+
+## Update 459
+
+**Date:** 2026-11-11. **Commit:** `74c952fe4b4bf71a34bc4b9382d4a34a8214c21f`.
+
+**Change:** Added confirmation before leaving for docs
+
+## Update 458
+
+**Date:** 2026-11-11. **Commit:** `2691e57f035003fdb14c9ea9fdbe8934438c1e00`.
+
+**Change:** Developed file creation modal within in-doc editor
+
+## Update 457
+
+**Date:** 2026-11-11. **Commit:** `48b50cf40e299be26772d9cb8576c266f7ff9ba6`.
+
+**Change:** Added a new file button within in-doc editor
+
+## Update 456
+
+**Date:** 2026-11-11. **Commit:** `342a37ac5d0dce73a140aee43ca090042b7b1386`.
+
+**Change:** Fixed minor overlap bug in doc editor
+
+## Update 455
+
+**Date:** 2026-11-11. **Commit:** `9422ce192968e6b4fc7a38833c3a15640d0484cb`.
+
+**Change:** Updated in document nav for ui updates
+
+## Update 454
+
+**Date:** 2026-11-11. **Commit:** `0c412a4ce8f648a040f53ebbba828b86294d5066`.
+
+**Change:** Added a hide folder navigation button
+
+## Update 453
+
+**Date:** 2026-11-11. **Commit:** `88da2882cd9b7f8cac129c3c13d7c0ae1f9e4252`.
+
+**Change:** Added in document folder navigation
+
+## Update 452
+
+**Date:** 2026-11-10. **Commit:** `675f22fcb12ec279c30661fb29f847f0585afdcf`.
+
+**Change:** Added a download annotated pdf option
+
+## Update 451
+
+**Date:** 2026-11-10. **Commit:** `fcb88225b39fdec8b418741575cfd63e13a77374`.
+
+**Change:** Fixed text box manipulation
+
+## Update 450
+
+**Date:** 2026-11-10. **Commit:** `41c0489a7e1d52e54ff1bffb9066562dbc9d981a`.
+
+**Change:** Attempt to fix logic for import schedule
+
+## Update 449
+
+**Date:** 2026-11-10. **Commit:** `9208a5e7dea42e59b879889708bfe1e301e71b21`.
+
+**Change:** Updating logic for importing class schedule
+
+## Update 448
+
+**Date:** 2026-11-10. **Commit:** `447ac9513d917cc38154b19d4daa21a3e62e1e80`.
+
+**Change:** Fixing Gemini timing for class schedule
+
+## Update 447
+
+**Date:** 2026-11-10. **Commit:** `8a0ac61371236f4f2f3b8f2f98ab0aa52d0392fe`.
+
+**Change:** Updated class schedule to provide more info
+
+## Update 446
+
+**Date:** 2026-11-10. **Commit:** `642ae854b84673959205138ea3958727f0441509`.
+
+**Change:** Updated error logging for class schedule upload
+
+## Update 445
+
+**Date:** 2026-11-10. **Commit:** `25a739cf59ced879badd494f91cc244a97274a64`.
+
+**Change:** Added save schedule as pdf option
+
+## Update 444
+
+**Date:** 2026-11-10. **Commit:** `86ad229de51b252622e3c0345e4a53ef885d08bc`.
+
+**Change:** Implemented a feature to import class schedule
+
+## Update 443
+
+**Date:** 2026-11-10. **Commit:** `02fab8df304956d5225c030e7a1f289e6364468b`.
+
+**Change:** Added ideas to be implemented today
+
+## Update 442
+
+**Date:** 2026-11-10. **Commit:** `0e0d4c32162bb299e25db8db67d5408664a75b06`.
+
+**Change:** Merge branch 'main' of https://github.com/SarveshwarSenthilKumar/AssignmentTracker
+
+## Update 441
+
+**Date:** 2026-11-09. **Commit:** `e1927c4af7956e57e7951a1ecceae8fa05cecb34`.
+
+**Change:** Update ideas.txt and removed completed features
+
+## Update 440
+
+**Date:** 2026-11-10. **Commit:** `68c871553cace359c8246cadc53ba007e8d16e25`.
+
+**Change:** Added class schedule option to calendar
+
+## Update 439
+
+**Date:** 2026-11-09. **Commit:** `47f910aedf62062eddb76b0f0786458bd3586a31`.
+
+**Change:** Updated streaks showcase for tasks
+
+## Update 438
+
+**Date:** 2026-11-06. **Commit:** `8936ad4b7c89d5a7075986f7e816fcbeb21fe9f1`.
+
+**Change:** Updated so shapes are erasable
+
+## Update 437
+
+**Date:** 2026-11-06. **Commit:** `40c746c6b01b2e258902dad28e09f3b71d76cd76`.
+
+**Change:** Updated viewing toggles in select text mode
+
+## Update 436
+
+**Date:** 2026-11-06. **Commit:** `850b8c55de3e70eb463388f587219cceafa8750d`.
+
+**Change:** Updated stroke settings so any positive stroke
+
+## Update 435
+
+**Date:** 2026-11-06. **Commit:** `0df4272bf24e90ba68f9a53077f8d0b431dc28b2`.
+
+**Change:** Improved UI of recreate task function
+
+## Update 434
+
+**Date:** 2026-11-06. **Commit:** `271af2e2617f1ec78908ee5c3f9ece5c9df7f15e`.
+
+**Change:** Updated UI to place recreate task of completed
+
+## Update 433
+
+**Date:** 2026-11-06. **Commit:** `c5271be6dbf0ddbb8d5cfbb486613b6e347c974b`.
+
+**Change:** Improved error messages if failed recreation
+
+## Update 432
+
+**Date:** 2026-11-06. **Commit:** `53888e9fe1cc603d512e8a59bd704c4d400e2739`.
+
+**Change:** Implemented a recreate task feature from deleted
+
+## Update 431
+
+**Date:** 2026-11-06. **Commit:** `e7a0d53fc8b3c9964f378992e104109668d58586`.
+
+**Change:** Adding finishing touches to task cleanup settings
+
+## Update 430
+
+**Date:** 2026-11-06. **Commit:** `2aef0ad6851ffcf994798e3953485d61ad278655`.
+
+**Change:** Adding a turn off automatically button
+
+## Update 429
+
+**Date:** 2026-11-06. **Commit:** `e2cb7d7fed2cd77016464cb5bca98fb918395b71`.
+
+**Change:** Added a permanently delete after timer
+
+## Update 428
+
+**Date:** 2026-11-06. **Commit:** `7083780fb560105eea4facf883de49630b7644b5`.
+
+**Change:** Added an OFF setting for auto delete
+
+## Update 427
+
+**Date:** 2026-11-06. **Commit:** `94ea676bb9ebdf1358b945c238dbd3af3ecbe610`.
+
+**Change:** Fully implemented auto delete completed
+
+## Update 426
+
+**Date:** 2026-11-06. **Commit:** `4efdc660b327e87282788e2dfb10bc87c7d9f43f`.
+
+**Change:** Initial code for auto delete tasks
+
+## Update 425
+
+**Date:** 2026-11-06. **Commit:** `472b46e6f9c2a658805fdfa1a3c0bf651f64c6d7`.
+
+**Change:** Added dated milestones for progress tasks
+
+## Update 424
+
+**Date:** 2026-11-06. **Commit:** `4010b27ee6dffdebae074980abae9e82162f5a2f`.
+
+**Change:** Hover over a day to see task completed
+
+## Update 423
+
+**Date:** 2026-11-06. **Commit:** `aa3e29bf1a6c7b51edb342884625c1198c3968e3`.
+
+**Change:** Added a birthday for the user in settings
+
+## Update 422
+
+**Date:** 2026-11-05. **Commit:** `dbfd6b2db6a91ab39f115ffd436eca1e60f9ed2a`.
+
+**Change:** Improved UI to put note in day
+
+## Update 421
+
+**Date:** 2026-11-05. **Commit:** `8e3b98c9f289be9315c372e1e0871160c195d615`.
+
+**Change:** Added a day note for the calendar
+
+## Update 420
+
+**Date:** 2026-11-05. **Commit:** `5eddae28f290cc9b3429a7c342231fc7295dd5ee`.
+
+**Change:** Updated streaks to be more visually engaging
+
+## Update 419
+
+**Date:** 2026-11-05. **Commit:** `121775435f7ee610b255670b0c68c48eb5e4c943`.
+
+**Change:** Implemented delete recently deleted for storage
+
+## Update 418
+
+**Date:** 2026-11-05. **Commit:** `ff9b5c5c98861257901c9a101e5d7ecd585cc9cc`.
+
+**Change:** Added ability to add an interested in going events
+
+## Update 417
+
+**Date:** 2026-11-05. **Commit:** `21f8ab372bc98d7368e7b635dfdc77f98626e6bc`.
+
+**Change:** Added ability to set a reminder for events
+
+## Update 416
+
+**Date:** 2026-11-05. **Commit:** `a59cb07f8c829bc3d7633aafb4052a46466151b4`.
+
+**Change:** Add notes for daily history for tasks
+
+## Update 415
+
+**Date:** 2026-11-05. **Commit:** `b4ca1a78d6fc88f18e9f9b48ff7ef080e7f65a3a`.
+
+**Change:** Added auto complete tasks
+
+## Update 414
+
+**Date:** 2026-11-05. **Commit:** `30f996c89550cebc44ea9e75c35eec10c485db73`.
+
+**Change:** Added a better way to log progress on tasks
+
+## Update 413
+
+**Date:** 2026-11-05. **Commit:** `37397c4e34a3d08a3d7414d6aab10ced009e2e30`.
+
+**Change:** Fixed minor JSX syntax issues in the App.jsx file
+
+## Update 412
+
+**Date:** 2026-11-05. **Commit:** `1260fbfa11600cff19df2ca77f97886e1c53bb5f`.
+
+**Change:** Added tracking for streaks
+
+## Update 411
+
+**Date:** 2026-11-05. **Commit:** `4019ad2661bf801bb98b93c82ffbbd3cb37023d2`.
+
+**Change:** File opens automatically in select text mode
+
+## Update 410
+
+**Date:** 2026-11-04. **Commit:** `061b4f79cb01433e0ab242937149f6442e45af86`.
+
+**Change:** Tried to update identification of arrow keys
+
+## Update 409
+
+**Date:** 2026-11-04. **Commit:** `12f169464eabe8d1cf74a6f94cdc36e4893768b2`.
+
+**Change:** Improving detection for arrow copy modules
+
+## Update 408
+
+**Date:** 2026-11-04. **Commit:** `47a88085cdbd1eb7f0618c547803de914ef46e41`.
+
+**Change:** Added incremental buttons for size
+
+## Update 407
+
+**Date:** 2026-11-04. **Commit:** `8e57e169b8ac43ec2488044b880e70891151d767`.
+
+**Change:** Improved default sizing for tips for tools
+
+## Update 406
+
+**Date:** 2026-11-04. **Commit:** `bb0e5529c8b29de9db0484a6dbfdbf87ec3433b1`.
+
+**Change:** Improved styling and sizing for pens with pdfs
+
+## Update 405
+
+**Date:** 2026-11-04. **Commit:** `34e3ac6192de133e733ec831931d8c387a552f52`.
+
+**Change:** Added a toggle for copy control with arrows
+
+## Update 404
+
+**Date:** 2026-11-04. **Commit:** `aaed9ed90a2f49eec1635ba61a77a2fa549410e5`.
+
+**Change:** Added an arrow copy feature
+
+## Update 403
+
+**Date:** 2026-11-04. **Commit:** `0467de06b64877f38cc13ee577c7419871980d31`.
+
+**Change:** Added support for various multiplication operators
+
+## Update 402
+
+**Date:** 2026-11-04. **Commit:** `3cf255c1dfec77ab2bf08d4e39aa73602a0a9258`.
+
+**Change:** Updated scrolling and glide logic
+
+## Update 401
+
+**Date:** 2026-11-04. **Commit:** `ae5299c372fc979a1acf7227f9198fc69c823fc6`.
+
+**Change:** Added more customizability for scrolling pdfs
 
 ## Update 400
 
-**Date:** 2026-11-04. **Commit:** pending (working-tree handbook refresh).
+**Date:** 2026-11-04. **Commit:** `f59c232a23e5a959804111e13a1eb71618e004c0`.
 
 **Change:** Update the product and technical handbook and its downloadable PDF for current features.
 

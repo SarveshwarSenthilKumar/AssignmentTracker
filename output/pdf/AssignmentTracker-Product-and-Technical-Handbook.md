@@ -1,6 +1,6 @@
 # How to use this handbook
 
-This is a source-based guide to Sarveshwar Senthil Kumar's AssignmentTracker, updated on November 30, 2026. It combines a complete product manual, an architecture reference, guided workflows and engineering notes. It describes the implementation without assuming that every feature has passed runtime testing or works with every external service. This Markdown powers the in-app handbook; the accompanying PDF is the downloadable edition.
+This is a source-based guide to Sarveshwar Senthil Kumar's AssignmentTracker, updated on December 6, 2026. It combines a product manual, an architecture reference, guided workflows and engineering notes. This Markdown powers the in-app handbook. The accompanying PDF is the downloadable edition.
 
 ## Three ways to read it
 - Getting started: read Product overview, Architecture and Setup, then follow the guided end-to-end workflow.
@@ -21,6 +21,36 @@ Each feature chapter separates user-visible behavior from design decisions and e
 Code takes precedence over older documentation. For example, the assistant can edit supported open documents, notes have a Markdown studio, supported DOCX editing preserves the original package, and Ctrl/Cmd+K opens global search.
 
 Sources: README.md; frontend/src/App.jsx; frontend/src/components/DocumentEditor.jsx; backend/assistantEditor.js.
+
+# December 6 edition
+
+This edition covers implementation through commit `43385a8`. The Update logbook records the numbered commit history.
+
+## Save part of a PDF as a separate file
+
+- Open **More tools → Copy region** and drag around a chart or other content on the current page. Open **More tools** again and choose **Save snippet as PNG** or **Save snippet as PDF**.
+- The export captures the selected area and visible annotations. PNG saves the image directly. PDF places it on a single cropped page as an image. You can also use **Paste snippet** to reuse the capture inside the editor.
+- In Select mode, click or tap outside a selected insert, text box or sticky note to dismiss its outline and handles. Clicking its own controls keeps it selected.
+- Use **Insert → Shapes → Unit circle** for staggered degree and radian labels with exact coordinates. Reinsert an existing unit circle to apply the revised layout because it is stored as an image.
+
+## Guest workspace
+
+- Choose **Continue as guest** to use local tasks, calendar, documents, notes, study topics, jobs, workspace layout and Detective Wall without signing in.
+- The workspace shows its exact expiration time. The 24-hour window starts when the workspace opens and applies to documents, annotations, boards, plans and settings together. If the app is closed at expiration, it clears expired data the next time it opens. Existing guest workspaces receive 24 hours from first detection by the updated app.
+- Use **Export guest data** for a JSON backup or download an individual PDF or snippet before expiration. Downloaded files remain in the location you chose.
+- Guest mode stores up to five PDFs including Trash, up to 40 pages and 10 MB each, with up to 1,000 annotations and 2 MB of annotation data per PDF. Pages can be up to 3,000 points on either side. Permanently delete a file from Trash to free a document slot.
+- Each task, event, study-topic and job list supports up to 100 items. Notes support 60,000 characters. Saved workspace data is limited to 512 KB and a saved Detective Wall to 4 MB.
+- The guest workspace uses browser storage. Workspace data is in localStorage and guest files are in IndexedDB. Local PDF saves enforce the expiry and size limits, and creation checks the document count inside the same write transaction. The local editor does not use signed-in sharing or annotation-kit credentials.
+
+## Other changes since November 30
+
+- The public landing page and searchable feature brochure include interactive previews, links to guest mode, and sign-in and sign-up. The updated sign-up flow supports referral links. Study Phone requires sign-in.
+- Use the command menu for quick navigation. The library supports folder and Trash drag-and-drop, individual icon colors, opening documents in a new tab and undo for starring changes. Rename rolls back if saving fails.
+- In an eligible PDF, go to page 2 or later and open **Pages**. Choose **Copy pages to a new PDF** to keep them in the original or **Move pages to a new PDF** to remove them. Both actions take the current page and all following pages. The File Converter in Documents supports image conversions, PDF output from images, PDF pages to images, PDF text extraction and delimited data conversion.
+- In Documents, choose **Study guide from outline**, enter a Unit / Topics table or one topic per line, and review the generated draft before saving a PDF. This feature requires configured Gemini access.
+- Calendar can open in a separate tab and offers additional university calendar presets and public iCalendar feeds. Study includes a topic checklist.
+
+Sources: frontend/src/components/PDFEditor.jsx, frontend/src/components/PDFEditorChrome.jsx, frontend/src/components/PDFInsertPanel.jsx, frontend/src/components/GuestWorkspace.jsx, frontend/src/lib/guestWorkspace.js, frontend/src/lib/localPdfDemo.js, frontend/src/components/DocumentLibrary.jsx and frontend/src/components/AIDocumentCreator.jsx.
 
 # November 30 edition
 
@@ -734,7 +764,7 @@ Whole stroke removes matching strokes. Precision removes intersecting portions o
 A long, sufficiently straight pen stroke can snap to a line at release. Keep / Undo lets the user retain or revert it; immediate Ctrl+Z first restores the original freehand points. The detector rejects short strokes, bends and backtracking and does not change highlighter strokes. It can be disabled.
 
 ## Images, snippets and inserts
-Insert includes files/images, PDF pages, shapes, image tables and stamps. Tables accept cell entry or pasted spreadsheet cells up to 12 rows by 8 columns, then insert as an image. Stamps have editable text and presets such as APPROVED, DRAFT, REVIEWED and CONFIDENTIAL. Shapes and other inserts can be moved and resized. PDF merge accepts multiple files, import ranges and before/after/start/end placement. Copy region captures a selected page region as a snippet; paste it elsewhere and move/resize it. This transfers rendered content, not necessarily the original editable source objects. The selection/move tools and keyboard nudges help place inserts precisely.
+Insert includes files/images, PDF pages, shapes, image tables, stamps and the unit circle. Tables accept typed or pasted spreadsheet cells up to 12 rows by 8 columns. Stamps have editable text and presets such as APPROVED, DRAFT, REVIEWED and CONFIDENTIAL. Use the selection tools and keyboard nudges to move an insert, or click outside it to dismiss its handles. PDF merge accepts multiple files, import ranges and before/after/start/end placement. Copy region captures a rendered selection that you can paste into a page or save as a PNG or one-page PDF.
 
 Design rationale: The annotation model is separate from the base document, supporting editing and undo without rewriting the PDF for every pointer sample. Export composes the annotations into a portable artifact.
 
@@ -1215,7 +1245,7 @@ The separate daily-events project has its own README and script assets. Vendor s
 
 # Recent change history
 
-Git history records 296 commits after the November 13 edition snapshot (f66a7c0) through 4994696. The subjects are historical and may describe changes that were superseded. See the November 30 edition for current behavior and the separate Update logbook for the earlier numbered history. Restricted administrative subjects are summarized.
+This appendix records 296 commits after the November 13 edition snapshot (`f66a7c0`) through `4994696`. The subjects are historical and may describe changes that were superseded. See the December 6 edition for the latest workflows and the Update logbook for numbered history through `43385a8`.
 
 ## 2026-11-30
 - **4994696**. Added more features to the lookup and tutorial

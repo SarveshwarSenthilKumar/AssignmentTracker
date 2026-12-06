@@ -15,8 +15,8 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'output/pdf'
 SOURCE=OUT/'AssignmentTracker-Product-and-Technical-Handbook.md'
 PDF=OUT/'AssignmentTracker-Product-and-Technical-Handbook.pdf'
-EDITION_DATE='November 30, 2026'
-EDITION_FOOTER='30 NOV 2026'
+EDITION_DATE='December 6, 2026'
+EDITION_FOOTER='06 DEC 2026'
 NAVY=colors.HexColor('#142B45'); ACCENT=colors.HexColor('#247C86'); INK=colors.HexColor('#21364A'); MUTED=colors.HexColor('#647888'); LINE=colors.HexColor('#D9E3E8'); PALE=colors.HexColor('#EFF5F6')
 font_names = ('Body', 'Body-Bold', 'Body-Italic', 'Body-BoldItalic')
 windows_fonts = Path('C:/Windows/Fonts')
