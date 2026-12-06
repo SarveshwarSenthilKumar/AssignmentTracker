@@ -21,8 +21,11 @@ const Cell = memo(function Cell({ value }) {
   return <span className="study-table-cell">{content}</span>
 })
 
-function makeSession(cards, mode, answerLabels) {
+function makeSession(cards, mode, answerLabels, restarting = false) {
   const shuffled = shuffle(cards)
+  if (restarting && shuffled.every((card, index) => card.id === cards[index].id)) {
+    shuffled.push(shuffled.shift())
+  }
   const rounds = []
   if (mode === 'matching') {
     for (let index = 0; index < shuffled.length; index += 6) {
@@ -129,6 +132,7 @@ export default function StudyTablePractice({ onClose }) {
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
   const [session, setSession] = useState(null)
+  const [shuffleCount, setShuffleCount] = useState(0)
   const [round, setRound] = useState(0)
   const [error, setError] = useState('')
 
@@ -188,6 +192,12 @@ export default function StudyTablePractice({ onClose }) {
     setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column])))
   }
 
+  function randomize() {
+    setSession(makeSession(session.cards, session.mode, session.answerLabels, true))
+    setRound(0)
+    setShuffleCount(count => count + 1)
+  }
+
   const promptLabel = table?.headers[columns.prompt]
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
@@ -233,10 +243,13 @@ export default function StudyTablePractice({ onClose }) {
       </div>
     </div>}
     {session && <>
-      <div className="study-table-actions"><button type="button" onClick={() => setSession(null)}>Change columns or mode</button></div>
-      {session.mode === 'matching' ? <MatchingRound key={round} round={session.rounds[round]} number={round + 1}
+      <div className="study-table-actions">
+        <button type="button" onClick={() => setSession(null)}>Change columns or mode</button>
+        <button type="button" onClick={randomize}>Randomize and restart</button>
+      </div>
+      {session.mode === 'matching' ? <MatchingRound key={`${shuffleCount}-${round}`} round={session.rounds[round]} number={round + 1}
         total={session.rounds.length} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} /> :
-        <Flashcards cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
+        <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
     {error && <p role="alert">{error}</p>}
   </section>
