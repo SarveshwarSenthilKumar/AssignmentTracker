@@ -3,15 +3,31 @@ import CopyTextButton from './CopyTextButton'
 import StudyTopicChecklist from './StudyTopicChecklist'
 import { PaginationControls, useListPagination } from './ListPagination'
 import StudyAIPractice from './StudyAIPractice'
-import StudyTablePractice from './StudyTablePractice'
 import { StudySourceLinks, StudySourcePicker, studyPdfs } from './StudySources'
 import { workspaceNotes } from '../lib/studySources'
 import StudyReviewQueue, { isReviewDue, reviewTime } from './StudyReviewQueue'
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {Component, lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react'
 import {Star,Plus,Check,ArrowUpRight,Pencil,X} from 'lucide-react'
 import {answersFor, studyRequest} from '../lib/study'
 import AssistantMarkdown from './AssistantMarkdown'
 import './StudyPage.css'
+
+const StudyTablePractice = lazy(() => import('./StudyTablePractice'))
+
+class TablePracticeBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <section className="study-empty">
+      <h2>Could not open table practice</h2>
+      <p role="alert">Reload AssignmentTracker to try again, or return to the question bank.</p>
+      <button type="button" onClick={this.props.onClose}>Back to Question bank</button>
+    </section>
+  }
+}
+
 const blank={kind:'question',title:'',topic:'',answers:[''],notes:'',sources:[]}
 export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary}){
   const pdfSources = useMemo(() => studyPdfs(documents), [documents])
@@ -50,6 +66,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
       const request = new AbortController()
       controller = request
       studyRequest(token, '', { signal: request.signal }).then(data => {
+        if (!Array.isArray(data)) throw new Error('Could not read the study collection. Refresh the page to try again.')
         if (!request.signal.aborted) { setItems(data); setError('') }
       }).catch(failure => {
         if (!request.signal.aborted) setError(failure.message)
@@ -116,7 +133,11 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   }, [focusItemId])
   const due = items.filter(item => isReviewDue(item, now)).length
   if (tablePracticeOpen) return <div className="study-page">
-    <StudyTablePractice onClose={() => setTablePracticeOpen(false)} />
+    <TablePracticeBoundary onClose={() => setTablePracticeOpen(false)}>
+      <Suspense fallback={<LoadingSkeleton label="Opening table practice…" />}>
+        <StudyTablePractice onClose={() => setTablePracticeOpen(false)} />
+      </Suspense>
+    </TablePracticeBoundary>
   </div>
   if (practiceOpen) return <div className="study-page">
     <StudyAIPractice token={token} items={items} documents={pdfSources} notes={noteSources} onClose={() => setPracticeOpen(false)}/>

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, CircleHelp, Flame, Layers, Shuffle, Target, Trophy, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
@@ -98,7 +98,7 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, on
     <p>{fullPrep ? `Full prep · ${round.prompts.length} prompts.` : `Round ${number} of ${total}.`} Select a prompt, then find its match in each answer column.</p>
     <div className="study-practice-feedback" data-feedback={feedback?.kind} role="status">
       {feedback?.kind === 'correct' ? <Check size={18} aria-hidden="true" /> :
-        feedback?.kind === 'incorrect' ? <X size={18} aria-hidden="true" /> : <CircleHelp size={18} aria-hidden="true" />}
+        feedback?.kind === 'incorrect' ? <X size={18} aria-hidden="true" /> : <HelpCircle size={18} aria-hidden="true" />}
       <span>{feedback?.text || (selected ? 'Matching' : 'Choose a prompt to begin.')}</span>
       {selected && <Cell value={selected.prompt} />}
     </div>
