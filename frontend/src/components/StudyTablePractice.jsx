@@ -1,4 +1,5 @@
 import { memo, useState } from 'react'
+import { ArrowLeft, BookOpen, Check, CircleHelp, Flame, Layers, Shuffle, Target, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
@@ -44,10 +45,23 @@ function makeSession(cards, mode, answerLabels, { count = cards.length, fullPrep
   return { mode, cards: selected, rounds, answerLabels, fullPrep }
 }
 
-function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext }) {
+const emptyScore = { correct: 0, attempts: 0, streak: 0, best: 0 }
+
+function PracticeScore({ completed, total, correct, attempts, streak, best, label }) {
+  return <div className="study-practice-score">
+    <div className="study-practice-stats">
+      <div><Layers size={16} aria-hidden="true" /><span>{label}</span><strong>{completed}/{total}</strong></div>
+      <div><Target size={16} aria-hidden="true" /><span>Accuracy</span><strong>{attempts ? `${Math.round(100 * correct / attempts)}%` : '—'}</strong><small>{correct} of {attempts} {label === 'Matched' ? 'attempts correct' : 'rated as known'}</small></div>
+      {streak !== undefined && <div><Flame size={16} aria-hidden="true" /><span>Streak</span><strong>{streak}</strong><small>Best {best}</small></div>}
+    </div>
+    <progress aria-label={label} value={completed} max={total} />
+  </div>
+}
+
+function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, onAttempt }) {
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
-  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState(null)
   const goal = round.groups.reduce((count, group) => count + group.choices.length, 0)
   const matched = Object.values(matches).reduce((count, group) => count + Object.keys(group).length, 0)
   const complete = matched === goal
@@ -56,34 +70,47 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext }) 
 
   function match(column, choice) {
     if (!selected) {
-      setMessage('Select a prompt first.')
+      setFeedback({ text: 'Select a prompt first.' })
       return
     }
     const group = matches[column] || {}
     // Equal-looking prompts can be matched in either order.
     const candidates = [selected, ...round.prompts.filter(item => item.id !== selected.id && item.prompt === selected.prompt)]
-    const prompt = candidates.find(item => !Object.hasOwn(group, item.id) && item.answers[column] === choice.value)
+    const available = candidates.filter(item => !Object.hasOwn(group, item.id) && item.answers[column])
+    if (!available.length) {
+      setFeedback({ text: 'This prompt has no remaining matches in that column.' })
+      return
+    }
+    const prompt = available.find(item => item.answers[column] === choice.value)
     if (!prompt) {
-      setMessage('Try another answer or select a different prompt.')
+      onAttempt(false)
+      setFeedback({ kind: 'incorrect', column, id: choice.id, text: 'Try again. Your prompt is still selected.' })
       return
     }
     const next = { ...matches, [column]: { ...group, [prompt.id]: choice.id } }
     setMatches(next)
     if (finishedPrompt(selected, next)) setSelected(null)
-    setMessage('Correct match.')
+    onAttempt(true)
+    setFeedback({ kind: 'correct', text: matched + 1 === goal ? 'Round complete.' : 'Correct match!' })
   }
 
   return <>
     <p>{fullPrep ? `Full prep · ${round.prompts.length} prompts.` : `Round ${number} of ${total}.`} Select a prompt, then find its match in each answer column.</p>
+    <div className="study-practice-feedback" data-feedback={feedback?.kind} role="status">
+      {feedback?.kind === 'correct' ? <Check size={18} aria-hidden="true" /> :
+        feedback?.kind === 'incorrect' ? <X size={18} aria-hidden="true" /> : <CircleHelp size={18} aria-hidden="true" />}
+      <span>{feedback?.text || (selected ? 'Matching' : 'Choose a prompt to begin.')}</span>
+      {selected && <Cell value={selected.prompt} />}
+    </div>
     <div className={fullPrep ? 'study-table-match study-table-full-prep' : 'study-table-match'}>
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
         {round.prompts.map(item => {
           const done = finishedPrompt(item, matches)
           const required = item.answers.filter(Boolean).length
           const found = item.answers.filter((answer, column) => answer && Object.hasOwn(matches[column] || {}, item.id)).length
-          return <button key={item.id} type="button" aria-pressed={selected?.id === item.id}
-            disabled={done} onClick={() => { setSelected(item); setMessage('') }}>
-            <Cell value={item.prompt} /><span>{done ? 'Matched' : `${found}/${required}`}</span>
+          return <button key={item.id} type="button" aria-pressed={selected?.id === item.id} data-result={done ? 'correct' : undefined}
+            disabled={done} onClick={() => { setSelected(item); setFeedback(null) }}>
+            <Cell value={item.prompt} /><span>{done ? <><Check size={14} aria-hidden="true" />Matched</> : `${found}/${required}`}</span>
           </button>
         })}
       </section>
@@ -92,41 +119,62 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext }) 
           const used = Object.values(matches[column] || {})
           return <section key={column} aria-labelledby={`study-table-answer-${column}`}>
             <h3 id={`study-table-answer-${column}`}><Cell value={label} /></h3>
-            {choices.map(choice => <button key={choice.id} type="button" disabled={used.includes(choice.id)}
-              onClick={() => match(column, choice)}>
-              <Cell value={choice.value} />{used.includes(choice.id) && <span>Matched</span>}
-            </button>)}
+            {choices.map(choice => {
+              const done = used.includes(choice.id)
+              const incorrect = feedback?.kind === 'incorrect' && feedback.column === column && feedback.id === choice.id
+              return <button key={choice.id} type="button" disabled={done}
+                data-result={done ? 'correct' : incorrect ? 'incorrect' : undefined} onClick={() => match(column, choice)}>
+                <Cell value={choice.value} />
+                {done && <span><Check size={14} aria-hidden="true" />Matched</span>}
+                {incorrect && <span><X size={14} aria-hidden="true" />Try again</span>}
+              </button>
+            })}
           </section>
         })}
       </div>
     </div>
-    <p role="status">{matched} of {goal} answers matched. {message}</p>
-    {complete && <div className="study-table-actions">{number === total ? <strong>{fullPrep ? 'Full prep complete.' : 'All rounds complete.'}</strong> :
-      <button type="button" onClick={onNext}>Next round</button>}</div>}
+    {complete && <div className="study-practice-finish"><Trophy size={22} aria-hidden="true" />
+      <strong>{number === total ? (fullPrep ? 'Full prep complete!' : 'Practice complete!') : 'Round complete!'}</strong>
+      {number < total && <button type="button" className="study-practice-primary" onClick={onNext}>Next round</button>}
+    </div>}
   </>
 }
 
 function Flashcards({ cards, promptLabel, answerLabels }) {
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
+  const [ratings, setRatings] = useState({})
+  const card = cards[index]
+  const rated = Object.keys(ratings).length
+  const known = Object.values(ratings).filter(Boolean).length
   function goTo(next) {
     setIndex(next)
     setRevealed(false)
   }
   return <>
-    <p role="status">Card {index + 1} of {cards.length}</p>
-    <div className="study-table-card">
+    <PracticeScore completed={rated} total={cards.length} correct={known} attempts={rated} label="Cards rated" />
+    <div className="study-table-card" data-revealed={revealed}>
+      <div className="study-practice-card-meta"><BookOpen size={17} aria-hidden="true" /><span role="status">Card {index + 1} of {cards.length}</span></div>
       <h3><Cell value={promptLabel} /></h3>
-      <p><Cell value={cards[index].prompt} /></p>
-      {revealed && cards[index].answers.map((answer, column) => answer && <div key={column}>
-        <h3><Cell value={answerLabels[column]} /></h3><p><Cell value={answer} /></p>
-      </div>)}
+      <p className="study-practice-card-prompt"><Cell value={card.prompt} /></p>
+      {revealed && <div className="study-practice-card-answers">
+        {card.answers.map((answer, column) => answer && <div key={column}>
+          <h3><Cell value={answerLabels[column]} /></h3><p><Cell value={answer} /></p>
+        </div>)}
+      </div>}
     </div>
     <div className="study-table-actions">
       <button type="button" disabled={index === 0} onClick={() => goTo(index - 1)}>Previous</button>
-      <button type="button" aria-expanded={revealed} onClick={() => setRevealed(value => !value)}>{revealed ? 'Hide answer' : 'Reveal answer'}</button>
+      <button type="button" className="study-practice-primary" aria-expanded={revealed} onClick={() => setRevealed(value => !value)}>{revealed ? 'Hide answer' : 'Reveal answer'}</button>
       <button type="button" disabled={index === cards.length - 1} onClick={() => goTo(index + 1)}>Next</button>
     </div>
+    {revealed && <div className="study-table-actions" role="group" aria-label="Rate your recall">
+      <button type="button" aria-pressed={ratings[card.id] === true} data-result={ratings[card.id] === true ? 'correct' : undefined}
+        onClick={() => setRatings(previous => ({ ...previous, [card.id]: true }))}><Check size={17} aria-hidden="true" /> I knew it</button>
+      <button type="button" aria-pressed={ratings[card.id] === false} data-result={ratings[card.id] === false ? 'incorrect' : undefined}
+        onClick={() => setRatings(previous => ({ ...previous, [card.id]: false }))}><X size={17} aria-hidden="true" /> Needs practice</button>
+    </div>}
+    {rated === cards.length && <div className="study-practice-finish"><Trophy size={22} aria-hidden="true" /><strong>Deck complete!</strong></div>}
   </>
 }
 
@@ -138,6 +186,7 @@ export default function StudyTablePractice({ onClose }) {
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
   const [round, setRound] = useState(0)
+  const [score, setScore] = useState(emptyScore)
   const [error, setError] = useState('')
   const cards = (table?.rows || []).map((row, id) => ({
     id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
@@ -195,6 +244,7 @@ export default function StudyTablePractice({ onClose }) {
     }
     setError('')
     setRound(0)
+    setScore(emptyScore)
     const count = fullPrep || !selectedCount ? cards.length : Number(selectedCount)
     setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), { count, fullPrep }))
   }
@@ -204,20 +254,31 @@ export default function StudyTablePractice({ onClose }) {
       count: session.cards.length, fullPrep: session.fullPrep, previous: session.cards,
     }))
     setRound(0)
+    setScore(emptyScore)
     setShuffleCount(count => count + 1)
+  }
+
+  function recordAttempt(correct) {
+    setScore(previous => {
+      const streak = correct ? previous.streak + 1 : 0
+      return {
+        correct: previous.correct + Number(correct), attempts: previous.attempts + 1,
+        streak, best: Math.max(previous.best, streak),
+      }
+    })
   }
 
   const promptLabel = table?.headers[columns.prompt]
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
-    <header className="study-review-header">
+    <header className="study-review-header study-practice-hero">
       <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into matching rounds or flashcards.</p></div>
-      <button type="button" onClick={onClose}>Back to Study</button>
+      <button type="button" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
     </header>
     {!table && <form className="study-form" onSubmit={load}>
       <label>Markdown or copied table<textarea autoFocus required maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
         placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
-      <button type="submit">Load table</button>
+      <button type="submit" className="study-practice-primary">Load table</button>
     </form>}
     {table && !session && <div className="study-form">
       <p>{table.rows.length} rows loaded. Choose which columns to practice.</p>
@@ -255,19 +316,23 @@ export default function StudyTablePractice({ onClose }) {
       </label>
       <p>Matching uses up to six prompts per round. Full prep uses every available row on one board.</p>
       <div className="study-table-actions">
-        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching')}>Start matching</button>
-        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching', true)}>Start full prep</button>
-        <button type="button" disabled={!columns.answers.length} onClick={() => start('flashcards')}>Start flashcards</button>
+        <button type="button" className="study-practice-primary" disabled={!columns.answers.length} onClick={() => start('matching')}>Start matching</button>
+        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching', true)}><Target size={16} aria-hidden="true" /> Start full prep</button>
+        <button type="button" disabled={!columns.answers.length} onClick={() => start('flashcards')}><Layers size={16} aria-hidden="true" /> Start flashcards</button>
         <button type="button" onClick={() => { setTable(null); setError('') }}>Edit table</button>
       </div>
     </div>}
     {session && <>
       <div className="study-table-actions">
         <button type="button" onClick={() => setSession(null)}>Change practice settings</button>
-        <button type="button" onClick={randomize}>Randomize and restart</button>
+        <button type="button" onClick={randomize}><Shuffle size={16} aria-hidden="true" /> Randomize and restart</button>
       </div>
-      {session.mode === 'matching' ? <MatchingRound key={`${shuffleCount}-${round}`} round={session.rounds[round]} number={round + 1}
-        total={session.rounds.length} fullPrep={session.fullPrep} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} /> :
+      {session.mode === 'matching' ? <>
+        <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
+          label="Matched" {...score} />
+        <MatchingRound key={`${shuffleCount}-${round}`} round={session.rounds[round]} number={round + 1}
+        total={session.rounds.length} fullPrep={session.fullPrep} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} onAttempt={recordAttempt} />
+      </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
     {error && <p role="alert">{error}</p>}
