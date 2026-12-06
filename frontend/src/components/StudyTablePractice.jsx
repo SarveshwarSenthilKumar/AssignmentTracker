@@ -38,6 +38,19 @@ function OrderButtons({ index, count, label, onMove }) {
   </div>
 }
 
+function LayoutControls({ layout, onChange, matching = true }) {
+  return <>
+    <label><input type="checkbox" checked={layout.shufflePrompts}
+      onChange={event => onChange('shufflePrompts', event.target.checked)} />{matching ? 'Shuffle prompts and flashcards' : 'Shuffle flashcards'}</label>
+    {matching && <>
+      <label><input type="checkbox" checked={layout.shuffleAnswers}
+        onChange={event => onChange('shuffleAnswers', event.target.checked)} />Shuffle choices within each answer column</label>
+      <label><input type="checkbox" checked={layout.promptsOnRight}
+        onChange={event => onChange('promptsOnRight', event.target.checked)} />Place prompts on the right</label>
+    </>}
+  </>
+}
+
 function makeSession(cards, mode, answerLabels, layout, { count = cards.length, previous = [] } = {}) {
   const shuffled = layout.shufflePrompts ? shuffle(cards) : cards
   if (layout.shufflePrompts && shuffled.length > 1 && previous.length === count &&
@@ -71,7 +84,7 @@ function PracticeScore({ completed, total, correct, attempts, streak, best, labe
   </div>
 }
 
-function MatchConnections({ boardRef, matches, prompts, groups, arranging }) {
+function MatchConnections({ boardRef, matches, prompts, groups, arranging, promptsOnRight }) {
   const [lines, setLines] = useState([])
 
   useLayoutEffect(() => {
@@ -105,7 +118,7 @@ function MatchConnections({ boardRef, matches, prompts, groups, arranging }) {
     observer.observe(board)
     board.querySelectorAll('section').forEach(section => observer.observe(section))
     return () => observer.disconnect()
-  }, [boardRef, matches, prompts, groups, arranging])
+  }, [boardRef, matches, prompts, groups, arranging, promptsOnRight])
 
   return <svg className="study-match-connections" aria-hidden="true" focusable="false">
     {lines.map(({ key, x1, y1, x2, y2, middle, hue }) => (
@@ -118,10 +131,8 @@ function MatchConnections({ boardRef, matches, prompts, groups, arranging }) {
   </svg>
 }
 
-function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptLabel, promptsOnRight, onAttempt }) {
+function MatchingBoard({ prompts, groups, promptLabel, promptsOnRight, onAttempt, onMove }) {
   const boardRef = useRef(null)
-  const [prompts, setPrompts] = useState(initialPrompts)
-  const [groups, setGroups] = useState(initialGroups)
   const [arranging, setArranging] = useState(false)
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
@@ -171,7 +182,8 @@ function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptL
     </button>
     {arranging && <p>Use the arrows to move a choice up or down. Your matches stay connected.</p>}
     <div className="study-table-match" data-prompts-right={promptsOnRight} ref={boardRef}>
-      <MatchConnections boardRef={boardRef} matches={matches} prompts={prompts} groups={groups} arranging={arranging} />
+      <MatchConnections boardRef={boardRef} matches={matches} prompts={prompts} groups={groups}
+        arranging={arranging} promptsOnRight={promptsOnRight} />
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
         {prompts.map((item, index) => {
           const done = finishedPrompt(item, matches)
@@ -184,7 +196,7 @@ function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptL
             <Cell value={item.prompt} /><span>{done ? <><Check size={14} aria-hidden="true" />Matched</> : `${found}/${required}`}</span>
           </button>
           {arranging && <OrderButtons index={index} count={prompts.length} label={`prompt ${index + 1}`}
-            onMove={offset => setPrompts(previous => moveChoice(previous, index, offset))} />}
+            onMove={offset => onMove(null, index, offset)} />}
           </div>
         })}
       </section>
@@ -204,8 +216,7 @@ function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptL
                 {incorrect && <span><X size={14} aria-hidden="true" />Try again</span>}
               </button>
               {arranging && <OrderButtons index={index} count={choices.length} label={`answer ${index + 1} in column ${column + 1}`}
-                onMove={offset => setGroups(previous => previous.map(group => group.column === column
-                  ? { ...group, choices: moveChoice(group.choices, index, offset) } : group))} />}
+                onMove={offset => onMove(column, index, offset)} />}
               </div>
             })}
           </section>
@@ -219,14 +230,15 @@ function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptL
 }
 
 function Flashcards({ cards, promptLabel, answerLabels }) {
-  const [index, setIndex] = useState(0)
+  const [activeId, setActiveId] = useState(cards[0].id)
   const [revealed, setRevealed] = useState(false)
   const [ratings, setRatings] = useState({})
+  const index = cards.findIndex(card => card.id === activeId)
   const card = cards[index]
   const rated = Object.keys(ratings).length
   const known = Object.values(ratings).filter(Boolean).length
   function goTo(next) {
-    setIndex(next)
+    setActiveId(cards[next].id)
     setRevealed(false)
   }
   return <>
@@ -442,11 +454,37 @@ export default function StudyTablePractice({ token, onClose }) {
   }
 
   function randomize() {
-    setSession(makeSession(cards, session.mode, session.answerLabels, layout, {
+    const next = makeSession(cards, session.mode, session.answerLabels, layout, {
       count: session.cards.length, previous: session.cards,
-    }))
+    })
+    const order = new Map(session.groups.map((group, index) => [group.column, index]))
+    const position = group => order.get(group.column) ?? order.size + group.column
+    next.groups.sort((a, b) => position(a) - position(b))
+    setSession(next)
     setScore(emptyScore)
     setShuffleCount(count => count + 1)
+  }
+
+  function changeLayout(field, value) {
+    setLayout(previous => ({ ...previous, [field]: value }))
+    if (!session) return
+    if (field === 'shufflePrompts') {
+      const ordered = value ? shuffle(session.cards) : [...session.cards].sort((a, b) => a.id - b.id)
+      setSession({ ...session, cards: ordered })
+    }
+    if (field === 'shuffleAnswers') {
+      const groups = session.groups.map(group => ({
+        ...group, choices: value ? shuffle(group.choices) : [...group.choices].sort((a, b) => a.id - b.id),
+      }))
+      setSession({ ...session, groups })
+    }
+  }
+
+  function moveBoardChoice(column, index, offset) {
+    setSession(previous => column === null
+      ? { ...previous, cards: moveChoice(previous.cards, index, offset) }
+      : { ...previous, groups: previous.groups.map(group => group.column === column
+        ? { ...group, choices: moveChoice(group.choices, index, offset) } : group) })
   }
 
   function recordAttempt(correct) {
@@ -527,12 +565,7 @@ export default function StudyTablePractice({ token, onClose }) {
       </fieldset>
       <fieldset className="study-table-answer-options">
         <legend>Shuffle and layout</legend>
-        <label><input type="checkbox" checked={layout.shufflePrompts}
-          onChange={event => setLayout({ ...layout, shufflePrompts: event.target.checked })} />Shuffle prompts and flashcards</label>
-        <label><input type="checkbox" checked={layout.shuffleAnswers}
-          onChange={event => setLayout({ ...layout, shuffleAnswers: event.target.checked })} />Shuffle choices within each answer column</label>
-        <label><input type="checkbox" checked={layout.promptsOnRight}
-          onChange={event => setLayout({ ...layout, promptsOnRight: event.target.checked })} />Place prompts on the right</label>
+        <LayoutControls layout={layout} onChange={changeLayout} />
         {columns.answers.length > 1 && <div className="study-practice-column-order">
           <p>Answer column order</p>
           {columns.answers.map((column, index) => <div key={column}>
@@ -582,16 +615,28 @@ export default function StudyTablePractice({ token, onClose }) {
     </div>}
     {session && <>
       <div className="study-table-actions">
-        <button type="button" onClick={() => setSession(null)}>Change practice settings</button>
+        <button type="button" onClick={() => setSession(null)}>Change rows or mode</button>
         <button type="button" onClick={randomize}><Shuffle size={16} aria-hidden="true" />
           {layout.shufflePrompts || (session.mode === 'matching' && layout.shuffleAnswers) ? 'Randomize and restart' : 'Restart practice'}
         </button>
       </div>
+      <details className="study-table-answer-options study-practice-live-settings">
+        <summary>Practice settings</summary>
+        <LayoutControls layout={layout} onChange={changeLayout} matching={session.mode === 'matching'} />
+        {session.groups.length > 1 && <div className="study-practice-column-order">
+          <p>Answer column order on this board</p>
+          {session.groups.map((group, index) => <div key={group.column}>
+            <Cell value={group.label} />
+            <OrderButtons index={index} count={session.groups.length} label={`answer column ${index + 1}`}
+              onMove={offset => setSession(previous => ({ ...previous, groups: moveChoice(previous.groups, index, offset) }))} />
+          </div>)}
+        </div>}
+      </details>
       {session.mode === 'matching' ? <>
         <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
           label="Matched" {...score} />
         <MatchingBoard key={shuffleCount} prompts={session.cards} groups={session.groups} promptsOnRight={layout.promptsOnRight}
-          promptLabel={promptLabel} onAttempt={recordAttempt} />
+          promptLabel={promptLabel} onAttempt={recordAttempt} onMove={moveBoardChoice} />
       </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
