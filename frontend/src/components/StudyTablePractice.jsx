@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trophy, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
@@ -188,6 +188,7 @@ export default function StudyTablePractice({ onClose }) {
   const [round, setRound] = useState(0)
   const [score, setScore] = useState(emptyScore)
   const [error, setError] = useState('')
+  const [editRows, setEditRows] = useState(false)
   const cards = (table?.rows || []).map((row, id) => ({
     id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
   })).filter(card => card.prompt && card.answers.some(Boolean))
@@ -199,6 +200,7 @@ export default function StudyTablePractice({ onClose }) {
       setTable(parsePracticeTable(source))
       setColumns({ prompt: 0, answers: [1] })
       setPracticeCount('')
+      setEditRows(false)
       setError('')
     } catch (failure) { setError(failure.message) }
   }
@@ -230,6 +232,16 @@ export default function StudyTablePractice({ onClose }) {
         ? previous.answers.filter(value => value !== column)
         : [...previous.answers, column].sort((a, b) => a - b),
     }))
+    setError('')
+  }
+
+  function removeCell(rowIndex, column) {
+    const rows = column === columns.prompt
+      ? table.rows.filter((_, index) => index !== rowIndex)
+      : table.rows.map((row, index) => index === rowIndex ? row.map((value, cell) => cell === column ? '' : value) : row)
+    setTable({ ...table, rows })
+    const lines = [table.headers, table.headers.map(() => '---'), ...rows]
+    setSource(lines.map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n'))
     setError('')
   }
 
@@ -306,6 +318,27 @@ export default function StudyTablePractice({ onClose }) {
           <Cell value={header} />
         </label>)}
       </fieldset>
+      <details open={editRows} onToggle={event => setEditRows(event.currentTarget.open)} className="study-table-edit-rows">
+        <summary>Delete questions or answers</summary>
+        {editRows && <div className="study-table-preview">
+          <table>
+            <caption>Deleting a question removes its row. Deleting an answer clears just that cell.</caption>
+            <thead><tr>{table.headers.map((header, index) => <th scope="col" key={index}><Cell value={header} /></th>)}</tr></thead>
+            <tbody>{table.rows.map((row, index) => <tr key={index}>{row.map((value, column) => {
+              const question = column === columns.prompt
+              return <td key={column}>
+                {value && <Cell value={value} />}
+                {(value || question) && <button type="button"
+                  aria-label={question ? `Delete question in row ${index + 1}` : `Delete answer in row ${index + 1}, column ${column + 1}`}
+                  onClick={() => removeCell(index, column)}>
+                  <Trash2 size={14} aria-hidden="true" />{question ? 'Delete question' : 'Delete answer'}
+                </button>}
+              </td>
+            })}</tr>)}</tbody>
+          </table>
+          {!table.rows.length && <p>No rows remain. Use Edit table to add or paste more rows.</p>}
+        </div>}
+      </details>
       <label>Rows to practice
         <select value={selectedCount} disabled={!cards.length} onChange={event => setPracticeCount(event.target.value)}>
           <option value="">{cards.length ? `All available rows (${cards.length})` : 'No available rows'}</option>
@@ -316,9 +349,9 @@ export default function StudyTablePractice({ onClose }) {
       </label>
       <p>Matching uses up to six prompts per round. Full prep uses every available row on one board.</p>
       <div className="study-table-actions">
-        <button type="button" className="study-practice-primary" disabled={!columns.answers.length} onClick={() => start('matching')}>Start matching</button>
-        <button type="button" disabled={!columns.answers.length} onClick={() => start('matching', true)}><Target size={16} aria-hidden="true" /> Start full prep</button>
-        <button type="button" disabled={!columns.answers.length} onClick={() => start('flashcards')}><Layers size={16} aria-hidden="true" /> Start flashcards</button>
+        <button type="button" className="study-practice-primary" disabled={!cards.length} onClick={() => start('matching')}>Start matching</button>
+        <button type="button" disabled={!cards.length} onClick={() => start('matching', true)}><Target size={16} aria-hidden="true" /> Start full prep</button>
+        <button type="button" disabled={!cards.length} onClick={() => start('flashcards')}><Layers size={16} aria-hidden="true" /> Start flashcards</button>
         <button type="button" onClick={() => { setTable(null); setError('') }}>Edit table</button>
       </div>
     </div>}

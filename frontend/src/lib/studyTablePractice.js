@@ -47,7 +47,7 @@ export function parsePracticeTable(input) {
   if (headers.length < 2 || headers.length > 8 || headers.some(header => !header)) {
     throw new Error('Paste a Markdown table or tab-separated cells with 2–8 named columns.')
   }
-  if (rows.length < 2 || rows.length > 48) throw new Error('Use a table with 2–48 practice rows.')
+  if (!rows.length || rows.length > 48) throw new Error('Use a table with 1–48 practice rows.')
   if (rows.some(row => row.length !== headers.length)) {
     throw new Error('Every row needs one cell per column. Escape a pipe inside a cell with a backslash.')
   }

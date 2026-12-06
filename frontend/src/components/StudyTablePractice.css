@@ -128,6 +128,10 @@
 .study-table-preview table { width: 100%; border-collapse: collapse; text-align: start; }
 .study-table-preview caption { text-align: start; color: var(--text-secondary); }
 .study-table-preview :is(th, td) { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: start; }
+.study-table-edit-rows { margin-block: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.study-table-edit-rows summary { cursor: pointer; font-weight: 650; }
+.study-table-edit-rows td { vertical-align: top; }
+.study-table-edit-rows td button { margin-block: 5px; padding: 6px 8px; font-size: .8rem; white-space: nowrap; }
 @media (max-width: 540px) {
   .study-table-match:has(.study-table-answer-groups > section + section) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .study-table-match button { display: grid; justify-content: stretch; gap: 3px; }
