@@ -3,6 +3,7 @@ import CopyTextButton from './CopyTextButton'
 import StudyTopicChecklist from './StudyTopicChecklist'
 import { PaginationControls, useListPagination } from './ListPagination'
 import StudyAIPractice from './StudyAIPractice'
+import StudyTablePractice from './StudyTablePractice'
 import { StudySourceLinks, StudySourcePicker, studyPdfs } from './StudySources'
 import { workspaceNotes } from '../lib/studySources'
 import StudyReviewQueue, { isReviewDue, reviewTime } from './StudyReviewQueue'
@@ -17,6 +18,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   const noteSources = useMemo(() => workspaceNotes(workspaceLibrary), [workspaceLibrary])
   const [reviewOpen, setReviewOpen] = useState(false)
   const [practiceOpen, setPracticeOpen] = useState(false)
+  const [tablePracticeOpen, setTablePracticeOpen] = useState(false)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -89,7 +91,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
       if (!id) { focusedItem.current = null; setFocusItemId(null); return }
       if (focusedItem.current === id || !items.some(item => item._id === id)) return
       focusedItem.current = id
-      setReviewOpen(false); setPracticeOpen(false); setQuery(''); setFilter('all'); setSubject('')
+      setReviewOpen(false); setPracticeOpen(false); setTablePracticeOpen(false); setQuery(''); setFilter('all'); setSubject('')
       setFocusItemId(id)
     }
     focus()
@@ -113,6 +115,9 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
     setFocusItemId(null)
   }, [focusItemId])
   const due = items.filter(item => isReviewDue(item, now)).length
+  if (tablePracticeOpen) return <div className="study-page">
+    <StudyTablePractice onClose={() => setTablePracticeOpen(false)} />
+  </div>
   if (practiceOpen) return <div className="study-page">
     <StudyAIPractice token={token} items={items} documents={pdfSources} notes={noteSources} onClose={() => setPracticeOpen(false)}/>
   </div>
@@ -123,7 +128,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   </div>
   return <section className="study-page"><div className="study-banner"><div><Star size={22}/><h2>{questionsOnly?'Question bank':'Question bank & study collection'}</h2><p>{collection.filter(needsReview).length} to review · {collection.filter(item=>item.studied).length} studied</p></div><div className="study-review-entry"><button type="button" disabled={loading||busy||generating||!!draft} onClick={() => {
     setNow(Date.now()); setReviewOpen(true)
-  }}>Review queue · {due} due</button><button data-ai-feature type="button" disabled={loading||busy||generating||!!draft} onClick={() => setPracticeOpen(true)}>AI practice</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
+  }}>Review queue · {due} due</button><button type="button" disabled={busy||generating||!!draft} onClick={() => setTablePracticeOpen(true)}>Practice from a table</button><button data-ai-feature type="button" disabled={loading||busy||generating||!!draft} onClick={() => setPracticeOpen(true)}>AI practice</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
     {!questionsOnly && <StudyTopicChecklist token={token} loading={loading} onToggle={toggleStudied} busy={busy || generating} topics={items.filter(item => item.kind === 'topic')}
       onSaved={topic => setItems(previous => previous.some(item => item._id === topic._id)
         ? previous.map(item => item._id === topic._id ? topic : item)
