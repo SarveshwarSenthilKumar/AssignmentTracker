@@ -221,15 +221,21 @@ export default function StudyTablePractice({ token, onClose }) {
     return () => request.abort()
   }, [token])
 
-  function load(event) {
+  async function load(event) {
     event.preventDefault()
+    if (saveLock.current || libraryLoading) return
     try {
-      setTable(parsePracticeTable(source))
-      setColumns({ prompt: 0, answers: [1] })
+      const imported = parsePracticeTable(source)
+      const defaults = { prompt: 0, answers: [1] }
+      const name = title.trim() || imported.headers.slice(0, 3)
+        .map(header => header.replace(/\s+\\{1,2}\([\s\S]*$/, ''))
+        .join(' / ').slice(0, 120).trim() || 'Study table'
+      setTable(imported)
+      setTitle(name)
+      setColumns(defaults)
       setPracticeCount('')
       setEditRows(false)
-      setError('')
-      setNotice('')
+      await persistTable({ ...imported, title: name, ...defaults, practiceCount: 0 }, savedTable)
     } catch (failure) { setError(failure.message) }
   }
 
@@ -295,26 +301,29 @@ export default function StudyTablePractice({ token, onClose }) {
     setNotice('')
   }
 
-  async function saveTable(event) {
+  function saveTable(event) {
     event.preventDefault()
-    if (saveLock.current || !title.trim() || !table.rows.length) return
+    if (!title.trim() || !table.rows.length) return
+    return persistTable({ ...table, title, ...columns, practiceCount: Number(selectedCount) }, savedTable)
+  }
+
+  async function persistTable(data, existing) {
+    if (saveLock.current) return
     saveLock.current = true
     setSaving(true)
     setError('')
     setNotice('')
     try {
-      const item = await studyRequest(token, savedTable ? `/tables/${savedTable._id}` : '/tables', {
-        method: savedTable ? 'PUT' : 'POST',
-        body: JSON.stringify({
-          ...table, title, ...columns, practiceCount: Number(selectedCount), revision: savedTable?.revision,
-        }),
+      const item = await studyRequest(token, existing ? `/tables/${existing._id}` : '/tables', {
+        method: existing ? 'PUT' : 'POST',
+        body: JSON.stringify({ ...data, revision: existing?.revision }),
       })
       setSavedTables(previous => [item, ...previous.filter(entry => entry._id !== item._id)])
       setSavedTable(item)
       setTitle(item.title)
       setNotice('Table saved to your account.')
     } catch (failure) {
-      setError(failure.message)
+      setError(`The table is loaded but could not be saved. ${failure.message}`)
     } finally {
       saveLock.current = false
       setSaving(false)
@@ -380,6 +389,8 @@ export default function StudyTablePractice({ token, onClose }) {
       <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into matching rounds or flashcards.</p></div>
       <button type="button" disabled={saving} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
     </header>
+    {notice && <p role="status">{notice}</p>}
+    {error && <p role="alert">{error}</p>}
     {!table && <>
       {!savedTable && <section className="study-form study-saved-tables" aria-labelledby="study-saved-title">
         <h3 id="study-saved-title">Saved tables</h3>
@@ -393,12 +404,12 @@ export default function StudyTablePractice({ token, onClose }) {
               </button>
             </div>
           </li>)}
-        </ul> : <p>Save an imported table to practice it again later.</p>}
+        </ul> : <p>Imported tables are saved here automatically.</p>}
       </section>}
       <form className="study-form" onSubmit={load}>
         <label>Markdown or copied table<textarea autoFocus required disabled={saving} maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
           placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
-        <button type="submit" disabled={saving} className="study-practice-primary">Load table</button>
+        <button type="submit" disabled={saving || libraryLoading} className="study-practice-primary">Load table</button>
         {savedTable && <button type="button" onClick={backToLibrary}>Back to saved tables</button>}
       </form>
     </>}
@@ -488,7 +499,5 @@ export default function StudyTablePractice({ token, onClose }) {
       </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
   </section>
 }
