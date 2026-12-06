@@ -697,7 +697,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   },[zenMode])
   useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-visibility',JSON.stringify(editorVisibility))}catch{}},[editorVisibility])
   const [showHistory,setShowHistory]=useState(false)
-  const [shareCredential]=useState(()=>{if(token)return token;try{return localStorage.getItem('sessionId')}catch{return null}})
+  const [shareCredential]=useState(()=>{if(demoRequest)return null;if(token)return token;try{return localStorage.getItem('sessionId')}catch{return null}})
   const [bookView,setBookView]=useState(false)
   useEffect(() => {
     const key = event => {
@@ -1129,7 +1129,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
 
         dirtyRef.current = true
         setSaveStatus('error')
-        if (shareToken) setActionError(err.message)
+        if (shareToken || demoRequest) setActionError(err.message)
         if (liveEnabled) setLiveStatus(err.message)
         return false
       } finally {

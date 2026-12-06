@@ -17,7 +17,24 @@ function indicesFor(range, count, maximum) {
   return indices
 }
 
-export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = pageLimit } = {}) {
+export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = pageLimit, limits } = {}) {
+  function checkPdfSize(data) {
+    if (limits && !limits.pdfFits(data)) {
+      throw new Error('Guest PDFs can be up to 10 MB, including after adding pages.')
+    }
+  }
+
+  function checkPageSizes(document) {
+    if (!limits) return
+    for (const page of document.getPages()) {
+      const { width, height } = page.getSize()
+      if (!Number.isFinite(width) || !Number.isFinite(height) ||
+          width <= 0 || height <= 0 || width > limits.pageDimension || height > limits.pageDimension) {
+        throw new Error(`Guest PDF pages must be no larger than ${limits.pageDimension} points on either side.`)
+      }
+    }
+  }
+
   let pdf
   let initialDocument = sourceDocument
   if (!initialDocument?.pdfData) {
@@ -26,8 +43,10 @@ export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = p
     initialDocument = { ...sourceDocument, name: sourceDocument?.name || 'Blank page.pdf',
       originalName: sourceDocument?.name || 'Blank page.pdf', pdfData: await pdf.saveAsBase64(), annotations: [] }
   } else {
+    checkPdfSize(initialDocument.pdfData)
     pdf = await PDFDocument.load(initialDocument.pdfData)
     if (pdf.getPageCount() > maximum) throw new Error(`Choose a PDF with up to ${maximum} pages.`)
+    checkPageSizes(pdf)
   }
   let pdfData = initialDocument.pdfData
   let savedAnnotations = initialDocument.annotations || []
@@ -35,12 +54,17 @@ export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = p
 
   async function request(path, { method, body, snapshot } = {}) {
     if (method === 'PUT' && path.endsWith('/annotations')) {
+      limits?.checkAnnotations(snapshot)
       await onChange?.({ ...getDocument(), annotations:snapshot })
       savedAnnotations = snapshot
       return Response.json({})
     }
     try {
+      if (limits && body?.length > limits.pdfBase64 + limits.annotationBytes + 4096) {
+        throw new Error('The guest PDF operation exceeds the size limit.')
+      }
       const payload = JSON.parse(body || '{}')
+      limits?.checkAnnotations(payload.annotations || [])
       const source = await PDFDocument.load(pdfData)
       const count = source.getPageCount()
       let annotations = payload.annotations || []
@@ -55,6 +79,7 @@ export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = p
       } else if (method === 'POST' && path.endsWith('/pages')) {
         const { position, currentPage, mode, range = '', sources = [] } = payload
         if (!Number.isInteger(position) || position < 0 || position > count) throw new Error('Choose a valid position.')
+        if (!Number.isInteger(currentPage) || currentPage < 1 || currentPage > count) throw new Error('Choose a valid source page.')
         firstInsertedPage = position + 1
         if (mode === 'reorder') {
           const order = source.getPageIndices()
@@ -73,8 +98,15 @@ export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = p
           } else if (mode === 'duplicate') {
             added = await source.copyPages(source, [currentPage - 1])
           } else if (mode === 'files') {
+            if (limits && (typeof range !== 'string' || range.length > 512)) throw new Error('The page range is too long.')
+            if (limits && (!Array.isArray(sources) || sources.length > maximum ||
+                sources.reduce((size, data) => size + (typeof data === 'string' ? data.length : Infinity), 0) > limits.pdfBase64)) {
+              throw new Error(`Choose up to ${maximum} PDFs totaling no more than 10 MB.`)
+            }
             for (const bytes of sources) {
               const incoming = await PDFDocument.load(bytes)
+              if (limits && incoming.getPageCount() > maximum) throw new Error(`Choose source PDFs with up to ${maximum} pages each.`)
+              checkPageSizes(incoming)
               const indices = indicesFor(range, incoming.getPageCount(), maximum)
               if (count + added.length + indices.length > maximum) throw new Error(`This editor supports up to ${maximum} pages.`)
               added.push(...await source.copyPages(incoming, indices))
@@ -94,7 +126,10 @@ export async function createLocalPdfDemo({ sourceDocument, onChange, maximum = p
       } else {
         throw new Error('This action requires a signed-in workspace.')
       }
+      checkPageSizes(pdf)
+      limits?.checkAnnotations(annotations)
       const nextData = await pdf.saveAsBase64()
+      checkPdfSize(nextData)
       await onChange?.({ ...getDocument(), pdfData:nextData, annotations })
       pdfData = nextData
       savedAnnotations = annotations

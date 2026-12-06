@@ -4,6 +4,18 @@ const legacyExpiryKey = 'assignmenttracker:guest-legacy-expires-at'
 const expiryChanged = 'assignmenttracker:guest-expiry-changed'
 const retention = 24 * 60 * 60 * 1000
 const empty = { tasks:[], events:[], topics:[], notes:'', jobs:[] }
+const MiB = 1024 * 1024
+export const guestLimits = Object.freeze({
+  documents: 5, pdfBytes: 10 * MiB, pages: 40, annotations: 1000, annotationBytes: 2 * MiB,
+  itemsPerList: 100, notes: 60000, workspaceBytes: 512 * 1024, wallBytes: 4 * MiB,
+})
+const jsonBytes = value => new Blob([JSON.stringify(value)]).size
+export const guestPdfBase64Limit = Math.ceil(guestLimits.pdfBytes / 3) * 4
+export function guestPdfFits(data) {
+  if (typeof data !== 'string' || !data.length || data.length > guestPdfBase64Limit) return false
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0
+  return data.length * 3 / 4 - padding <= guestLimits.pdfBytes
+}
 let opening
 
 export function guestExpiry() {
@@ -37,7 +49,20 @@ export function readGuestWorkspace() {
 
 export function saveGuestWorkspace(state, expiresAt) {
   requireActiveWorkspace(expiresAt)
-  localStorage.setItem(key, JSON.stringify(state))
+  const serialized = serializeGuestWorkspace(state)
+  try { localStorage.setItem(key, serialized) }
+  catch { throw new Error('Browser storage is full or unavailable.') }
+}
+
+export function serializeGuestWorkspace(state) {
+  for (const list of ['tasks', 'events', 'topics', 'jobs']) {
+    if (state[list].length > guestLimits.itemsPerList) throw new Error(`Guest mode allows up to ${guestLimits.itemsPerList} items in each list.`)
+  }
+  const serialized = JSON.stringify(state)
+  if (state.notes.length > guestLimits.notes || new Blob([serialized]).size > guestLimits.workspaceBytes) {
+    throw new Error('Guest workspace storage is full. Remove some content to continue.')
+  }
+  return serialized
 }
 
 function requireActiveWorkspace(expiresAt) {
@@ -123,12 +148,55 @@ async function operate(mode, action) {
 
 export async function readGuestFile(id) {
   const file = await operate('readonly', store => store.get(id))
-  return file && fileExpiry(file) > Date.now() ? file : undefined
+  if (!file) return undefined
+  const expiresAt = fileExpiry(file)
+  return expiresAt > Date.now() ? { ...file, expiresAt } : undefined
 }
-export const saveGuestFile = (file, expiresAt) => operate('readwrite', store => {
+export function checkGuestAnnotations(annotations) {
+  if (!Array.isArray(annotations) || annotations.length > guestLimits.annotations || jsonBytes(annotations) > guestLimits.annotationBytes) {
+    throw new Error('Guest PDFs allow up to 1,000 annotations and 2 MB of annotation data.')
+  }
+}
+
+export async function saveGuestFile(file, expiresAt) {
   requireActiveWorkspace(expiresAt)
-  return store.put({ ...file, expiresAt })
-})
+  if (file.kind === 'wall' && file.id === 'guest-wall') {
+    if (jsonBytes(file) > guestLimits.wallBytes) throw new Error('Guest Detective Walls can store up to 4 MB. Remove content or export a backup.')
+    return operate('readwrite', store => {
+      requireActiveWorkspace(expiresAt)
+      return store.put({ ...file, expiresAt })
+    })
+  }
+  if (file.kind !== 'pdf' || file.id === 'guest-wall') throw new Error('Unsupported guest file.')
+  if (!guestPdfFits(file.pdfData)) {
+    throw new Error('Guest PDFs can be up to 10 MB, including after adding pages.')
+  }
+  checkGuestAnnotations(file.annotations)
+  if (jsonBytes({ ...file, pdfData: '', annotations: [] }) > 4096) throw new Error('Guest PDF details exceed the storage limit.')
+
+  const db = await database()
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('files', 'readwrite')
+    const store = transaction.objectStore('files')
+    const keys = store.getAllKeys()
+    let failure
+    keys.onsuccess = () => {
+      try {
+        requireActiveWorkspace(expiresAt)
+        const ids = keys.result.filter(id => id !== 'guest-wall')
+        if (!ids.includes(file.id) && ids.length >= guestLimits.documents) {
+          throw new Error(`Guest mode allows ${guestLimits.documents} PDFs, including Trash. Permanently delete one to make room.`)
+        }
+        store.put({ ...file, expiresAt })
+      } catch (error) {
+        failure = error
+        transaction.abort()
+      }
+    }
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(failure || transaction.error || new Error('Could not save the guest PDF.'))
+  })
+}
 export const deleteGuestFile = id => operate('readwrite', store => store.delete(id))
 export async function listGuestFiles() {
   await purgeExpiredGuestData()
@@ -139,6 +207,8 @@ export function guestFileSummary({ id, name, originalName, starred, iconColor, c
 }
 
 export async function updateGuestFiles(ids, patch) {
+  if (!Array.isArray(ids) || ids.length > 100) throw new Error('Select up to 100 documents at a time.')
+  if (jsonBytes(patch) > 1024) throw new Error('Guest PDF details are too long.')
   const db = await database()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('files', 'readwrite')

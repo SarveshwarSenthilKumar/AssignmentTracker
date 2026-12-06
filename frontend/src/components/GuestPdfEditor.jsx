@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import PDFEditor from './PDFEditor'
 import LoadingStatus from './LoadingStatus'
 import { createLocalPdfDemo } from '../lib/localPdfDemo'
-import { saveGuestFile } from '../lib/guestWorkspace'
+import { checkGuestAnnotations, guestLimits, guestPdfBase64Limit, guestPdfFits, saveGuestFile } from '../lib/guestWorkspace'
+
+const pdfLimits = {
+  pdfBase64:guestPdfBase64Limit,
+  pdfFits:guestPdfFits,
+  annotationBytes:guestLimits.annotationBytes,
+  pageDimension:3000,
+  checkAnnotations:checkGuestAnnotations,
+}
 
 export default function GuestPdfEditor({ file, expiresAt, onClose, onSaved }) {
   const [editor, setEditor] = useState(null)
@@ -16,16 +24,16 @@ export default function GuestPdfEditor({ file, expiresAt, onClose, onSaved }) {
       try {
         await saveGuestFile(saved, expiresAt)
         if (active) onSaved(saved)
-      } catch {
-        if (active) setError('Browser storage is unavailable. Download a copy before closing the editor.')
-        throw new Error('Could not save on this device. Download a copy before closing.')
+      } catch (failure) {
+        throw new Error(failure.message || 'Could not save on this device. Download a copy before closing.')
       }
     }
-    createLocalPdfDemo({ sourceDocument:current, onChange:save, maximum:80 }).then(result => {
+    createLocalPdfDemo({ sourceDocument:current, onChange:save, maximum:guestLimits.pages, limits:pdfLimits }).then(async result => {
       if (!active) return
       const initialDocument = result.getDocument()
+      if (!current.pdfData || !current.expiresAt) await save(initialDocument)
+      if (!active) return
       setEditor({ ...result, initialDocument })
-      void save(initialDocument).catch(() => {})
     }).catch(failure => {
       if (active) setError(failure.message || 'Could not open the PDF.')
     })

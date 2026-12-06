@@ -8,7 +8,7 @@ import { defaultWorkspace } from '../lib/workspace'
 import './CalendarPage.css'
 import { calendarDay, calendarItems, dayLabel, shiftMonth } from '../lib/calendar'
 import { blobBase64, downloadBlob } from '../lib/documentFormats'
-import { guestExpiry, guestExpiryKey, guestFileSummary, guestLibraryRequest, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace, startGuestWorkspace } from '../lib/guestWorkspace'
+import { guestExpiry, guestExpiryKey, guestFileSummary, guestLibraryRequest, guestLimits, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace, serializeGuestWorkspace, startGuestWorkspace } from '../lib/guestWorkspace'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import './DocumentLibrary.css'
 import './GuestWorkspace.css'
@@ -232,13 +232,22 @@ function GuestWorkspaceContent({ hash, expiresAt, expired }) {
     const saved = readGuestWorkspace()
     return { ...saved, layout:saved.layout || defaultWorkspace() }
   })
-  const currentLayout = useRef(workspace.layout)
+  const currentWorkspace = useRef(workspace)
+  function changeWorkspace(updater) {
+    try {
+      const next = updater(currentWorkspace.current)
+      if (next === currentWorkspace.current) return
+      serializeGuestWorkspace(next)
+      currentWorkspace.current = next
+      setWorkspace(next)
+      setError('')
+    } catch (failure) { setError(failure.message) }
+  }
   function changeLocalLayout(updater) {
-    const previous = currentLayout.current
-    const next = updater(previous)
-    if (!next || next === previous) return
-    currentLayout.current = next
-    setWorkspace(value => ({ ...value, layout:next }))
+    changeWorkspace(value => {
+      const layout = updater(value.layout)
+      return layout && layout !== value.layout ? { ...value, layout } : value
+    })
   }
   const requested = hash?.split('/')[2]
   const view = Object.hasOwn(views,requested) ? requested : 'home'
@@ -275,7 +284,7 @@ function GuestWorkspaceContent({ hash, expiresAt, expired }) {
 
   useEffect(() => {
     try { saveGuestWorkspace(workspace, expiresAt); setStorageError('') }
-    catch { setStorageError('Browser storage is full or unavailable. Export your guest data before leaving.') }
+    catch (failure) { setStorageError(failure.message + ' Export your guest data before leaving.') }
   }, [workspace, expiresAt])
 
   useEffect(() => {
@@ -289,10 +298,10 @@ function GuestWorkspaceContent({ hash, expiresAt, expired }) {
   const listActions = key => ({
     add: item => {
       const id = makeId()
-      setWorkspace(previous => ({ ...previous, [key]:[...previous[key], { ...item, id }] }))
+      changeWorkspace(previous => ({ ...previous, [key]:[...previous[key], { ...item, id }] }))
     },
-    patch: (id, fields) => setWorkspace(previous => ({ ...previous, [key]:previous[key].map(item => item.id === id ? { ...item, ...fields } : item) })),
-    remove: id => setWorkspace(previous => ({ ...previous, [key]:previous[key].filter(item => item.id !== id) })),
+    patch: (id, fields) => changeWorkspace(previous => ({ ...previous, [key]:previous[key].map(item => item.id === id ? { ...item, ...fields } : item) })),
+    remove: id => changeWorkspace(previous => ({ ...previous, [key]:previous[key].filter(item => item.id !== id) })),
   })
 
   const rememberPdf = useCallback(file => {
@@ -312,7 +321,7 @@ function GuestWorkspaceContent({ hash, expiresAt, expired }) {
 
   async function openUpload(file) {
     if (!file || opening.current) return
-    if (!/\.pdf$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
+    if (!/\.pdf$/i.test(file.name) || file.size > guestLimits.pdfBytes) {
       setError('Choose a PDF up to 10 MB.')
       return
     }
@@ -415,8 +424,9 @@ function GuestWorkspaceContent({ hash, expiresAt, expired }) {
       {view === 'study' && <GuestList kind="study" items={workspace.topics} {...listActions('topics')} />}
       {view === 'jobs' && <GuestList kind="career" items={workspace.jobs} {...listActions('jobs')} />}
       {view === 'notes' && <Suspense fallback={<LoadingStatus label="Opening notes…" />}><NoteStudio title="Guest notes" value={workspace.notes} rememberPreferences={false}
-        onChange={notes => setWorkspace(previous => ({ ...previous, notes }))} maxLength={60000} /></Suspense>}
+        onChange={notes => changeWorkspace(previous => ({ ...previous, notes }))} maxLength={guestLimits.notes} /></Suspense>}
       {view === 'documents' && <Suspense fallback={<LoadingStatus label="Opening document library…" />}>
+        <p>Guest limit: up to {guestLimits.documents} PDFs including Trash, {guestLimits.pages} pages and 10 MB per PDF.</p>
         <DocumentLibrary guest={guestLibrary} documents={files} folders={EMPTY_FOLDERS} onDocumentsChange={setFiles}
           onFoldersChange={() => {}} selectedFolder={selectedFolder} onSelectFolder={setSelectedFolder}
           onUpload={() => upload.current?.click()} onOpen={openPdf} keyboardEnabled={!modal} />
