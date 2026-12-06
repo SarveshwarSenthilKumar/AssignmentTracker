@@ -60,14 +60,18 @@ function drawUnitCircle(ctx, size) {
     const angle = degrees * Math.PI / 180
     const x = Math.cos(angle), y = -Math.sin(angle)
     const pointX = center + radius * x, pointY = center + radius * y
+    // Stagger the diagonal labels between the 30° and 60° labels in each quadrant.
+    const isDiagonal = degrees % 90 === 45
     if (degrees % 90 !== 0) {
+      const innerRayEnd = isDiagonal ? 100 : 145
+      const outerRayStart = isDiagonal ? 205 : 267
       ctx.save()
       ctx.globalAlpha = 0.32
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.moveTo(center, center)
-      ctx.lineTo(center + 175 * x, center + 175 * y)
-      ctx.moveTo(center + 267 * x, center + 267 * y)
+      ctx.lineTo(center + innerRayEnd * x, center + innerRayEnd * y)
+      ctx.moveTo(center + outerRayStart * x, center + outerRayStart * y)
       ctx.lineTo(pointX, pointY)
       ctx.stroke()
       ctx.restore()
@@ -78,8 +82,10 @@ function drawUnitCircle(ctx, size) {
     ctx.fill()
 
     // Offset cardinal labels so the axes do not cross their text.
-    const angleX = center + 220 * x + (degrees % 180 === 90 ? 53 : 0)
-    const angleY = center + 220 * y + (degrees % 180 === 0 ? -34 : 0)
+    const isVertical = degrees % 180 === 90
+    const labelRadius = isDiagonal ? 150 : 232
+    const angleX = center + labelRadius * x + (isVertical ? 40 : 0)
+    const angleY = center + labelRadius * y + (degrees % 180 === 0 ? -34 : 0)
     ctx.font = '600 28px Arial'
     ctx.fillText(`${degrees}°`, angleX, angleY - 16)
     ctx.fillText(degrees === 0 ? '0 / 2π' : radians, angleX, angleY + 16)
