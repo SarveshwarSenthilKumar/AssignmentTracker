@@ -256,6 +256,8 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     <p className="pc-menu-note">Turn on, select a region, then draw an arrow in one or several strokes. A detached arrowhead is supported. Review the preview and press Paste copy. Stays on for more copies.</p>
     <hr/>{action(Copy,utilities.copying?'Copying region…':'Copy region',utilities.onCopyRegion,{active:tools.current==='snippet',disabled:utilities.copying,detail:'Drag a box around the content to copy'})}
     {action(Files,'Paste snippet',utilities.onPaste,{disabled:!utilities.canPaste,detail:utilities.snippetReady?'Copied content ready to paste':'Copy a region first'})}
+    {action(Download,'Save snippet as PNG',()=>utilities.onSaveSnippet('png'),{disabled:!utilities.snippetReady||utilities.copying||utilities.savingSnippet})}
+    {action(Download,'Save snippet as PDF',()=>utilities.onSaveSnippet('pdf'),{disabled:!utilities.snippetReady||utilities.copying||utilities.savingSnippet})}
     <hr/>{action(Pen,'Stylus setup',utilities.onStylus)}
   </>)
   const colorMenu=menu('color','Annotation color',Pen,<>

@@ -13,7 +13,7 @@ import PDFBookView from './PDFBookView'
 import {detectNumberLine} from '../lib/pdfNumberLine'
 import {detectCopyArrowStrokes} from '../lib/pdfArrowCopy'
 import {matchingFontAsset,replacementFontBytes,replacementFontFace} from '../lib/pdfReplacementFonts'
-import {downloadBlob} from '../lib/documentFormats'
+import {downloadBlob, fileBytes} from '../lib/documentFormats'
 import PDFInkLayer, { PDFLiveInk } from './PDFInkLayer'
 import StickyNoteInk from './StickyNoteInk'
 import {MAX_NOTE_STROKES,NOTE_INK_GRID,NOTE_INK_WIDTH} from '../lib/stickyNoteInk'
@@ -749,6 +749,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [darkPages,setDarkPages]=useState(()=>{try{return localStorage.getItem('pdf-editor-dark-pages')!=='false'}catch{return true}})
   useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-dark-pages',String(darkPages))}catch{}},[darkPages])
   const [snippet,setSnippet]=useState(null),[copyingSnippet,setCopyingSnippet]=useState(false)
+  const [savingSnippet, setSavingSnippet] = useState(false)
   const [arrowDraft,setArrowDraft]=useState({strokes:[],detection:null})
   useEffect(()=>{setArrowDraft({strokes:[],detection:null})},[currentTool,pageNumber,pdfId])
   const snippetCopyRef=useRef(false)
@@ -1684,6 +1685,30 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     setCurrentTool('select')
   }
 
+  const saveSnippet = async format => {
+    if (!snippet || copyingSnippet || savingSnippet) return
+    setSavingSnippet(true)
+    setActionError(null)
+    try {
+      const name = (pdfData?.name || 'document').replace(/\.[^.]+$/, '') || 'document'
+      const filename = `${name}-page-${snippet.page}-snippet.${format}`
+      if (format === 'pdf') {
+        const document = await PDFDocument.create()
+        const image = await document.embedPng(snippet.dataUrl)
+        const page = document.addPage([snippet.width, snippet.height])
+        page.drawImage(image, { x: 0, y: 0, width: snippet.width, height: snippet.height })
+        await downloadBlob(new Blob([await document.save()], { type: 'application/pdf' }), filename)
+      } else {
+        const bytes = fileBytes(snippet.dataUrl.slice(snippet.dataUrl.indexOf(',') + 1))
+        await downloadBlob(new Blob([bytes], { type: 'image/png' }), filename)
+      }
+    } catch (error) {
+      setActionError(error.message || 'Could not save the snippet.')
+    } finally {
+      setSavingSnippet(false)
+    }
+  }
+
   const pasteSnippet = () => {
     if (!snippet || pageBase?.page !== pageNumber || inserting || deletingPage) return
     try {
@@ -1986,7 +2011,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
             if(clipped.width<3||clipped.height<3)throw new Error('Select a region inside the page.')
             const dataUrl=await mathSelectionImage(page,clipped,annotations,0)
             if(start.tool==='arrow-copy'&&generation!==calculationGeneration.current)return
-            setSnippet({dataUrl,width:clipped.width,height:clipped.height,label:`Snippet from page ${start.page}`})
+            setSnippet({dataUrl,width:clipped.width,height:clipped.height,page:start.page,label:`Snippet from page ${start.page}`})
             if(start.tool==='arrow-copy'&&generation===calculationGeneration.current){setCalculationBox(null);setCurrentTool('arrow-paste')}
           }catch(error){setActionError(error.message||'Could not copy this region.')}
           finally{snippetCopyRef.current=false;setCopyingSnippet(false)}
@@ -3163,7 +3188,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
         pages={{onExtend:isWhiteboard?extendWhiteboard:null,count:numPages,current:pageNumber,showThumbnails:showPages,onToggleThumbnails:()=>{if(focusMode){exitFocusMode();setShowPages(true)}else setShowPages(previous=>!previous)},onNavigate:goToPage,onAddBlank:()=>handleAddPages({mode:'blank',placement:'after'}),onDelete:()=>handleDeletePage(),onExtract:onCleanCopy&&token&&!shareToken&&!exportImage&&!isWhiteboard?removeFromOriginal=>handleDocumentCopy(true,pageNumber,removeFromOriginal):null,busy:deletingPage||inserting,canAdd:!!numPages&&!!pageBase&&pageBase.page===pageNumber&&!loading&&!deletingPage&&!inserting}}
         view={{onZen:()=>{handleTextDragEnd();commitText();setShowLayout(false);setShowSearch(false);setZenMode(true);viewerRef.current?.focus({preventScroll:true})},onVisibility:()=>setShowLayout(true),toolbarPosition,onToolbarPosition:setToolbarPosition,scale,freeZoom,onFreeZoom:()=>setFreeZoom(previous=>!previous),onZoomIn:handleZoomIn,onZoomOut:handleZoomOut,onFit:handleFitWidth,onRotate:handleRotate,dark:demoTheme ? demoTheme === 'dark' : darkPages,onDark:demoTheme ? undefined : ()=>setDarkPages(previous=>!previous),continuous:continuousView,onContinuous:()=>{handleTextDragEnd();commitText();setContinuousView(previous=>!previous)},reference:showReference,onReference:toggleReference,focus:focusMode,onFocus:enterFocusMode,onExitFocus:exitFocusMode}}
         aiEnabled={aiEnabled}
-        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken||demoRequest?null:toggleDocumentSettings,settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
+        utilities={{onDetectNumberLine:()=>{commitText();setCurrentTool('number-line');setShowNumberLine(true);setShowGraph(false);setShowCalculator(false)},onNumberLine:()=>{setNumberLineSelection(null);commitText();setCurrentTool('select');setShowGraph(false);setShowCalculator(false);setShowNumberLine(true)},timer:showTimer,onTimer:setShowTimer,stopwatch:showStopwatch,onStopwatch:setShowStopwatch,clock:showClock,onGraph:()=>{commitText();setCurrentTool('graph');setShowGraph(true);setShowCalculator(false)},calculator:showCalculator,onCalculator:()=>{commitText();setShowGraph(false);setShowCalculator(previous=>!previous)},onScanFunction:()=>{commitText();setCurrentTool('function');setShowCalculator(true);setShowGraph(false)},onCalculate:()=>{commitText();setCurrentTool('calculate')},recognition:calculationMode,onRecognition:setCalculationMode,snippetReady:!!snippet,copying:copyingSnippet,savingSnippet,onSaveSnippet:saveSnippet,onCopyRegion:()=>{commitText();setCurrentTool('snippet')},onArrowCopy:toggleArrowCopy,onPaste:pasteSnippet,canPaste:!!snippet&&!!pageBase&&pageBase.page===pageNumber&&!inserting&&!deletingPage,onStylus:()=>setShowStylusStudio(true),onSettings:shareToken||demoRequest?null:toggleDocumentSettings,settingsOpen:showSettings,assistantOpen,onAssistant:onToggleAssistant}}
         input={{scroll:fingerScroll,onChange:setFingerInputMode,pageLocked,onPageLock:locked=>{if(locked)setFingerInputMode(false);setPageLocked(locked)},activity:inputActivity,scrollSettings,onScrollSettings:changeScrollSettings}}
         insert={<InsertPanel onPages={exportImage?undefined:handleAddPages} pageNumber={pageNumber} onFiles={insertFiles} onInsert={insertGenerated} color={currentColor} busy={inserting||!pageBase||pageBase.page!==pageNumber||deletingPage}/>}
       />
@@ -3266,7 +3291,7 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
       <div ref={onAssistantHost} className="pdf-assistant-dock" hidden={!assistantOpen} aria-label="Notes AI assistant"/>
       </div>
       {!exportImage&&<footer className="pdf-workspace-footer">
-        <span className="pdf-footer-hint">{currentTool==='read'?'Scroll or pinch to zoom · Ctrl/⌘ + wheel to zoom · Select text and copy':currentTool==='number-line'?'Drag around one complete labeled number line · AI recognition':currentTool==='function'?'Drag around a function, then enter x in the calculator':currentTool==='graph'?'Drag around an equation to graph':currentTool==='calculate'?'Drag around an expression to calculate':currentTool==='snippet'?copyingSnippet?'Copying region…':snippet?'Snippet ready · More tools → Paste snippet':'Drag a region to copy':currentTool==='select'?'Drag to move · corners to resize':continuousView?'Continuous scrolling':'Single page view'}</span>
+        <span className="pdf-footer-hint">{currentTool==='read'?'Scroll or pinch to zoom · Ctrl/⌘ + wheel to zoom · Select text and copy':currentTool==='number-line'?'Drag around one complete labeled number line · AI recognition':currentTool==='function'?'Drag around a function, then enter x in the calculator':currentTool==='graph'?'Drag around an equation to graph':currentTool==='calculate'?'Drag around an expression to calculate':currentTool==='snippet'?copyingSnippet?'Copying region…':snippet?'Snippet ready · More tools → Save snippet or Paste snippet':'Drag a region to copy':currentTool==='select'?'Drag to move · corners to resize':continuousView?'Continuous scrolling':'Single page view'}</span>
         <nav aria-label="Page navigation"><button type="button" title="Previous page" aria-label="Previous page" disabled={pageNumber<=1||deletingPage||inserting} onClick={()=>goToPage(pageNumber-1)}><ChevronLeft size={16}/></button><label>Page <input aria-label="Page number" key={pageNumber} type="number" min="1" max={numPages||1} defaultValue={pageNumber} disabled={deletingPage||inserting} onBlur={event=>{const target=Math.max(1,Math.min(numPages||1,Number(event.target.value)||1));goToPage(target);event.target.value=String(target)}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur()}}/> <span>/ {numPages||'…'}</span></label><button type="button" title="Next page" aria-label="Next page" disabled={pageNumber>=(numPages||1)||deletingPage||inserting} onClick={()=>goToPage(pageNumber+1)}><ChevronRight size={16}/></button></nav>
         <div className="pdf-footer-zoom"><button type="button" onClick={handleZoomOut} aria-label="Zoom out"><ZoomOut size={14}/></button><button type="button" onClick={handleFitWidth} title="Fit page width">{Math.round(scale*100)}%</button><button type="button" onClick={handleZoomIn} aria-label="Zoom in"><ZoomIn size={14}/></button></div>
       </footer>}
