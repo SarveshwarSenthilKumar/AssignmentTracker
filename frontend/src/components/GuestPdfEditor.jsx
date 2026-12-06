@@ -4,7 +4,7 @@ import LoadingStatus from './LoadingStatus'
 import { createLocalPdfDemo } from '../lib/localPdfDemo'
 import { saveGuestFile } from '../lib/guestWorkspace'
 
-export default function GuestPdfEditor({ file, onClose, onSaved }) {
+export default function GuestPdfEditor({ file, expiresAt, onClose, onSaved }) {
   const [editor, setEditor] = useState(null)
   const [error, setError] = useState('')
   const opener = useRef(file)
@@ -14,7 +14,7 @@ export default function GuestPdfEditor({ file, onClose, onSaved }) {
     async function save(document) {
       const saved = { ...document, id:current.id, kind:'pdf' }
       try {
-        await saveGuestFile(saved)
+        await saveGuestFile(saved, expiresAt)
         if (active) onSaved(saved)
       } catch {
         if (active) setError('Browser storage is unavailable. Download a copy before closing the editor.')
@@ -30,7 +30,7 @@ export default function GuestPdfEditor({ file, onClose, onSaved }) {
       if (active) setError(failure.message || 'Could not open the PDF.')
     })
     return () => { active = false }
-  }, [onSaved])
+  }, [expiresAt, onSaved])
 
   if (!editor) return <div className="guest-tool-loading">
     {error ? <p role="alert">{error}</p> : <LoadingStatus label="Opening the PDF editor…" />}

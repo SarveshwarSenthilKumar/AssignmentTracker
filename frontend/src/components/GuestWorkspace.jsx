@@ -8,7 +8,7 @@ import { defaultWorkspace } from '../lib/workspace'
 import './CalendarPage.css'
 import { calendarDay, calendarItems, dayLabel, shiftMonth } from '../lib/calendar'
 import { blobBase64, downloadBlob } from '../lib/documentFormats'
-import { guestFileSummary, guestLibraryRequest, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace } from '../lib/guestWorkspace'
+import { guestExpiry, guestExpiryKey, guestFileSummary, guestLibraryRequest, listGuestFiles, readGuestFile, readGuestWorkspace, saveGuestFile, saveGuestWorkspace, startGuestWorkspace } from '../lib/guestWorkspace'
 import useDocumentTabTitle from '../hooks/useDocumentTabTitle'
 import './DocumentLibrary.css'
 import './GuestWorkspace.css'
@@ -199,6 +199,34 @@ function GuestAccountPrompt({ page }) {
 }
 
 export default function GuestWorkspace({ hash }) {
+  const [expiresAt, setExpiresAt] = useState(startGuestWorkspace)
+  const [expired, setExpired] = useState(false)
+
+  useEffect(() => {
+    function refresh() {
+      const savedExpiry = guestExpiry()
+      if (Date.now() >= expiresAt || (savedExpiry && savedExpiry !== expiresAt)) {
+        setExpired(true)
+        setExpiresAt(startGuestWorkspace())
+      }
+    }
+    function sync(event) {
+      if (event.key === guestExpiryKey) refresh()
+    }
+    const timer = window.setTimeout(refresh, Math.max(0, expiresAt - Date.now()))
+    window.addEventListener('focus', refresh)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', sync)
+    }
+  }, [expiresAt])
+
+  return <GuestWorkspaceContent key={expiresAt} hash={hash} expiresAt={expiresAt} expired={expired} />
+}
+
+function GuestWorkspaceContent({ hash, expiresAt, expired }) {
   useDocumentTabTitle('AssignmentTracker | Guest workspace')
   const [workspace, setWorkspace] = useState(() => {
     const saved = readGuestWorkspace()
@@ -246,9 +274,9 @@ export default function GuestWorkspace({ hash }) {
   }, [modal])
 
   useEffect(() => {
-    try { saveGuestWorkspace(workspace); setStorageError('') }
+    try { saveGuestWorkspace(workspace, expiresAt); setStorageError('') }
     catch { setStorageError('Browser storage is full or unavailable. Export your guest data before leaving.') }
-  }, [workspace])
+  }, [workspace, expiresAt])
 
   useEffect(() => {
     let active = true
@@ -323,7 +351,9 @@ export default function GuestWorkspace({ hash }) {
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
     setTheme(next)
-    try { localStorage.setItem('assignmenttracker:guest-theme',next) } catch { /* This visit keeps the theme. */ }
+    try {
+      if (expiresAt > Date.now() && guestExpiry() === expiresAt) localStorage.setItem('assignmenttracker:guest-theme',next)
+    } catch { /* This visit keeps the theme. */ }
   }
 
   function openTask(task) {
@@ -356,8 +386,10 @@ export default function GuestWorkspace({ hash }) {
     <main className="app-shell w-full max-w-[1440px] mx-auto">
       <AppNavigation page={view === 'notes' ? 'documents' : view} user={{ username:'Guest' }} hiddenFeatures={guestHidden} profilePins={guestPins} guest />
       <div className="guest-platform-status">
-        <p>Guest workspace · Saved in this browser</p>{actions}
+        <p>Guest documents and workspace data are automatically deleted after 24 hours.
+          {' '}This workspace expires <time dateTime={new Date(expiresAt).toISOString()}>{new Date(expiresAt).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })}</time>. Export anything you want to keep.</p>{actions}
       </div>
+      {expired && <p role="status">Your previous guest workspace expired. You’re using a new guest workspace.</p>}
       {(error || storageError) && <div role="alert" className="guest-error">{storageError || error}{error && <button type="button" onClick={() => setError('')}>Dismiss</button>}</div>}
       {view !== 'home' && <div className={'platform-page-title' + (view === 'documents' ? ' documents-page-title' : '')}>
         <div className="platform-page-title-row"><h1>{views[view]}</h1></div>
@@ -382,7 +414,7 @@ export default function GuestWorkspace({ hash }) {
       {view === 'calendar' && <GuestCalendar tasks={workspace.tasks} events={workspace.events} {...listActions('events')} />}
       {view === 'study' && <GuestList kind="study" items={workspace.topics} {...listActions('topics')} />}
       {view === 'jobs' && <GuestList kind="career" items={workspace.jobs} {...listActions('jobs')} />}
-      {view === 'notes' && <Suspense fallback={<LoadingStatus label="Opening notes…" />}><NoteStudio title="Guest notes" value={workspace.notes}
+      {view === 'notes' && <Suspense fallback={<LoadingStatus label="Opening notes…" />}><NoteStudio title="Guest notes" value={workspace.notes} rememberPreferences={false}
         onChange={notes => setWorkspace(previous => ({ ...previous, notes }))} maxLength={60000} /></Suspense>}
       {view === 'documents' && <Suspense fallback={<LoadingStatus label="Opening document library…" />}>
         <DocumentLibrary guest={guestLibrary} documents={files} folders={EMPTY_FOLDERS} onDocumentsChange={setFiles}
@@ -399,9 +431,9 @@ export default function GuestWorkspace({ hash }) {
 
     {modal && <dialog className="landing-pdf-demo-dialog guest-tool-dialog" aria-label={modal.kind === 'pdf' ? 'Guest PDF editor' : 'Guest Detective Wall'} ref={dialog} onClose={() => setModal(null)}>
       <Suspense fallback={<LoadingStatus className="guest-tool-loading" label="Opening tool…" />}>
-        {modal.kind === 'pdf' ? <GuestPdfEditor key={modal.file.id} file={modal.file} onClose={closeModal} onSaved={rememberPdf} /> :
+        {modal.kind === 'pdf' ? <GuestPdfEditor key={modal.file.id} file={modal.file} expiresAt={expiresAt} onClose={closeModal} onSaved={rememberPdf} /> :
           <LandingDetectiveWall theme={theme} onClose={closeModal} session={wallSession} portalHost={dialog}
-            onPersist={board => saveGuestFile({ id:'guest-wall', kind:'wall', board })} />}
+            onPersist={board => saveGuestFile({ id:'guest-wall', kind:'wall', board }, expiresAt)} />}
       </Suspense>
     </dialog>}
   </div>

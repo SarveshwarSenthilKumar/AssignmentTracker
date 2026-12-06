@@ -7,12 +7,12 @@ import {downloadBlob} from '../lib/documentFormats'
 import './NoteStudio.css'
 
 const Preview=memo(function Preview({text}){return <AssistantMarkdown preserveSpacing content={text||'*Your formatted notes will appear here.*'}/>})
-export default function NoteStudio({value,onChange,title='Notes',disabled=false,maxLength,onExportPDF,onSave,saving=false,dirty=false,saveError='',onFocusChange}){
+export default function NoteStudio({value,onChange,title='Notes',disabled=false,maxLength,onExportPDF,onSave,saving=false,dirty=false,saveError='',onFocusChange,rememberPreferences=true}){
   const [mode,setMode]=useState('split'),[outline,setOutline]=useState(false),[focus,setFocus]=useState(false),[font,setFont]=useState('sans'),[size,setSize]=useState(16),[findOpen,setFindOpen]=useState(false),[find,setFind]=useState(''),[replacement,setReplacement]=useState(''),[matchCase,setMatchCase]=useState(false),[notice,setNotice]=useState(''),[historyVersion,setHistoryVersion]=useState(0)
   const editor=useRef(null),selection=useRef({start:0,end:0}),history=useRef({undo:[],redo:[],last:0}),current=useRef(value),lastMatch=useRef(-1),composing=useRef(false)
   const deferred=useDeferredValue(value)
-  useEffect(()=>{try{const preferences=JSON.parse(localStorage.getItem('note-studio-preferences')||'null');if(preferences){if(['write','split','preview'].includes(preferences.mode))setMode(preferences.mode);if(['sans','serif','mono'].includes(preferences.font))setFont(preferences.font);if([14,16,18,20].includes(preferences.size))setSize(preferences.size)}}catch{}},[])
-  const preferences=(key,next)=>{try{const saved=JSON.parse(localStorage.getItem('note-studio-preferences')||'{}');localStorage.setItem('note-studio-preferences',JSON.stringify({...saved,[key]:next}))}catch{}}
+  useEffect(()=>{if(!rememberPreferences)return;try{const preferences=JSON.parse(localStorage.getItem('note-studio-preferences')||'null');if(preferences){if(['write','split','preview'].includes(preferences.mode))setMode(preferences.mode);if(['sans','serif','mono'].includes(preferences.font))setFont(preferences.font);if([14,16,18,20].includes(preferences.size))setSize(preferences.size)}}catch{}},[rememberPreferences])
+  const preferences=(key,next)=>{if(!rememberPreferences)return;try{const saved=JSON.parse(localStorage.getItem('note-studio-preferences')||'{}');localStorage.setItem('note-studio-preferences',JSON.stringify({...saved,[key]:next}))}catch{}}
   useEffect(()=>{if(current.current!==value){history.current.undo.push(current.current);history.current.undo=history.current.undo.slice(-30);history.current.redo=[];history.current.last=0;current.current=value;setHistoryVersion(n=>n+1)}},[value])
   useEffect(()=>()=>onFocusChange?.(false),[onFocusChange])
   const remember=()=>{const field=editor.current;if(field)selection.current={start:field.selectionStart,end:field.selectionEnd}}

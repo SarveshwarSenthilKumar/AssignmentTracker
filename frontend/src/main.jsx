@@ -8,6 +8,7 @@ import LandingPage from './components/LandingPage'
 import LoadingSkeleton from './components/LoadingSkeleton'
 import { loadBrochurePage } from './lib/loadBrochurePage'
 import { installOfflineWorkspace } from './lib/offlineWorkspace'
+import { watchGuestExpiry } from './lib/guestWorkspace'
 import { SHORTCUTS, matchesShortcut } from './lib/shortcuts'
 import { OPEN_PAGE_FAVICON_PICKER, defaultPageFaviconColor, readFaviconMode, effectivePageFaviconColor, isPageFaviconDisabled, setPageFaviconDisabled, savePageFaviconColor, subscribeToFaviconPreferences, updatePageFavicon } from './lib/pageFavicon'
 import { canTogglePlatformFullscreen, togglePlatformFullscreen } from './lib/platformFullscreen'
@@ -35,6 +36,7 @@ const PublicTaskFolder = React.lazy(() => import('./components/PublicTaskFolder'
 const FaviconColorDialog = React.lazy(() => import('./components/FaviconColorDialog'))
 
 function Root() {
+  React.useEffect(watchGuestExpiry, [])
   const [faviconPage,setFaviconPage]=React.useState(null)
   const [colorEditor,setColorEditor]=React.useState(null)
   const [fullscreenHost,setFullscreenHost]=React.useState(()=>document.fullscreenElement)
