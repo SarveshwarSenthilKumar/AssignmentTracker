@@ -8,6 +8,9 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     prompt: Number,
     answers: [Number],
     practiceCount: Number,
+    shufflePrompts: Boolean,
+    shuffleAnswers: Boolean,
+    promptsOnRight: Boolean,
     revision: Number,
   })
   const librarySchema = new mongoose.Schema({
@@ -20,7 +23,8 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
   const validColumn = (value, width) => Number.isInteger(value) && value >= 0 && value < width
 
   function readTable(body) {
-    const { title, headers, rows, prompt, answers, practiceCount } = body || {}
+    const { title, headers, rows, prompt, answers, practiceCount,
+      shufflePrompts = true, shuffleAnswers = true, promptsOnRight = false } = body || {}
     if (typeof title !== 'string' || !title.trim() || title.length > 120 ||
         !Array.isArray(headers) || headers.length < 2 || headers.length > 8 ||
         headers.some(value => typeof value !== 'string' || !value.trim()) ||
@@ -30,10 +34,11 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
         !validColumn(prompt, headers.length) || !Array.isArray(answers) ||
         answers.length > headers.length - 1 || new Set(answers).size !== answers.length ||
         answers.some(column => column === prompt || !validColumn(column, headers.length)) ||
-        !Number.isInteger(practiceCount) || practiceCount < 0 || practiceCount > rows.length) return null
+        !Number.isInteger(practiceCount) || practiceCount < 0 || practiceCount > rows.length ||
+        [shufflePrompts, shuffleAnswers, promptsOnRight].some(value => typeof value !== 'boolean')) return null
     const size = [headers, ...rows].flat().reduce((total, cell) => total + cell.length, 0)
     if (size > 24000) return null
-    return { title: title.trim(), headers, rows, prompt, answers, practiceCount }
+    return { title: title.trim(), headers, rows, prompt, answers, practiceCount, shufflePrompts, shuffleAnswers, promptsOnRight }
   }
 
   const route = handler => async (req, res) => {

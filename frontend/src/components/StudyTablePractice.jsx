@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
@@ -23,18 +23,33 @@ const Cell = memo(function Cell({ value }) {
   return <span className="study-table-cell">{content}</span>
 })
 
-function makeSession(cards, mode, answerLabels, { count = cards.length, previous = [] } = {}) {
-  const shuffled = shuffle(cards)
-  if (shuffled.length > 1 && previous.length === count &&
+const defaultLayout = { shufflePrompts: true, shuffleAnswers: true, promptsOnRight: false }
+
+function moveChoice(items, index, offset) {
+  const next = [...items]
+  ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
+  return next
+}
+
+function OrderButtons({ index, count, label, onMove }) {
+  return <div className="study-practice-order">
+    <button type="button" disabled={index === 0} aria-label={`Move ${label} earlier`} onClick={() => onMove(-1)}><ArrowUp size={15} aria-hidden="true" /></button>
+    <button type="button" disabled={index === count - 1} aria-label={`Move ${label} later`} onClick={() => onMove(1)}><ArrowDown size={15} aria-hidden="true" /></button>
+  </div>
+}
+
+function makeSession(cards, mode, answerLabels, layout, { count = cards.length, previous = [] } = {}) {
+  const shuffled = layout.shufflePrompts ? shuffle(cards) : cards
+  if (layout.shufflePrompts && shuffled.length > 1 && previous.length === count &&
       shuffled.slice(0, count).every((card, index) => card.id === previous[index].id)) {
     shuffled.push(shuffled.shift())
   }
   const selected = shuffled.slice(0, count)
-  const groups = mode === 'matching' ? answerLabels.map((label, column) => ({
-    label, column,
-    choices: shuffle(selected.filter(item => item.answers[column])
-      .map(item => ({ id: item.id, value: item.answers[column] }))),
-  })).filter(group => group.choices.length) : []
+  const groups = mode === 'matching' ? answerLabels.map((label, column) => {
+    const choices = selected.filter(item => item.answers[column])
+      .map(item => ({ id: item.id, value: item.answers[column] }))
+    return { label, column, choices: layout.shuffleAnswers ? shuffle(choices) : choices.sort((a, b) => a.id - b.id) }
+  }).filter(group => group.choices.length) : []
   return { mode, cards: selected, groups, answerLabels }
 }
 
@@ -56,7 +71,7 @@ function PracticeScore({ completed, total, correct, attempts, streak, best, labe
   </div>
 }
 
-function MatchConnections({ boardRef, matches }) {
+function MatchConnections({ boardRef, matches, prompts, groups, arranging }) {
   const [lines, setLines] = useState([])
 
   useLayoutEffect(() => {
@@ -72,9 +87,10 @@ function MatchConnections({ boardRef, matches }) {
           if (!prompt || !answer) continue
           const from = prompt.getBoundingClientRect()
           const to = answer.getBoundingClientRect()
-          const x1 = from.right - bounds.left + 3
+          const leftToRight = from.left < to.left
+          const x1 = (leftToRight ? from.right + 3 : from.left - 3) - bounds.left
           const y1 = from.top + from.height / 2 - bounds.top
-          const x2 = to.left - bounds.left - 3
+          const x2 = (leftToRight ? to.left - 3 : to.right + 3) - bounds.left
           const y2 = to.top + to.height / 2 - bounds.top
           const middle = (x1 + x2) / 2
           next.push({ key: `${promptId}-${column}`, x1, y1, x2, y2, middle, hue: (Number(promptId) * 137 + 166) % 360 })
@@ -89,7 +105,7 @@ function MatchConnections({ boardRef, matches }) {
     observer.observe(board)
     board.querySelectorAll('section').forEach(section => observer.observe(section))
     return () => observer.disconnect()
-  }, [boardRef, matches])
+  }, [boardRef, matches, prompts, groups, arranging])
 
   return <svg className="study-match-connections" aria-hidden="true" focusable="false">
     {lines.map(({ key, x1, y1, x2, y2, middle, hue }) => (
@@ -102,8 +118,11 @@ function MatchConnections({ boardRef, matches }) {
   </svg>
 }
 
-function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
+function MatchingBoard({ prompts: initialPrompts, groups: initialGroups, promptLabel, promptsOnRight, onAttempt }) {
   const boardRef = useRef(null)
+  const [prompts, setPrompts] = useState(initialPrompts)
+  const [groups, setGroups] = useState(initialGroups)
+  const [arranging, setArranging] = useState(false)
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
   const [feedback, setFeedback] = useState(null)
@@ -147,18 +166,26 @@ function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
       <span>{feedback?.text || (selected ? 'Matching' : 'Choose a prompt to begin.')}</span>
       {selected && <Cell value={selected.prompt} />}
     </div>
-    <div className="study-table-match" ref={boardRef}>
-      <MatchConnections boardRef={boardRef} matches={matches} />
+    <button type="button" aria-pressed={arranging} onClick={() => setArranging(value => !value)}>
+      {arranging ? 'Done arranging' : 'Arrange choices'}
+    </button>
+    {arranging && <p>Use the arrows to move a choice up or down. Your matches stay connected.</p>}
+    <div className="study-table-match" data-prompts-right={promptsOnRight} ref={boardRef}>
+      <MatchConnections boardRef={boardRef} matches={matches} prompts={prompts} groups={groups} arranging={arranging} />
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
-        {prompts.map(item => {
+        {prompts.map((item, index) => {
           const done = finishedPrompt(item, matches)
           const required = item.answers.filter(Boolean).length
           const found = item.answers.filter((answer, column) => answer && Object.hasOwn(matches[column] || {}, item.id)).length
-          return <button key={item.id} type="button" data-match-prompt={item.id}
+          return <div className="study-practice-choice" key={item.id}>
+          <button type="button" data-match-prompt={item.id}
             aria-pressed={selected?.id === item.id} data-result={done ? 'correct' : undefined}
-            disabled={done} onClick={() => { setSelected(item); setFeedback(null) }}>
+            disabled={done || arranging} onClick={() => { setSelected(item); setFeedback(null) }}>
             <Cell value={item.prompt} /><span>{done ? <><Check size={14} aria-hidden="true" />Matched</> : `${found}/${required}`}</span>
           </button>
+          {arranging && <OrderButtons index={index} count={prompts.length} label={`prompt ${index + 1}`}
+            onMove={offset => setPrompts(previous => moveChoice(previous, index, offset))} />}
+          </div>
         })}
       </section>
       <div className="study-table-answer-groups">
@@ -166,15 +193,20 @@ function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
           const used = Object.values(matches[column] || {})
           return <section key={column} aria-labelledby={`study-table-answer-${column}`}>
             <h3 id={`study-table-answer-${column}`}><Cell value={label} /></h3>
-            {choices.map(choice => {
+            {choices.map((choice, index) => {
               const done = used.includes(choice.id)
               const incorrect = feedback?.kind === 'incorrect' && feedback.column === column && feedback.id === choice.id
-              return <button key={choice.id} type="button" disabled={done} data-match-answer={`${column}-${choice.id}`}
+              return <div className="study-practice-choice" key={choice.id}>
+              <button type="button" disabled={done || arranging} data-match-answer={`${column}-${choice.id}`}
                 data-result={done ? 'correct' : incorrect ? 'incorrect' : undefined} onClick={() => match(column, choice)}>
                 <Cell value={choice.value} />
                 {done && <span><Check size={14} aria-hidden="true" />Matched</span>}
                 {incorrect && <span><X size={14} aria-hidden="true" />Try again</span>}
               </button>
+              {arranging && <OrderButtons index={index} count={choices.length} label={`answer ${index + 1} in column ${column + 1}`}
+                onMove={offset => setGroups(previous => previous.map(group => group.column === column
+                  ? { ...group, choices: moveChoice(group.choices, index, offset) } : group))} />}
+              </div>
             })}
           </section>
         })}
@@ -228,6 +260,7 @@ export default function StudyTablePractice({ token, onClose }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
+  const [layout, setLayout] = useState(defaultLayout)
   const [practiceCount, setPracticeCount] = useState('')
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
@@ -266,15 +299,17 @@ export default function StudyTablePractice({ token, onClose }) {
     try {
       const imported = parsePracticeTable(source)
       const defaults = { prompt: 0, answers: [1] }
+      const nextLayout = savedTable ? layout : defaultLayout
       const name = title.trim() || imported.headers.slice(0, 3)
         .map(header => header.replace(/\s+\\{1,2}\([\s\S]*$/, ''))
         .join(' / ').slice(0, 120).trim() || 'Study table'
       setTable(imported)
       setTitle(name)
       setColumns(defaults)
+      setLayout(nextLayout)
       setPracticeCount('')
       setEditRows(false)
-      await persistTable({ ...imported, title: name, ...defaults, practiceCount: 0 }, savedTable)
+      await persistTable({ ...imported, title: name, ...defaults, ...nextLayout, practiceCount: 0 }, savedTable)
     } catch (failure) { setError(failure.message) }
   }
 
@@ -303,7 +338,7 @@ export default function StudyTablePractice({ token, onClose }) {
       ...previous,
       answers: previous.answers.includes(column)
         ? previous.answers.filter(value => value !== column)
-        : [...previous.answers, column].sort((a, b) => a - b),
+        : [...previous.answers, column],
     }))
     setError('')
   }
@@ -325,6 +360,11 @@ export default function StudyTablePractice({ token, onClose }) {
     setTable(next)
     setSource(tableSource(next))
     setColumns({ prompt: item.prompt, answers: item.answers })
+    setLayout({
+      shufflePrompts: item.shufflePrompts ?? defaultLayout.shufflePrompts,
+      shuffleAnswers: item.shuffleAnswers ?? defaultLayout.shuffleAnswers,
+      promptsOnRight: item.promptsOnRight ?? defaultLayout.promptsOnRight,
+    })
     setPracticeCount(item.practiceCount ? String(item.practiceCount) : '')
     setEditRows(false)
     setError('')
@@ -343,7 +383,7 @@ export default function StudyTablePractice({ token, onClose }) {
   function saveTable(event) {
     event.preventDefault()
     if (!title.trim() || !table.rows.length) return
-    return persistTable({ ...table, title, ...columns, practiceCount: Number(selectedCount) }, savedTable)
+    return persistTable({ ...table, title, ...columns, ...layout, practiceCount: Number(selectedCount) }, savedTable)
   }
 
   async function persistTable(data, existing) {
@@ -398,11 +438,11 @@ export default function StudyTablePractice({ token, onClose }) {
     setError('')
     setScore(emptyScore)
     const count = fullPrep || !selectedCount ? cards.length : Number(selectedCount)
-    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), { count }))
+    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), layout, { count }))
   }
 
   function randomize() {
-    setSession(makeSession(cards, session.mode, session.answerLabels, {
+    setSession(makeSession(cards, session.mode, session.answerLabels, layout, {
       count: session.cards.length, previous: session.cards,
     }))
     setScore(emptyScore)
@@ -485,6 +525,23 @@ export default function StudyTablePractice({ token, onClose }) {
           <Cell value={header} />
         </label>)}
       </fieldset>
+      <fieldset className="study-table-answer-options">
+        <legend>Shuffle and layout</legend>
+        <label><input type="checkbox" checked={layout.shufflePrompts}
+          onChange={event => setLayout({ ...layout, shufflePrompts: event.target.checked })} />Shuffle prompts and flashcards</label>
+        <label><input type="checkbox" checked={layout.shuffleAnswers}
+          onChange={event => setLayout({ ...layout, shuffleAnswers: event.target.checked })} />Shuffle choices within each answer column</label>
+        <label><input type="checkbox" checked={layout.promptsOnRight}
+          onChange={event => setLayout({ ...layout, promptsOnRight: event.target.checked })} />Place prompts on the right</label>
+        {columns.answers.length > 1 && <div className="study-practice-column-order">
+          <p>Answer column order</p>
+          {columns.answers.map((column, index) => <div key={column}>
+            <Cell value={table.headers[column]} />
+            <OrderButtons index={index} count={columns.answers.length} label={`answer column ${index + 1}`}
+              onMove={offset => setColumns(previous => ({ ...previous, answers: moveChoice(previous.answers, index, offset) }))} />
+          </div>)}
+        </div>}
+      </fieldset>
       <details open={editRows} onToggle={event => setEditRows(event.currentTarget.open)} className="study-table-edit-rows">
         <summary>Delete questions or answers</summary>
         {editRows && <div className="study-table-preview">
@@ -526,12 +583,14 @@ export default function StudyTablePractice({ token, onClose }) {
     {session && <>
       <div className="study-table-actions">
         <button type="button" onClick={() => setSession(null)}>Change practice settings</button>
-        <button type="button" onClick={randomize}><Shuffle size={16} aria-hidden="true" /> Randomize and restart</button>
+        <button type="button" onClick={randomize}><Shuffle size={16} aria-hidden="true" />
+          {layout.shufflePrompts || (session.mode === 'matching' && layout.shuffleAnswers) ? 'Randomize and restart' : 'Restart practice'}
+        </button>
       </div>
       {session.mode === 'matching' ? <>
         <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
           label="Matched" {...score} />
-        <MatchingBoard key={shuffleCount} prompts={session.cards} groups={session.groups}
+        <MatchingBoard key={shuffleCount} prompts={session.cards} groups={session.groups} promptsOnRight={layout.promptsOnRight}
           promptLabel={promptLabel} onAttempt={recordAttempt} />
       </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
