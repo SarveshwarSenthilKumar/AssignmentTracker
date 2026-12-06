@@ -88,6 +88,18 @@
 .study-table-practice .study-table-answer-options label { display: flex; align-items: center; gap: 8px; margin-block: 8px; }
 .study-table-practice .study-table-answer-options input { width: auto; flex: none; }
 .study-table-match { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 3vw, 24px); margin-block: 16px; }
+.study-table-match { position: relative; isolation: isolate; }
+.study-table-match > :is(section, .study-table-answer-groups) { position: relative; z-index: 1; }
+.study-match-connections {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.study-match-connections g { color: light-dark(hsl(var(--match-hue) 62% 36%), hsl(var(--match-hue) 85% 74%)); }
+.study-match-connections path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.study-match-connections circle { fill: currentColor; }
 .study-table-answer-groups { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); align-content: start; gap: 14px; }
 .study-table-match:has(.study-table-answer-groups > section + section) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 .study-table-match section { min-width: 0; display: grid; align-content: start; gap: 8px; }

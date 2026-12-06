@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
@@ -56,7 +56,54 @@ function PracticeScore({ completed, total, correct, attempts, streak, best, labe
   </div>
 }
 
+function MatchConnections({ boardRef, matches }) {
+  const [lines, setLines] = useState([])
+
+  useLayoutEffect(() => {
+    const board = boardRef.current
+    if (!board) return
+    function measure() {
+      const bounds = board.getBoundingClientRect()
+      const next = []
+      for (const [column, group] of Object.entries(matches)) {
+        for (const [promptId, answerId] of Object.entries(group)) {
+          const prompt = board.querySelector(`[data-match-prompt="${promptId}"]`)
+          const answer = board.querySelector(`[data-match-answer="${column}-${answerId}"]`)
+          if (!prompt || !answer) continue
+          const from = prompt.getBoundingClientRect()
+          const to = answer.getBoundingClientRect()
+          const x1 = from.right - bounds.left + 3
+          const y1 = from.top + from.height / 2 - bounds.top
+          const x2 = to.left - bounds.left - 3
+          const y2 = to.top + to.height / 2 - bounds.top
+          const middle = (x1 + x2) / 2
+          next.push({ key: `${promptId}-${column}`, x1, y1, x2, y2, middle, hue: (Number(promptId) * 137 + 166) % 360 })
+        }
+      }
+      setLines(next)
+    }
+
+    measure()
+    if (!Object.keys(matches).length) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(board)
+    board.querySelectorAll('section').forEach(section => observer.observe(section))
+    return () => observer.disconnect()
+  }, [boardRef, matches])
+
+  return <svg className="study-match-connections" aria-hidden="true" focusable="false">
+    {lines.map(({ key, x1, y1, x2, y2, middle, hue }) => (
+      <g key={key} style={{ '--match-hue': hue }}>
+        <path d={`M ${x1} ${y1} C ${middle} ${y1}, ${middle} ${y2}, ${x2} ${y2}`} />
+        <circle cx={x1} cy={y1} r="3" />
+        <circle cx={x2} cy={y2} r="3" />
+      </g>
+    ))}
+  </svg>
+}
+
 function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
+  const boardRef = useRef(null)
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
   const [feedback, setFeedback] = useState(null)
@@ -100,13 +147,15 @@ function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
       <span>{feedback?.text || (selected ? 'Matching' : 'Choose a prompt to begin.')}</span>
       {selected && <Cell value={selected.prompt} />}
     </div>
-    <div className="study-table-match">
+    <div className="study-table-match" ref={boardRef}>
+      <MatchConnections boardRef={boardRef} matches={matches} />
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
         {prompts.map(item => {
           const done = finishedPrompt(item, matches)
           const required = item.answers.filter(Boolean).length
           const found = item.answers.filter((answer, column) => answer && Object.hasOwn(matches[column] || {}, item.id)).length
-          return <button key={item.id} type="button" aria-pressed={selected?.id === item.id} data-result={done ? 'correct' : undefined}
+          return <button key={item.id} type="button" data-match-prompt={item.id}
+            aria-pressed={selected?.id === item.id} data-result={done ? 'correct' : undefined}
             disabled={done} onClick={() => { setSelected(item); setFeedback(null) }}>
             <Cell value={item.prompt} /><span>{done ? <><Check size={14} aria-hidden="true" />Matched</> : `${found}/${required}`}</span>
           </button>
@@ -120,7 +169,7 @@ function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
             {choices.map(choice => {
               const done = used.includes(choice.id)
               const incorrect = feedback?.kind === 'incorrect' && feedback.column === column && feedback.id === choice.id
-              return <button key={choice.id} type="button" disabled={done}
+              return <button key={choice.id} type="button" disabled={done} data-match-answer={`${column}-${choice.id}`}
                 data-result={done ? 'correct' : incorrect ? 'incorrect' : undefined} onClick={() => match(column, choice)}>
                 <Cell value={choice.value} />
                 {done && <span><Check size={14} aria-hidden="true" />Matched</span>}
