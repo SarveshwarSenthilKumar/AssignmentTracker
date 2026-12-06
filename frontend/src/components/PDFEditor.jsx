@@ -873,6 +873,22 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
   const [inserting, setInserting] = useState(false)
   const [selectedInsertId, setSelectedInsertId] = useState(null)
   const [writingNoteId,setWritingNoteId]=useState(null)
+  useEffect(() => {
+    if (selectedInsertId == null) return
+
+    const dismissSelection = event => {
+      if (!event.isPrimary || event.button !== 0) return
+      const annotation = event.target?.closest?.('[data-pdf-annotation-id]')
+      if (annotation?.dataset.pdfAnnotationId === String(selectedInsertId) &&
+          editorRootRef.current?.contains(annotation)) return
+
+      setSelectedInsertId(null)
+      setWritingNoteId(null)
+    }
+
+    document.addEventListener('pointerdown', dismissSelection, true)
+    return () => document.removeEventListener('pointerdown', dismissSelection, true)
+  }, [selectedInsertId])
   const [insertGuides, setInsertGuides] = useState(null)
   const insertingRef = useRef(false)
   const viewerRef = useRef(null)
