@@ -23,27 +23,19 @@ const Cell = memo(function Cell({ value }) {
   return <span className="study-table-cell">{content}</span>
 })
 
-function makeSession(cards, mode, answerLabels, { count = cards.length, fullPrep = false, previous = [] } = {}) {
+function makeSession(cards, mode, answerLabels, { count = cards.length, previous = [] } = {}) {
   const shuffled = shuffle(cards)
   if (shuffled.length > 1 && previous.length === count &&
       shuffled.slice(0, count).every((card, index) => card.id === previous[index].id)) {
     shuffled.push(shuffled.shift())
   }
   const selected = shuffled.slice(0, count)
-  const rounds = []
-  if (mode === 'matching') {
-    const roundSize = fullPrep ? count : 6
-    for (let index = 0; index < selected.length; index += roundSize) {
-      const prompts = selected.slice(index, index + roundSize)
-      const groups = answerLabels.map((label, column) => ({
-        label, column,
-        choices: shuffle(prompts.filter(item => item.answers[column])
-          .map(item => ({ id: item.id, value: item.answers[column] }))),
-      })).filter(group => group.choices.length)
-      rounds.push({ prompts, groups })
-    }
-  }
-  return { mode, cards: selected, rounds, answerLabels, fullPrep }
+  const groups = mode === 'matching' ? answerLabels.map((label, column) => ({
+    label, column,
+    choices: shuffle(selected.filter(item => item.answers[column])
+      .map(item => ({ id: item.id, value: item.answers[column] }))),
+  })).filter(group => group.choices.length) : []
+  return { mode, cards: selected, groups, answerLabels }
 }
 
 const emptyScore = { correct: 0, attempts: 0, streak: 0, best: 0 }
@@ -64,11 +56,11 @@ function PracticeScore({ completed, total, correct, attempts, streak, best, labe
   </div>
 }
 
-function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, onAttempt }) {
+function MatchingBoard({ prompts, groups, promptLabel, onAttempt }) {
   const [selected, setSelected] = useState(null)
   const [matches, setMatches] = useState({})
   const [feedback, setFeedback] = useState(null)
-  const goal = round.groups.reduce((count, group) => count + group.choices.length, 0)
+  const goal = groups.reduce((count, group) => count + group.choices.length, 0)
   const matched = Object.values(matches).reduce((count, group) => count + Object.keys(group).length, 0)
   const complete = matched === goal
   const finishedPrompt = (item, progress) => item.answers.every((answer, column) =>
@@ -81,7 +73,7 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, on
     }
     const group = matches[column] || {}
     // Equal-looking prompts can be matched in either order.
-    const candidates = [selected, ...round.prompts.filter(item => item.id !== selected.id && item.prompt === selected.prompt)]
+    const candidates = [selected, ...prompts.filter(item => item.id !== selected.id && item.prompt === selected.prompt)]
     const available = candidates.filter(item => !Object.hasOwn(group, item.id) && item.answers[column])
     if (!available.length) {
       setFeedback({ text: 'This prompt has no remaining matches in that column.' })
@@ -97,20 +89,20 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, on
     setMatches(next)
     if (finishedPrompt(selected, next)) setSelected(null)
     onAttempt(true)
-    setFeedback({ kind: 'correct', text: matched + 1 === goal ? 'Round complete.' : 'Correct match!' })
+    setFeedback({ kind: 'correct', text: matched + 1 === goal ? 'All answers matched.' : 'Correct match!' })
   }
 
   return <>
-    <p>{fullPrep ? `Full prep · ${round.prompts.length} prompts.` : `Round ${number} of ${total}.`} Select a prompt, then find its match in each answer column.</p>
+    <p>{prompts.length} {prompts.length === 1 ? 'prompt' : 'prompts'} on this board. Select a prompt, then find its match in each answer column.</p>
     <div className="study-practice-feedback" data-feedback={feedback?.kind} role="status">
       {feedback?.kind === 'correct' ? <Check size={18} aria-hidden="true" /> :
         feedback?.kind === 'incorrect' ? <X size={18} aria-hidden="true" /> : <HelpCircle size={18} aria-hidden="true" />}
       <span>{feedback?.text || (selected ? 'Matching' : 'Choose a prompt to begin.')}</span>
       {selected && <Cell value={selected.prompt} />}
     </div>
-    <div className={fullPrep ? 'study-table-match study-table-full-prep' : 'study-table-match'}>
+    <div className="study-table-match">
       <section aria-label="Prompts"><h3><Cell value={promptLabel} /></h3>
-        {round.prompts.map(item => {
+        {prompts.map(item => {
           const done = finishedPrompt(item, matches)
           const required = item.answers.filter(Boolean).length
           const found = item.answers.filter((answer, column) => answer && Object.hasOwn(matches[column] || {}, item.id)).length
@@ -121,7 +113,7 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, on
         })}
       </section>
       <div className="study-table-answer-groups">
-        {round.groups.map(({ column, choices, label }) => {
+        {groups.map(({ column, choices, label }) => {
           const used = Object.values(matches[column] || {})
           return <section key={column} aria-labelledby={`study-table-answer-${column}`}>
             <h3 id={`study-table-answer-${column}`}><Cell value={label} /></h3>
@@ -140,8 +132,7 @@ function MatchingRound({ round, promptLabel, number, total, fullPrep, onNext, on
       </div>
     </div>
     {complete && <div className="study-practice-finish"><Trophy size={22} aria-hidden="true" />
-      <strong>{number === total ? (fullPrep ? 'Full prep complete!' : 'Practice complete!') : 'Round complete!'}</strong>
-      {number < total && <button type="button" className="study-practice-primary" onClick={onNext}>Next round</button>}
+      <strong>Practice complete!</strong>
     </div>}
   </>
 }
@@ -191,7 +182,6 @@ export default function StudyTablePractice({ token, onClose }) {
   const [practiceCount, setPracticeCount] = useState('')
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
-  const [round, setRound] = useState(0)
   const [score, setScore] = useState(emptyScore)
   const [error, setError] = useState('')
   const [editRows, setEditRows] = useState(false)
@@ -357,17 +347,15 @@ export default function StudyTablePractice({ token, onClose }) {
       return
     }
     setError('')
-    setRound(0)
     setScore(emptyScore)
     const count = fullPrep || !selectedCount ? cards.length : Number(selectedCount)
-    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), { count, fullPrep }))
+    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), { count }))
   }
 
   function randomize() {
     setSession(makeSession(cards, session.mode, session.answerLabels, {
-      count: session.cards.length, fullPrep: session.fullPrep, previous: session.cards,
+      count: session.cards.length, previous: session.cards,
     }))
-    setRound(0)
     setScore(emptyScore)
     setShuffleCount(count => count + 1)
   }
@@ -386,7 +374,7 @@ export default function StudyTablePractice({ token, onClose }) {
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
     <header className="study-review-header study-practice-hero">
-      <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into matching rounds or flashcards.</p></div>
+      <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into a matching board or flashcards.</p></div>
       <button type="button" disabled={saving} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
     </header>
     {notice && <p role="status">{notice}</p>}
@@ -477,7 +465,7 @@ export default function StudyTablePractice({ token, onClose }) {
           ))}
         </select>
       </label>
-      <p>Matching uses up to six prompts per round. Full prep uses every available row on one board.</p>
+      <p>Matching puts your selected rows on one board. Full prep always uses every available row.</p>
       <div className="study-table-actions">
         <button type="button" className="study-practice-primary" disabled={!cards.length} onClick={() => start('matching')}>Start matching</button>
         <button type="button" disabled={!cards.length} onClick={() => start('matching', true)}><Target size={16} aria-hidden="true" /> Start full prep</button>
@@ -494,8 +482,8 @@ export default function StudyTablePractice({ token, onClose }) {
       {session.mode === 'matching' ? <>
         <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
           label="Matched" {...score} />
-        <MatchingRound key={`${shuffleCount}-${round}`} round={session.rounds[round]} number={round + 1}
-        total={session.rounds.length} fullPrep={session.fullPrep} onNext={() => setRound(value => value + 1)} promptLabel={promptLabel} onAttempt={recordAttempt} />
+        <MatchingBoard key={shuffleCount} prompts={session.cards} groups={session.groups}
+          promptLabel={promptLabel} onAttempt={recordAttempt} />
       </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}

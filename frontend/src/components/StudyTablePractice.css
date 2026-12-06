@@ -93,8 +93,6 @@
 .study-table-match section { min-width: 0; display: grid; align-content: start; gap: 8px; }
 .study-table-match > section > h3 { color: var(--practice-violet); }
 .study-table-answer-groups section > h3 { color: var(--practice-teal); }
-.study-table-full-prep section { max-block-size: 65vh; overflow: auto; padding: 4px; }
-.study-table-full-prep section h3 { position: sticky; inset-block-start: -4px; z-index: 1; padding-block: 4px; background: var(--surface-base); }
 .study-table-match h3, .study-table-card h3 { font-weight: 650; }
 .study-table-match button {
   width: 100%;
