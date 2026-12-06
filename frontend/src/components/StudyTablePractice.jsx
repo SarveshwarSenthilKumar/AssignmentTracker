@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { parsePracticeTable, shuffle } from '../lib/studyTablePractice'
+import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
 import './StudyTablePractice.css'
 
 const Cell = memo(function Cell({ value }) {
@@ -11,7 +11,8 @@ const Cell = memo(function Cell({ value }) {
     if (parts[index]) content.push(<span key={index}>{parts[index]}</span>)
     const formula = parts[index + 1] ?? parts[index + 2] ?? parts[index + 3] ?? parts[index + 4]
     if (formula !== undefined) {
-      const html = katex.renderToString(formula, {
+      const latex = /\\{2}[(\[]/.test(value) ? formula.replace(/\\{2}(?=[a-zA-Z!])/g, '\\') : formula
+      const html = katex.renderToString(latex, {
         trust: false, throwOnError: false, strict: 'ignore', maxExpand: 1000, maxSize: 20,
       })
       content.push(<span key={index + 1} dangerouslySetInnerHTML={{ __html: html }} />)
@@ -117,6 +118,18 @@ export default function StudyTablePractice({ onClose }) {
     } catch (failure) { setError(failure.message) }
   }
 
+  function paste(event) {
+    const tableText = tableFromClipboard(event.clipboardData.getData('text/html'))
+    if (!tableText) return
+    event.preventDefault()
+    if (tableText.length > 24000) {
+      setError('Use a table of up to 24,000 characters.')
+      return
+    }
+    setSource(tableText)
+    setError('')
+  }
+
   function start(mode) {
     const pairs = table.rows.map((row, id) => ({ id, prompt: row[columns.prompt], answer: row[columns.answer] }))
       .filter(pair => pair.prompt && pair.answer)
@@ -137,12 +150,21 @@ export default function StudyTablePractice({ onClose }) {
       <button type="button" onClick={onClose}>Back to Study</button>
     </header>
     {!table && <form className="study-form" onSubmit={load}>
-      <label>Markdown table<textarea autoFocus required maxLength={24000} value={source} onChange={event => setSource(event.target.value)}
+      <label>Markdown or copied table<textarea autoFocus required maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
         placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
       <button type="submit">Load table</button>
     </form>}
     {table && !session && <div className="study-form">
       <p>{table.rows.length} rows loaded. Choose which columns to practice.</p>
+      <div className="study-table-preview">
+        <table>
+          <caption>First two rows</caption>
+          <thead><tr>{table.headers.map((header, index) => <th scope="col" key={index}><Cell value={header} /></th>)}</tr></thead>
+          <tbody>{table.rows.slice(0, 2).map((row, index) => <tr key={index}>
+            {row.map((value, column) => <td key={column}><Cell value={value} /></td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
       <div className="study-table-actions">
         {Object.entries(columns).map(([side, value]) => <label key={side}>{side === 'prompt' ? 'Prompt column' : 'Answer column'}
           <select value={value} onChange={event => setColumns(previous => ({ ...previous, [side]: Number(event.target.value) }))}>

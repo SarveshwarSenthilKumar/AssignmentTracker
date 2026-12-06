@@ -20,6 +20,10 @@
 .study-table-cell { display: block; min-width: 0; overflow: auto; overflow-wrap: anywhere; padding-block: 3px; }
 .study-table-card { padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-panel); }
 .study-table-card p { margin-block: 8px 16px; }
+.study-table-practice .study-table-preview { display: block; overflow-x: auto; margin-block: 12px; }
+.study-table-preview table { width: 100%; border-collapse: collapse; text-align: start; }
+.study-table-preview caption { text-align: start; color: var(--text-secondary); }
+.study-table-preview :is(th, td) { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: start; }
 @media (max-width: 540px) {
   .study-table-match button { display: grid; justify-content: stretch; gap: 3px; }
 }
