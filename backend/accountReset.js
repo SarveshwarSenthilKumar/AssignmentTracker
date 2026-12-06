@@ -28,6 +28,7 @@ async function resetAccountWorkspace({ userId, models, startSession }) {
       if (models.AccountConnectionState) await models.AccountConnectionState.deleteMany(owner, {session});
       if (models.AIApproval) await models.AIApproval.deleteMany(owner, {session});
       if (models.StudyItem) await models.StudyItem.deleteMany(owner, {session});
+      if (models.StudyTableLibrary) await models.StudyTableLibrary.deleteOne({_id: userId}, {session});
       if (models.SavedJob) await models.SavedJob.deleteMany(owner, {session});
       if (models.DetectiveWall) await models.DetectiveWall.deleteMany(owner, {session});
       if (models.ResumeDraft) await models.ResumeDraft.deleteMany(owner, {session});

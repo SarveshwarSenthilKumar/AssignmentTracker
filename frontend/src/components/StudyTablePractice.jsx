@@ -1,8 +1,9 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
+import { studyRequest } from '../lib/study'
 import './StudyTablePractice.css'
 
 const Cell = memo(function Cell({ value }) {
@@ -46,6 +47,11 @@ function makeSession(cards, mode, answerLabels, { count = cards.length, fullPrep
 }
 
 const emptyScore = { correct: 0, attempts: 0, streak: 0, best: 0 }
+
+function tableSource({ headers, rows }) {
+  return [headers, headers.map(() => '---'), ...rows]
+    .map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n')
+}
 
 function PracticeScore({ completed, total, correct, attempts, streak, best, label }) {
   return <div className="study-practice-score">
@@ -178,7 +184,7 @@ function Flashcards({ cards, promptLabel, answerLabels }) {
   </>
 }
 
-export default function StudyTablePractice({ onClose }) {
+export default function StudyTablePractice({ token, onClose }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
@@ -189,10 +195,31 @@ export default function StudyTablePractice({ onClose }) {
   const [score, setScore] = useState(emptyScore)
   const [error, setError] = useState('')
   const [editRows, setEditRows] = useState(false)
+  const [savedTables, setSavedTables] = useState([])
+  const [libraryLoading, setLibraryLoading] = useState(true)
+  const [savedTable, setSavedTable] = useState(null)
+  const [title, setTitle] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const saveLock = useRef(false)
   const cards = (table?.rows || []).map((row, id) => ({
     id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
   })).filter(card => card.prompt && card.answers.some(Boolean))
   const selectedCount = Number(practiceCount) < cards.length ? practiceCount : ''
+
+  useEffect(() => {
+    const request = new AbortController()
+    setLibraryLoading(true)
+    studyRequest(token, '/tables', { signal: request.signal }).then(data => {
+      if (!Array.isArray(data)) throw new Error('Could not read your saved tables.')
+      if (!request.signal.aborted) setSavedTables(data)
+    }).catch(failure => {
+      if (!request.signal.aborted) setError(failure.message)
+    }).finally(() => {
+      if (!request.signal.aborted) setLibraryLoading(false)
+    })
+    return () => request.abort()
+  }, [token])
 
   function load(event) {
     event.preventDefault()
@@ -202,6 +229,7 @@ export default function StudyTablePractice({ onClose }) {
       setPracticeCount('')
       setEditRows(false)
       setError('')
+      setNotice('')
     } catch (failure) { setError(failure.message) }
   }
 
@@ -240,9 +268,74 @@ export default function StudyTablePractice({ onClose }) {
       ? table.rows.filter((_, index) => index !== rowIndex)
       : table.rows.map((row, index) => index === rowIndex ? row.map((value, cell) => cell === column ? '' : value) : row)
     setTable({ ...table, rows })
-    const lines = [table.headers, table.headers.map(() => '---'), ...rows]
-    setSource(lines.map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n'))
+    setSource(tableSource({ ...table, rows }))
     setError('')
+    setNotice('')
+  }
+
+  function openSaved(item) {
+    const next = { headers: item.headers, rows: item.rows }
+    setSavedTable(item)
+    setTitle(item.title)
+    setTable(next)
+    setSource(tableSource(next))
+    setColumns({ prompt: item.prompt, answers: item.answers })
+    setPracticeCount(item.practiceCount ? String(item.practiceCount) : '')
+    setEditRows(false)
+    setError('')
+    setNotice('')
+  }
+
+  function backToLibrary() {
+    setTable(null)
+    setSavedTable(null)
+    setTitle('')
+    setSource('')
+    setError('')
+    setNotice('')
+  }
+
+  async function saveTable(event) {
+    event.preventDefault()
+    if (saveLock.current || !title.trim() || !table.rows.length) return
+    saveLock.current = true
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const item = await studyRequest(token, savedTable ? `/tables/${savedTable._id}` : '/tables', {
+        method: savedTable ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          ...table, title, ...columns, practiceCount: Number(selectedCount), revision: savedTable?.revision,
+        }),
+      })
+      setSavedTables(previous => [item, ...previous.filter(entry => entry._id !== item._id)])
+      setSavedTable(item)
+      setTitle(item.title)
+      setNotice('Table saved to your account.')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      saveLock.current = false
+      setSaving(false)
+    }
+  }
+
+  async function deleteSaved(item) {
+    if (saveLock.current || !window.confirm(`Delete the saved table “${item.title}”?`)) return
+    saveLock.current = true
+    setSaving(true)
+    setError('')
+    try {
+      await studyRequest(token, `/tables/${item._id}`, { method: 'DELETE' })
+      setSavedTables(previous => previous.filter(entry => entry._id !== item._id))
+      setNotice('Saved table deleted.')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      saveLock.current = false
+      setSaving(false)
+    }
   }
 
   function start(mode, fullPrep = false) {
@@ -285,14 +378,40 @@ export default function StudyTablePractice({ onClose }) {
   return <section className="study-table-practice" aria-labelledby="study-table-title">
     <header className="study-review-header study-practice-hero">
       <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into matching rounds or flashcards.</p></div>
-      <button type="button" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
+      <button type="button" disabled={saving} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
     </header>
-    {!table && <form className="study-form" onSubmit={load}>
-      <label>Markdown or copied table<textarea autoFocus required maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
-        placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
-      <button type="submit" className="study-practice-primary">Load table</button>
-    </form>}
+    {!table && <>
+      {!savedTable && <section className="study-form study-saved-tables" aria-labelledby="study-saved-title">
+        <h3 id="study-saved-title">Saved tables</h3>
+        {libraryLoading ? <p role="status">Loading saved tables…</p> : savedTables.length ? <ul>
+          {savedTables.map(item => <li key={item._id}>
+            <div><strong>{item.title}</strong><p>{item.rows.length} {item.rows.length === 1 ? 'row' : 'rows'} · {item.headers.length} columns</p></div>
+            <div className="study-table-actions">
+              <button type="button" disabled={saving} onClick={() => openSaved(item)} aria-label={`Open ${item.title}`}>Open</button>
+              <button type="button" disabled={saving} onClick={() => deleteSaved(item)} aria-label={`Delete ${item.title}`}>
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </li>)}
+        </ul> : <p>Save an imported table to practice it again later.</p>}
+      </section>}
+      <form className="study-form" onSubmit={load}>
+        <label>Markdown or copied table<textarea autoFocus required disabled={saving} maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
+          placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
+        <button type="submit" disabled={saving} className="study-practice-primary">Load table</button>
+        {savedTable && <button type="button" onClick={backToLibrary}>Back to saved tables</button>}
+      </form>
+    </>}
     {table && !session && <div className="study-form">
+      <form className="study-table-save" onSubmit={saveTable}>
+        <label>Table name<input required maxLength={120} value={title} disabled={saving} onChange={event => { setTitle(event.target.value); setNotice('') }}
+          placeholder="Example: Trig derivatives and integrals" /></label>
+        <button type="submit" disabled={saving || libraryLoading || !title.trim() || !table.rows.length}>
+          {saving ? 'Saving…' : savedTable ? 'Save changes' : 'Save table'}
+        </button>
+        <button type="button" disabled={saving} onClick={backToLibrary}>Back to saved tables</button>
+      </form>
+      <fieldset className="study-table-setup" disabled={saving}>
       <p>{table.rows.length} rows loaded. Choose which columns to practice.</p>
       <div className="study-table-preview">
         <table>
@@ -354,6 +473,7 @@ export default function StudyTablePractice({ onClose }) {
         <button type="button" disabled={!cards.length} onClick={() => start('flashcards')}><Layers size={16} aria-hidden="true" /> Start flashcards</button>
         <button type="button" onClick={() => { setTable(null); setError('') }}>Edit table</button>
       </div>
+      </fieldset>
     </div>}
     {session && <>
       <div className="study-table-actions">
@@ -368,6 +488,7 @@ export default function StudyTablePractice({ onClose }) {
       </> :
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
     </>}
+    {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

@@ -620,6 +620,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 // Routes
 const StudyItem=require('./study')(app,authenticateToken,{mongoose,AssistantConversation,PDF});
+require('./studyTables')(app, authenticateToken, mongoose);
 const SavedJob=require('./jobs')(app,authenticateToken,mongoose);
 const DetectiveWall=require('./detectiveWalls')(app,authenticateToken,{mongoose});
 require('./globalSearch')(app,authenticateToken,{mongoose,User,Todo,PDF,Folder,PDFFolder,CalendarEntry,SavedJob,AssistantConversation,StudyItem,resourceLimits});
@@ -1039,7 +1040,7 @@ app.post('/api/user/reset', authenticateToken, async (req, res) => {
     if (!await bcrypt.compare(req.body.password, user.password)) return res.status(401).json({ message: 'The password is incorrect. No data was reset.' });
     releaseReset = await workspaceFence.acquire(userId, true);
     if (!releaseReset) return res.status(409).json({ message: 'Wait for uploads, saves, and imports to finish, then try the reset again.' });
-    const deleted = await resetAccountWorkspace({ userId, models: { AccountConnectionState:mongoose.models.AccountConnectionState, AIApproval:mongoose.models.AIApproval, Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
+    const deleted = await resetAccountWorkspace({ userId, models: { AccountConnectionState:mongoose.models.AccountConnectionState, AIApproval:mongoose.models.AIApproval, Friendship:mongoose.models.Friendship, FeatureSuggestion:mongoose.models.FeatureSuggestion, BugReport:mongoose.models.BugReport, EventAttendance:mongoose.models.EventAttendance, StudyItem, StudyTableLibrary:mongoose.models.StudyTableLibrary, SavedJob, DetectiveWall, Todo, PDF, Folder, PDFFolder, User, CalendarEntry, AssistantConversation, CalendarChange: calendarHistory.Change, TaskDeletionRecovery: taskRecovery.Recovery, ResumeDraft:mongoose.models.ResumeDraft, CoverLetterDraft:mongoose.models.CoverLetterDraft, DocumentSearchIndex:mongoose.models.DocumentSearchIndex, DocumentActivity:mongoose.models.DocumentActivity, DocumentComment:mongoose.models.DocumentComment }, startSession: () => mongoose.startSession() });
     res.json({ message: 'Account workspace reset.', deleted });
   } catch (error) {
     const unsupported = /Transaction numbers|replica set|mongos/i.test(error.message);

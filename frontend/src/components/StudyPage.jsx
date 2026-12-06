@@ -135,7 +135,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   if (tablePracticeOpen) return <div className="study-page">
     <TablePracticeBoundary onClose={() => setTablePracticeOpen(false)}>
       <Suspense fallback={<LoadingSkeleton label="Opening table practice…" />}>
-        <StudyTablePractice onClose={() => setTablePracticeOpen(false)} />
+        <StudyTablePractice token={token} onClose={() => setTablePracticeOpen(false)} />
       </Suspense>
     </TablePracticeBoundary>
   </div>
