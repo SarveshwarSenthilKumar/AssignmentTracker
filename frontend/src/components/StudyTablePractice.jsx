@@ -1,26 +1,22 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { parsePracticeTable, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
+import { formatPracticeTable, formulaSheetMarkdown, parsePracticeTable, practiceMathParts, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
 import { studyRequest } from '../lib/study'
+import StudyPracticeTime from './StudyPracticeTime'
 import './StudyTablePractice.css'
 
+const FormulaSheetEditor = lazy(() => import('./FormulaSheetEditor'))
+
 const Cell = memo(function Cell({ value }) {
-  const parts = value.split(/\\{1,2}\((.*?)\\{1,2}\)|\\{1,2}\[(.*?)\\{1,2}\]|\$\$(.*?)\$\$|\$([^$]+)\$/g)
-  const content = []
-  for (let index = 0; index < parts.length; index += 5) {
-    if (parts[index]) content.push(<span key={index}>{parts[index]}</span>)
-    const formula = parts[index + 1] ?? parts[index + 2] ?? parts[index + 3] ?? parts[index + 4]
-    if (formula !== undefined) {
-      const latex = /\\{2}[(\[]/.test(value) ? formula.replace(/\\{2}(?=[a-zA-Z!])/g, '\\') : formula
-      const html = katex.renderToString(latex, {
-        trust: false, throwOnError: false, strict: 'ignore', maxExpand: 1000, maxSize: 20,
-      })
-      content.push(<span key={index + 1} dangerouslySetInnerHTML={{ __html: html }} />)
-    }
-  }
-  return <span className="study-table-cell">{content}</span>
+  return <span className="study-table-cell">{practiceMathParts(value).map((part, index) => {
+    if (part.text !== undefined) return <span key={index}>{part.text}</span>
+    const html = katex.renderToString(part.latex, {
+      trust: false, throwOnError: false, strict: 'ignore', maxExpand: 1000, maxSize: 20,
+    })
+    return <span key={index} dangerouslySetInnerHTML={{ __html: html }} />
+  })}</span>
 })
 
 const defaultLayout = { shufflePrompts: true, shuffleAnswers: true, promptsOnRight: false }
@@ -67,11 +63,6 @@ function makeSession(cards, mode, answerLabels, layout, { count = cards.length, 
 }
 
 const emptyScore = { correct: 0, attempts: 0, streak: 0, best: 0 }
-
-function tableSource({ headers, rows }) {
-  return [headers, headers.map(() => '---'), ...rows]
-    .map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n')
-}
 
 function PracticeScore({ completed, total, correct, attempts, streak, best, label }) {
   return <div className="study-practice-score">
@@ -273,6 +264,9 @@ export default function StudyTablePractice({ token, onClose }) {
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
   const [layout, setLayout] = useState(defaultLayout)
+  const [showTimer, setShowTimer] = useState(false)
+  const [showClock, setShowClock] = useState(false)
+  const [timerMinutes, setTimerMinutes] = useState('5')
   const [practiceCount, setPracticeCount] = useState('')
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
@@ -285,6 +279,8 @@ export default function StudyTablePractice({ token, onClose }) {
   const [title, setTitle] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetDraft, setSheetDraft] = useState(null)
   const saveLock = useRef(false)
   const cards = (table?.rows || []).map((row, id) => ({
     id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
@@ -316,6 +312,7 @@ export default function StudyTablePractice({ token, onClose }) {
         .map(header => header.replace(/\s+\\{1,2}\([\s\S]*$/, ''))
         .join(' / ').slice(0, 120).trim() || 'Study table'
       setTable(imported)
+      setSheetDraft(null)
       setTitle(name)
       setColumns(defaults)
       setLayout(nextLayout)
@@ -360,7 +357,7 @@ export default function StudyTablePractice({ token, onClose }) {
       ? table.rows.filter((_, index) => index !== rowIndex)
       : table.rows.map((row, index) => index === rowIndex ? row.map((value, cell) => cell === column ? '' : value) : row)
     setTable({ ...table, rows })
-    setSource(tableSource({ ...table, rows }))
+    setSource(formatPracticeTable({ ...table, rows }))
     setError('')
     setNotice('')
   }
@@ -370,7 +367,8 @@ export default function StudyTablePractice({ token, onClose }) {
     setSavedTable(item)
     setTitle(item.title)
     setTable(next)
-    setSource(tableSource(next))
+    setSheetDraft(null)
+    setSource(formatPracticeTable(next))
     setColumns({ prompt: item.prompt, answers: item.answers })
     setLayout({
       shufflePrompts: item.shufflePrompts ?? defaultLayout.shufflePrompts,
@@ -388,6 +386,7 @@ export default function StudyTablePractice({ token, onClose }) {
     setSavedTable(null)
     setTitle('')
     setSource('')
+    setSheetDraft(null)
     setError('')
     setNotice('')
   }
@@ -499,6 +498,18 @@ export default function StudyTablePractice({ token, onClose }) {
 
   const promptLabel = table?.headers[columns.prompt]
 
+  function openFormulaSheet() {
+    if (!sheetDraft) {
+      const name = (title.trim() ? `${title.trim()} — Formula sheet` : 'Formula sheet').slice(0, 120)
+      setSheetDraft({ title: name, text: formulaSheetMarkdown(name, table) })
+    }
+    setSheetOpen(true)
+  }
+
+  if (sheetOpen && sheetDraft) return <Suspense fallback={<p role="status">Opening formula sheet…</p>}>
+    <FormulaSheetEditor draft={sheetDraft} onChange={setSheetDraft} onClose={() => setSheetOpen(false)} />
+  </Suspense>
+
   return <section className="study-table-practice" aria-labelledby="study-table-title">
     <header className="study-review-header study-practice-hero">
       <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into a matching board or flashcards.</p></div>
@@ -525,6 +536,9 @@ export default function StudyTablePractice({ token, onClose }) {
         <label>Markdown or copied table<textarea autoFocus required disabled={saving} maxLength={24000} value={source} onPaste={paste} onChange={event => setSource(event.target.value)}
           placeholder={'| Function | Derivative | Antiderivative |\n| --- | --- | --- |\n| $\\sin x$ | $\\cos x$ | $-\\cos x+C$ |'} /></label>
         <button type="submit" disabled={saving || libraryLoading} className="study-practice-primary">Load table</button>
+        {!savedTable && <button type="button" disabled={saving} onClick={openFormulaSheet}>
+          {sheetDraft ? 'Open formula sheet' : 'Start a blank formula sheet'}
+        </button>}
         {savedTable && <button type="button" onClick={backToLibrary}>Back to saved tables</button>}
       </form>
     </>}
@@ -536,6 +550,9 @@ export default function StudyTablePractice({ token, onClose }) {
           {saving ? 'Saving…' : savedTable ? 'Save changes' : 'Save table'}
         </button>
         <button type="button" disabled={saving} onClick={backToLibrary}>Back to saved tables</button>
+        <button type="button" disabled={saving} onClick={openFormulaSheet}>
+          {sheetDraft ? 'Open formula sheet' : 'Create formula sheet'}
+        </button>
       </form>
       <fieldset className="study-table-setup" disabled={saving}>
       <p>{table.rows.length} rows loaded. Choose which columns to practice.</p>
@@ -623,6 +640,8 @@ export default function StudyTablePractice({ token, onClose }) {
       <details className="study-table-answer-options study-practice-live-settings">
         <summary>Practice settings</summary>
         <LayoutControls layout={layout} onChange={changeLayout} matching={session.mode === 'matching'} />
+        <label><input type="checkbox" checked={showTimer} onChange={event => setShowTimer(event.target.checked)} />Show countdown timer</label>
+        <label><input type="checkbox" checked={showClock} onChange={event => setShowClock(event.target.checked)} />Show clock</label>
         {session.groups.length > 1 && <div className="study-practice-column-order">
           <p>Answer column order on this board</p>
           {session.groups.map((group, index) => <div key={group.column}>
@@ -632,6 +651,8 @@ export default function StudyTablePractice({ token, onClose }) {
           </div>)}
         </div>}
       </details>
+      <StudyPracticeTime key={shuffleCount} showTimer={showTimer} showClock={showClock}
+        minutes={timerMinutes} onMinutesChange={setTimerMinutes} />
       {session.mode === 'matching' ? <>
         <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
           label="Matched" {...score} />

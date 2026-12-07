@@ -1,5 +1,37 @@
 const maxTableLength = 24000
 
+export function practiceMathParts(value) {
+  const parts = value.split(/\\{1,2}\((.*?)\\{1,2}\)|\\{1,2}\[(.*?)\\{1,2}\]|\$\$(.*?)\$\$|\$([^$]+)\$/g)
+  const escaped = /\\{2}[(\[]/.test(value)
+  const result = []
+  for (let index = 0; index < parts.length; index += 5) {
+    if (parts[index]) result.push({ text: parts[index] })
+    const formula = parts[index + 1] ?? parts[index + 2] ?? parts[index + 3] ?? parts[index + 4]
+    if (formula !== undefined) result.push({
+      latex: escaped ? formula.replace(/\\{2}(?=[a-zA-Z!])/g, '\\') : formula,
+    })
+  }
+  return result
+}
+
+export function formatPracticeTable({ headers, rows }) {
+  return [headers, headers.map(() => '---'), ...rows]
+    .map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n')
+}
+
+export function formulaSheetMarkdown(title, table) {
+  const heading = '# ' + title.replace(/\s+/g, ' ').trim() + '\n\n'
+  if (!table) return heading
+  function formatCell(value) {
+    return practiceMathParts(value).map(part => part.text ??
+      ('$' + part.latex.replaceAll('|', '\\vert ') + '$')).join('')
+  }
+  return heading + formatPracticeTable({
+    headers: table.headers.map(formatCell),
+    rows: table.rows.map(row => row.map(formatCell)),
+  }) + '\n'
+}
+
 function cells(line) {
   return line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
     .split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'))
