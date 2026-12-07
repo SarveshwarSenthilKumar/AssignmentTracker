@@ -2262,7 +2262,7 @@ function App({onFaviconPage, currentHash}) {
           </div>
         </div>
 
-        <FolderHierarchyControls folders={folders} selected={selectedFolder} token={token} base="/api/folders" documents={pdfs} onDocumentsChange={setPdfs} onOpenDocument={openDocument} onFoldersChange={setFolders} onSelect={setSelectedFolder} onCreate={id=>{setNewFolderParent(id);setNewFolderName('');setShowFolderModal(true)}} disabled={loading}/>
+        <FolderHierarchyControls folders={folders} selected={selectedFolder} token={token} base="/api/folders" documents={pdfs} onDocumentsChange={setPdfs} onOpenDocument={openDocument} onFoldersChange={setFolders} onSelect={setSelectedFolder} onCreate={id=>{setNewFolderParent(id);setNewFolderName('');setShowFolderModal(true)}} onDeleteContents={id=>deleteFolder(id,true)} disabled={loading}/>
         {folders.filter(folder=>folder._id===selectedFolder).map(folder=><TaskFolderSharing key={folder._id} folder={folder} token={token}/>)}
         <form onSubmit={addTodo} className="task-create-form mb-6">
           <div className="task-create-fields flex gap-3">

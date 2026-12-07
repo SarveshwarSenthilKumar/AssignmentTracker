@@ -64,6 +64,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
   const inStarred = selectedFolder === 'starred'
   const inShared = selectedFolder === 'shared'
   const destinationFolder = selectedFolder && !['all', 'trash', 'starred', 'shared'].includes(selectedFolder) ? selectedFolder : null
+  const selectedFolderRecord = folders.find(folder => folder._id === destinationFolder)
   const namingFolder = modal?.type === 'new-folder' || modal?.type === 'rename-folder'
   const namingFile = ['rename', 'new-notes', 'new-notebook'].includes(modal?.type)
   const nameConflict = namingFolder
@@ -401,6 +402,10 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
           <span>{visible.length} {visible.length === 1 ? 'file' : 'files'}</span>
         </div>
         <div className="library-header-actions">
+          {!guest && selectedFolderRecord && <button type="button" className="library-danger" disabled={busy || creating}
+            onClick={() => setModal({ type: 'delete-folder', folder: selectedFolderRecord })}>
+            <Trash2 size={16} aria-hidden="true" />Delete folder and contents
+          </button>}
           <button type="button" className="library-refresh" disabled={busy} aria-label="Refresh document library" title="Refresh library" onClick={refresh}><RefreshCw size={16}/></button>
           {!inTrash && <>
             <button type="button" disabled={busy || creating} onClick={()=>{if(guest){guest.notes();return}setValue('Untitled notes');setNoteTemplate('blank');setModal({type:'new-notes'})}}><FileText size={16}/>{guest?'Notes':'New notes'}</button>
