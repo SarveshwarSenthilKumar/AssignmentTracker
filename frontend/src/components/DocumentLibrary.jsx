@@ -35,6 +35,102 @@ const documentIconColors = [
   ['Violet', '#a08bc6'], ['Pink', '#d392a8'], ['Orange', '#d49a72'], ['Gold', '#c5b06b'],
 ]
 
+function DocumentSelectionSurface({ selected, onSelect, disabled, children }) {
+  const gesture = useRef(null)
+  const [preview, setPreview] = useState(null)
+
+  function start(event) {
+    if (disabled || event.button !== 0 || event.pointerType === 'touch' || !event.isPrimary ||
+        event.target !== event.currentTarget) return
+    const surface = event.currentTarget
+    const bounds = surface.getBoundingClientRect()
+    gesture.current = {
+      pointerId: event.pointerId, surface, selected,
+      x: event.clientX - bounds.left, y: event.clientY - bounds.top,
+      clientX: event.clientX, clientY: event.clientY, active: false,
+      mode: event.ctrlKey || event.metaKey ? 'toggle' : event.shiftKey ? 'add' : 'replace',
+    }
+    event.preventDefault()
+    surface.setPointerCapture(event.pointerId)
+  }
+
+  function measure(active, clientX, clientY) {
+    const bounds = active.surface.getBoundingClientRect()
+    const x = Math.max(0, Math.min(bounds.width, clientX - bounds.left))
+    const y = Math.max(0, Math.min(bounds.height, clientY - bounds.top))
+    if (!active.active && Math.hypot(x - active.x, y - active.y) < 5) return null
+    active.active = true
+    const left = Math.min(active.x, x), right = Math.max(active.x, x)
+    const top = Math.min(active.y, y), bottom = Math.max(active.y, y)
+    const ids = new Set(active.mode === 'replace' ? [] : active.selected)
+    const tableView = active.surface.querySelector('.library-table-scroll')
+    const viewport = tableView?.getBoundingClientRect()
+    for (const row of tableView?.querySelectorAll('[data-library-file-id]') || []) {
+      const rect = row.getBoundingClientRect()
+      if (Math.min(rect.right, viewport.right) < bounds.left + left ||
+          Math.max(rect.left, viewport.left) > bounds.left + right ||
+          rect.bottom < bounds.top + top || rect.top > bounds.top + bottom) continue
+      const id = row.dataset.libraryFileId
+      if (active.mode === 'toggle' && active.selected.has(id)) ids.delete(id)
+      else ids.add(id)
+    }
+    return { ids, left, top, width: right - left, height: bottom - top }
+  }
+
+  function move(event) {
+    const active = gesture.current
+    if (!active || active.pointerId !== event.pointerId) return
+    active.clientX = event.clientX
+    active.clientY = event.clientY
+    setPreview(measure(active, active.clientX, active.clientY))
+  }
+
+  function cancel() {
+    const active = gesture.current
+    if (!active) return
+    gesture.current = null
+    if (active.surface.hasPointerCapture(active.pointerId)) active.surface.releasePointerCapture(active.pointerId)
+    setPreview(null)
+  }
+
+  function finish(event) {
+    const active = gesture.current
+    if (!active || active.pointerId !== event.pointerId) return
+    const result = measure(active, event.clientX, event.clientY)
+    cancel()
+    if (result) onSelect(result.ids)
+    else if (active.mode === 'replace') onSelect(new Set())
+  }
+
+  const dragging = preview !== null
+  useEffect(() => {
+    if (!dragging) return
+    function onScroll() {
+      const active = gesture.current
+      if (active) setPreview(measure(active, active.clientX, active.clientY))
+    }
+    function onKey(event) {
+      if (event.key !== 'Escape' || !gesture.current) return
+      event.preventDefault()
+      event.stopPropagation()
+      cancel()
+    }
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [dragging])
+
+  return <div className="library-selection-surface" onPointerDown={start} onPointerMove={move}
+    onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel}>
+    {children(preview?.ids ?? selected)}
+    {preview && <div className="library-selection-box" aria-hidden="true"
+      style={{ left: preview.left, top: preview.top, width: preview.width, height: preview.height }} />}
+  </div>
+}
+
 export default function DocumentLibrary({ tasks = [], onOpenTask, loading = false, documents, folders, token, onOpen, onUpload, uploadPanel, onDocumentsChange, onFoldersChange, selectedFolder, onSelectFolder, keyboardEnabled = true,onSimplifyFile,navigationTarget,onNavigationHandled, guest }) {
   const openInTab = (event, route) => !guest && openPlatformTab(event, route)
   const [search, setSearch] = useState(''), [sort, setSort] = useState('updated')
@@ -444,10 +540,16 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
       <div className="library-selection"><label><input type="checkbox" aria-label="Select all matching documents" ref={input => { if (input) input.indeterminate = selected.size > 0 && !visible.every(file => selected.has(file._id)) }} checked={visible.length>0&&visible.every(file=>selected.has(file._id))} disabled={busy||!visible.length} onChange={e=>setSelected(e.target.checked?new Set(visible.map(file=>file._id)):new Set())}/>{selected.size?`${selected.size} selected`:'Select documents'}</label>{selected.size>0&&<><button disabled={busy} onClick={()=>setSelected(new Set())}>Clear</button>{inTrash?<button disabled={busy} onClick={()=>run(()=>action('restore',[...selected]))}><RotateCcw size={15}/>Restore</button>:<>{!guest&&<button disabled={busy} onClick={()=>openMove([...selected])}><ArrowRight size={15}/>Move</button>}{canMerge && <button type="button" disabled={busy} onClick={()=>{setMergeName('Merged PDF');setError('');setMergeIds(selectedFiles.map(file=>file._id))}}><Files size={15}/>Merge PDFs</button>}<button className="library-danger" disabled={busy} onClick={()=>run(()=>action('trash',[...selected]))}><Trash2 size={15}/>Move to Trash</button></>}</>}{busy&&<Loader2 className="animate-spin" size={17}/>}</div>
       <PaginationControls pagination={pagination} label="Documents" />
       </div>
-      {visible.length > 0 && <div className="library-table-scroll"><table className="library-table"><thead><tr><th className="library-check-column"></th><th>Name</th><th>Folder</th><th>Updated</th><th className="library-actions-heading">Actions</th></tr></thead><tbody>{pagination.items.map(file=><tr key={file._id} data-library-file-id={file._id} tabIndex={-1} className={selected.has(file._id)?'is-selected':''} draggable={!inTrash&&!busy} onDragStart={e=>{const ids=selected.has(file._id)?[...selected]:[file._id];e.dataTransfer.setData('application/x-assignment-documents',JSON.stringify(ids));e.dataTransfer.effectAllowed='move'}} onDragEnd={()=>setDropTarget(null)}><td><input type="checkbox" aria-label={`Select ${file.name}`} checked={selected.has(file._id)} disabled={busy} onChange={()=>toggle(file._id)}/></td><td><button className="library-file-open" disabled={inTrash||busy} onClick={event => onOpen(file._id, event)}><span className="library-file-glyph" style={/^#[a-f\d]{6}$/i.test(file.iconColor || '') ? {'--document-icon-color':file.iconColor} : undefined}><DocumentFileIcon file={file} size={17}/></span><span><strong>{file.name}</strong><DocumentCopyNote name={file.copiedFromName}/><small>{file.originalName}</small>{file.tags?.length>0&&<small>{file.tags.join(' · ')}</small>}</span><em>{file.originalName?.split('.').pop()||'FILE'}</em></button><div className="flex flex-wrap gap-1 mt-1">{tasks.filter(task=>documentTaskIds(file).includes(task._id)).map(task=><button key={task._id} type="button" className="text-xs text-slate-300 border border-slate-600 rounded px-2 py-1" onClick={()=>onOpenTask?.(task)} title={`Open task: ${task.text}`}>Task: {task.text}</button>)}</div></td><td><span className="library-folder-name">{folders.find(folder=>folder._id===file.pdfFolder)?.name||'Unfiled'}</span></td><td><time dateTime={file.updatedAt||file.createdAt}>{new Date(file.updatedAt||file.createdAt).toLocaleDateString()}</time></td><td><div className="library-row-actions">{inTrash?<><button disabled={busy} aria-label={`Restore ${file.name}`} onClick={()=>run(()=>action('restore',[file._id]))}><RotateCcw size={16}/><span>Restore</span></button><button type="button" className="library-danger" disabled={busy} onClick={()=>permanentlyDelete(file)}><Trash2 size={16}/><span>Delete permanently</span></button></>:<>{!guest&&<button type="button" disabled={busy} aria-label={`Share link for ${file.name}`} title="Share link" onClick={()=>setShareFile(file)}><Link2 size={16}/><span>Share</span></button>}<DocumentActionsMenu name={file.name}>
+      {visible.length > 0 && <>
+        <p className="library-selection-hint">Drag from the empty margin to select files.</p>
+        <DocumentSelectionSurface key={`${selectedFolder}-${search}-${sort}-${pagination.page}`}
+          selected={selected} onSelect={setSelected} disabled={busy || !keyboardEnabled || !!modal}>
+          {highlighted => <div className="library-table-scroll"><table className="library-table"><thead><tr><th className="library-check-column"></th><th>Name</th><th>Folder</th><th>Updated</th><th className="library-actions-heading">Actions</th></tr></thead><tbody>{pagination.items.map(file=><tr key={file._id} data-library-file-id={file._id} tabIndex={-1} className={highlighted.has(file._id)?'is-selected':''} draggable={!inTrash&&!busy} onDragStart={e=>{const ids=selected.has(file._id)?[...selected]:[file._id];e.dataTransfer.setData('application/x-assignment-documents',JSON.stringify(ids));e.dataTransfer.effectAllowed='move'}} onDragEnd={()=>setDropTarget(null)}><td><input type="checkbox" aria-label={`Select ${file.name}`} checked={highlighted.has(file._id)} disabled={busy} onChange={()=>toggle(file._id)}/></td><td><button className="library-file-open" disabled={inTrash||busy} onClick={event => onOpen(file._id, event)}><span className="library-file-glyph" style={/^#[a-f\d]{6}$/i.test(file.iconColor || '') ? {'--document-icon-color':file.iconColor} : undefined}><DocumentFileIcon file={file} size={17}/></span><span><strong>{file.name}</strong><DocumentCopyNote name={file.copiedFromName}/><small>{file.originalName}</small>{file.tags?.length>0&&<small>{file.tags.join(' · ')}</small>}</span><em>{file.originalName?.split('.').pop()||'FILE'}</em></button><div className="flex flex-wrap gap-1 mt-1">{tasks.filter(task=>documentTaskIds(file).includes(task._id)).map(task=><button key={task._id} type="button" className="text-xs text-slate-300 border border-slate-600 rounded px-2 py-1" onClick={()=>onOpenTask?.(task)} title={`Open task: ${task.text}`}>Task: {task.text}</button>)}</div></td><td><span className="library-folder-name">{folders.find(folder=>folder._id===file.pdfFolder)?.name||'Unfiled'}</span></td><td><time dateTime={file.updatedAt||file.createdAt}>{new Date(file.updatedAt||file.createdAt).toLocaleDateString()}</time></td><td><div className="library-row-actions">{inTrash?<><button disabled={busy} aria-label={`Restore ${file.name}`} onClick={()=>run(()=>action('restore',[file._id]))}><RotateCcw size={16}/><span>Restore</span></button><button type="button" className="library-danger" disabled={busy} onClick={()=>permanentlyDelete(file)}><Trash2 size={16}/><span>Delete permanently</span></button></>:<>{!guest&&<button type="button" disabled={busy} aria-label={`Share link for ${file.name}`} title="Share link" onClick={()=>setShareFile(file)}><Link2 size={16}/><span>Share</span></button>}<DocumentActionsMenu name={file.name}>
         {!guest&&<a href={`#/${documentRoute(file._id)}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={16} aria-hidden="true"/>Open in new tab</a>}
         <button type="button" disabled={busy} onClick={()=>{setValue(file.iconColor || '');setModal({type:'icon-color',file})}}><Palette size={16}/>Icon color</button>{!guest && conversionTargets(file).length > 0 && <button type="button" disabled={busy || !!converter}
         onClick={() => setConverter({ source: file, folderId: file.pdfFolder || null })}><FileDown size={16}/>Convert file</button>}{onSimplifyFile && <button type="button" disabled={busy} onClick={() => onSimplifyFile(file)}>Simplify with AI</button>}{!guest&&<button type="button" onClick={()=>{window.location.hash='/document-discussion/'+file._id}}>Comments</button>}{!guest&&<FileLockButton file={file} disabled={busy} showLabel/>}{!guest&&offlineButton(file)}{!guest&&<button type="button" disabled={busy} aria-label={`Copy ${file.name} with annotations`} title="Copy with annotations" onClick={()=>copyDocument(file,true)}><Copy size={16}/><span>Copy with annotations</span></button>}{!guest&&<button type="button" disabled={busy} aria-label={`Copy ${file.name} without annotations`} title="Copy without annotations" onClick={()=>copyDocument(file,false)}><Copy size={16}/><span>Copy without annotations</span></button>}<button type="button" className="library-star" disabled={busy} aria-label={`Star ${file.name}`} aria-pressed={!!file.starred} title={file.starred ? 'Remove star' : 'Star document'} onClick={()=>toggleStar(file)}><Star size={16} fill={file.starred ? 'currentColor' : 'none'} aria-hidden="true"/><span>{file.starred ? 'Remove star' : 'Star document'}</span></button>{!guest&&<button disabled={busy} aria-label={`Move ${file.name}`} title="Move to folder" onClick={()=>openMove([file._id])}><ArrowRight size={16}/><span>Move to folder</span></button>}<button disabled={busy} aria-label={`Rename ${file.name}`} title="Rename" onClick={()=>{setValue(file.name);setModal({type:'rename',file})}}><Edit2 size={16}/><span>Rename</span></button><button disabled={busy} aria-label={`Download ${file.name}`} title="Download original" onClick={()=>download(file)}><Download size={16}/><span>Download original</span></button>{(file.mimeType==='application/pdf'||/\.pdf$/i.test(file.originalName||''))&&<button disabled={busy} aria-label={`Download annotated PDF of ${file.name}`} title="Download annotated PDF" onClick={()=>downloadAnnotated(file)}><FileDown size={16}/><span>Download annotated PDF</span></button>}<button disabled={busy} aria-label={`Move ${file.name} to Trash`} title="Move to Trash" className="library-danger" onClick={()=>run(()=>action('trash',[file._id]))}><Trash2 size={16}/><span>Move to Trash</span></button></DocumentActionsMenu></>}</div></td></tr>)}</tbody></table></div>}
+        </DocumentSelectionSurface>
+      </>}
       {!visible.length && loading && !documents.length && <LoadingSkeleton label="Loading documents…" />}
       {!visible.length&&(!loading || documents.length > 0)&&<div className="library-empty"><Folder size={36}/><h3>{search?'No matching documents':inTrash?'Trash is empty':inStarred?'No starred documents':'This folder is empty'}</h3><p>{search?'Try a different name, filename, or tag.':inTrash?'Deleted documents will appear here for restoration.':inStarred?'Star a document in the library to find it here.':'Create notes, upload documents, or move files from another folder.'}</p>{!inTrash&&!inStarred&&!search&&<button className="library-primary" onClick={onUpload}><Upload size={16}/>Upload documents</button>}</div>}
       </>}

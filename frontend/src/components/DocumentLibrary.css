@@ -55,6 +55,20 @@
 .library-error { color: #dfcccc; border-color: #bf969640; background: #38262680; }
 .library-trash-info { padding: 8px 0; font-size: 12px; color: #d4dbe3; }
 .library-table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.library-selection-surface { position: relative; }
+.library-selection-hint { display: none; margin: 0; color: var(--text-secondary); font-size: .78rem; }
+.library-selection-box {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1px solid var(--accent, #7aa7d9);
+  background: color-mix(in srgb, var(--accent, #7aa7d9) 20%, transparent);
+  pointer-events: none;
+}
+@media (any-pointer: fine) {
+  .library-selection-hint { display: block; }
+  .library-selection-surface { margin-inline: -10px; padding: 12px 10px 20px; }
+}
 .library-table { width: 100%; border-collapse: collapse; }
 .library-table th { background: var(--surface-raised); text-align: left; font-weight: 500; color: var(--text-muted); font-size: 11px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
 .library-table td { padding: 8px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); vertical-align: middle; }
