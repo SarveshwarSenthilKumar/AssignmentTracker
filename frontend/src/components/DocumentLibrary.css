@@ -68,6 +68,7 @@
 @media (any-pointer: fine) {
   .library-selection-hint { display: block; }
   .library-selection-surface { margin-inline: -10px; padding: 12px 10px 20px; }
+  .library-selection-surface thead th { cursor: crosshair; }
 }
 .library-table { width: 100%; border-collapse: collapse; }
 .library-table th { background: var(--surface-raised); text-align: left; font-weight: 500; color: var(--text-muted); font-size: 11px; padding: 10px 8px; border-bottom: 1px solid var(--border); }
