@@ -15,7 +15,7 @@ const multer = require('multer');
 const https = require('https');
 const { isIP } = require('node:net');
 const { resolvePublic } = require('./publicNetwork');
-const { documentAction } = require('./documentActions');
+const { documentAction, deleteDocumentRecords } = require('./documentActions');
 const { extractPDFPages, deletePDFPage, insertPDFPages, mergePDFDocuments } = require('./pdfPages');
 const {appendHistory}=require('./documentEditHistory');
 const { presentationMatch } = require('./boardPresentation');
@@ -475,7 +475,8 @@ const authenticateToken = async (req, res, next) => {
       if (req.policyCurrent === false) return res.status(428).json({ code: 'POLICY_ACCEPTANCE_REQUIRED', message: 'Review and accept the current Terms and Conditions and Privacy Policy.' });
       return res.status(503).json({ code: 'POLICY_VERIFICATION_UNAVAILABLE', message: 'Could not verify policy acceptance. Try again shortly.' });
     }
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.route?.path !== '/api/user/reset') {
+    const exclusiveWrite = ['/api/user/reset', '/api/folders/:id/with-contents', '/api/pdf-folders/:id/with-contents'].includes(req.route?.path);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !exclusiveWrite) {
       if (!await workspaceFence.hold(req, res, user.userId)) {
         return res.status(409).json({ message: 'The workspace is busy or being reset. Try again shortly.' });
       }
@@ -1420,7 +1421,7 @@ app.delete('/api/todos/clear-inbox', authenticateToken, async (req, res) => {
 });
 
 // Folder Routes
-require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF});
+require('./folderHierarchy')(app,authenticateToken,{mongoose,User,Folder,PDFFolder,Todo,PDF,workspaceFence});
 require('./sharedFolders')(app,authenticateToken,{User,PDF,PDFFolder,resourceLimits});
 require('./taskFolderShares')(app,authenticateToken,{Folder,Todo,User,accountSessions,policyStatus});
 require('./documentShareLinks')(app,authenticateToken,{User,PDF,PDFFolder,Todo,Folder,DetectiveWall,accountSessions,policyStatus,resourceLimits,workspaceFence,sendOwnerDocument});
@@ -2393,17 +2394,11 @@ app.get('/api/pdfs/:id/download', authenticateToken, async (req, res) => {
 app.delete('/api/pdfs/:id/permanent', authenticateToken, async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Choose a valid document.' });
   try {
-    const removed = await mongoose.connection.transaction(async session => {
-      const file = await PDF.findOneAndDelete({
+    const removed = await mongoose.connection.transaction(session =>
+      deleteDocumentRecords(PDF, mongoose.models, {
         _id: req.params.id, user: req.user.userId, deletedAt: { $type: 'date' },
-      }, { session }).select('_id').lean();
-      if (!file) return false;
-      for (const name of ['DocumentSearchIndex', 'DocumentComment', 'DocumentActivity', 'SharedDocumentReceipt', 'AudienceDocumentReceipt']) {
-        if (mongoose.models[name]) await mongoose.models[name].deleteMany({ document: file._id }, { session });
-      }
-      return true;
-    });
-    if (!removed) return res.status(404).json({ message: 'This document is unavailable in Trash.' });
+      }, session));
+    if (!removed.length) return res.status(404).json({ message: 'This document is unavailable in Trash.' });
     res.status(204).end();
   } catch {
     res.status(503).json({ message: 'Could not permanently delete this document. Try again shortly.' });

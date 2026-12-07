@@ -1,6 +1,7 @@
 const { checkNames, sameFolder, nameKey } = require('./uniqueNames');
+const { deleteDocumentRecords } = require('./documentActions');
 
-module.exports=function registerFolderHierarchy(app,auth,{mongoose,User,Folder,PDFFolder,Todo,PDF}){
+module.exports=function registerFolderHierarchy(app,auth,{mongoose,User,Folder,PDFFolder,Todo,PDF,workspaceFence}){
   for(const [base,Model,Items,field]of [['/api/folders',Folder,Todo,'folder'],['/api/pdf-folders',PDFFolder,PDF,'pdfFolder']]){
     const write=mode=>async(req,res)=>{
       const session=await mongoose.startSession();
@@ -51,6 +52,57 @@ module.exports=function registerFolderHierarchy(app,auth,{mongoose,User,Folder,P
         res.status(mode==='create'?201:200).json(result);
       }catch(error){res.status(400).json({message:error.message||'Could not update folder hierarchy.'})}finally{await session.endSession()}
     };
+    app.delete(`${base}/:id/with-contents`, auth, async (req, res) => {
+      const owner = req.user.userId;
+      if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Choose a valid folder.' });
+      let release;
+      try {
+        release = await workspaceFence.acquire(owner, true);
+        if (!release) return res.status(409).json({ message: 'The workspace is busy. Try deleting the folder again shortly.' });
+        const result = await mongoose.connection.transaction(async session => {
+          const folders = await Model.find({ user: owner }).select('_id parentId').session(session).lean();
+          const root = folders.find(folder => String(folder._id) === req.params.id);
+          if (!root) return null;
+
+          const children = new Map();
+          for (const folder of folders) {
+            const parent = String(folder.parentId);
+            const siblings = children.get(parent) || [];
+            siblings.push(folder._id);
+            children.set(parent, siblings);
+          }
+          const folderIds = [root._id];
+          const visited = new Set([String(root._id)]);
+          for (const id of folderIds) {
+            for (const child of children.get(String(id)) || []) {
+              if (visited.has(String(child))) continue;
+              visited.add(String(child));
+              folderIds.push(child);
+            }
+          }
+
+          const itemFilter = { user: owner, [field]: { $in: folderIds } };
+          let itemIds;
+          if (Items === PDF) {
+            itemIds = await deleteDocumentRecords(PDF, mongoose.models, itemFilter, session);
+          } else {
+            itemIds = (await Todo.find(itemFilter).select('_id').session(session).lean()).map(task => task._id);
+            if (itemIds.length) {
+              await Todo.deleteMany({ user: owner, _id: { $in: itemIds } }, { session });
+              await Todo.updateMany({ user: owner, dependsOn: { $in: itemIds } }, { $pull: { dependsOn: { $in: itemIds } } }, { session });
+            }
+          }
+          await Model.deleteMany({ user: owner, _id: { $in: folderIds } }, { session });
+          return { folderIds, itemIds, parentId: visited.has(String(root.parentId)) ? null : root.parentId || null };
+        });
+        if (!result) return res.status(404).json({ message: 'Folder not found.' });
+        res.json(result);
+      } catch {
+        res.status(503).json({ message: 'Could not delete the folder and its contents. Try again shortly.' });
+      } finally {
+        if (release) await release().catch(() => console.error('Could not release the folder deletion fence.'));
+      }
+    });
     app.post(base,auth,write('create'));app.put(`${base}/:id`,auth,write('update'));app.delete(`${base}/:id`,auth,write('delete'));
   }
 };

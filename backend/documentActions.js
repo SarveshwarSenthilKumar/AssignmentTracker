@@ -6,4 +6,15 @@ function documentAction(body) {
   const now = new Date();
   return { action, ids: [...new Set(ids)], folderId, update: action === 'move' ? { pdfFolder: folderId, updatedAt: now } : { deletedAt: action === 'trash' ? now : null, updatedAt: now } };
 }
-module.exports = { documentAction };
+async function deleteDocumentRecords(PDF, models, filter, session) {
+  const files = await PDF.find(filter).select('_id').session(session).lean();
+  const ids = files.map(file => file._id);
+  if (!ids.length) return ids;
+  await PDF.deleteMany({ user: filter.user, _id: { $in: ids } }, { session });
+  for (const name of ['DocumentSearchIndex', 'DocumentComment', 'DocumentActivity', 'SharedDocumentReceipt', 'AudienceDocumentReceipt']) {
+    if (models[name]) await models[name].deleteMany({ document: { $in: ids } }, { session });
+  }
+  return ids;
+}
+
+module.exports = { documentAction, deleteDocumentRecords };

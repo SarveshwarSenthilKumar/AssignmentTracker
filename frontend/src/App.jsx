@@ -1501,9 +1501,17 @@ function App({onFaviconPage, currentHash}) {
     }
   }
 
-  const deleteFolder = async (id) => {
+  const deleteFolder = async (id, withContents = false) => {
+    if (withContents) {
+      const folder = folders.find(item => item._id === id)
+      setContextMenu(null)
+      if (!await taskConfirmation.ask(
+        `Permanently delete “${folder?.name || 'this folder'}”, all subfolders, and every task inside? These tasks cannot be restored from Recently deleted.`,
+        'Delete folder and contents', { required: true },
+      )) return
+    }
     try {
-      const response = await fetch(`/api/folders/${id}`, {
+      const response = await fetch(`/api/folders/${id}${withContents ? '/with-contents' : ''}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1519,6 +1527,24 @@ function App({onFaviconPage, currentHash}) {
         throw new Error(errorMessage)
       }
       const result=await readApiJson(response),parentId=result.parentId||null
+      if (withContents) {
+        if (!Array.isArray(result.folderIds) || !Array.isArray(result.itemIds)) throw new Error('The server did not confirm deleting the folder and its contents.')
+        const deletedFolders = new Set(result.folderIds)
+        const deletedTasks = new Set(result.itemIds)
+        const keepIds = previous => new Set([...previous].filter(taskId => !deletedTasks.has(taskId)))
+        const updateTask = task => task && !deletedTasks.has(task._id)
+          ? { ...task, dependsOn: (task.dependsOn || []).filter(dep => !deletedTasks.has(String(dep?._id || dep))) }
+          : null
+        setFolders(previous => previous.filter(folder => !deletedFolders.has(folder._id)))
+        setTodos(previous => previous.map(updateTask).filter(Boolean))
+        setSelectedTask(updateTask)
+        setSelectedTaskIds(keepIds)
+        setExpandedTodos(keepIds)
+        setEditingTodos(keepIds)
+        setEditData(previous => Object.fromEntries(Object.entries(previous).filter(([taskId]) => !deletedTasks.has(taskId))))
+        setSelectedFolder(previous => deletedFolders.has(previous) ? parentId : previous)
+        return
+      }
       setFolders(previous=>previous.filter(f => f._id !== id).map(folder=>folder.parentId===id?{...folder,parentId}:folder))
       const moveTask = task => (task?.folder?._id || task?.folder) === id ? { ...task, folder: parentId, stageId: null } : task
       setTodos(previous=>previous.map(moveTask))
@@ -2983,7 +3009,14 @@ function App({onFaviconPage, currentHash}) {
                   className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
                 >
                   <Trash2 size={14} />
-                  Delete Folder
+                  Remove folder · keep tasks
+                </button>
+                <button
+                  onClick={() => deleteFolder(contextMenu.folder._id, true)}
+                  className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
+                >
+                  <Trash2 size={14} />
+                  Delete folder and contents
                 </button>
               </>
             )}
