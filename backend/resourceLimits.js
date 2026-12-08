@@ -40,7 +40,8 @@ function jsonLimit(path) {
     if (/\/content\/?$/i.test(path)) return 17 * MB;
     return 13 * MB;
   }
-  if (/^\/detective-walls\//i.test(path)) return 11 * MB;
+  // Sample boards are created with their full illustrated state in the POST.
+  if (/^\/detective-walls(?:\/[^/]+)?\/?$/i.test(path)) return 11 * MB;
   if (/^\/(?:calculator\/recognize|pdfs\/[^/]+\/recognize-number-line)\/?$/i.test(path)) return 6 * MB + 4096;
   if (textEdit.test(path) || /^\/shared-document\/[\w-]{43}\/(?:document\/)?text\/?$/i.test(path)) return 13 * MB;
   if (/^\/(?:account\/(?:workspace-layout|bookmarks)|(?:resumes|cover-letters)\/save-draft)\/?$/i.test(path)) return 3 * MB;
