@@ -2,6 +2,8 @@ const { createHash, randomBytes } = require('node:crypto');
 
 const IDLE_MS = 30 * 60 * 1000;
 const SESSION_MS = 12 * 60 * 60 * 1000;
+const REMEMBERED_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+const REMEMBERED_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const TOUCH_MS = 5 * 60 * 1000;
 const ROTATE_MS = 30 * 60 * 1000;
 const ROTATION_GRACE_MS = 60 * 1000;
@@ -35,10 +37,17 @@ function createAccountSessions(mongoose, User) {
     createdAt: { type: Date, required: true },
     lastSeen: { type: Date, required: true },
     expiresAt: { type: Date, required: true, expires: 0 },
+    remembered: { type: Boolean, default: false },
     device: String,
   });
   const Session = mongoose.model('AccountSession', schema);
-  const active = now => ({ expiresAt: { $gt: now }, lastSeen: { $gt: new Date(+now - IDLE_MS) } });
+  const active = now => ({
+    expiresAt: { $gt: now },
+    $and: [{ $or: [
+      { remembered: true, lastSeen: { $gt: new Date(+now - REMEMBERED_IDLE_MS) } },
+      { remembered: { $ne: true }, lastSeen: { $gt: new Date(+now - IDLE_MS) } },
+    ] }],
+  });
   const bySecret = req => {
     const value = cookieSecret(req);
     if (!value) return null;
@@ -50,17 +59,18 @@ function createAccountSessions(mongoose, User) {
   // Only the HttpOnly cookie can authenticate it.
   const expected = req => /^Bearer ([a-f\d]{24})$/i.exec(req.get('Authorization') || '')?.[1];
 
-  async function create(req, res, user) {
+  async function create(req, res, user, { remember = false } = {}) {
     const previous = bySecret(req);
     if (previous) await Session.deleteOne(previous);
     const secret = randomBytes(32).toString('base64url');
     const now = new Date();
+    const lifetime = remember ? REMEMBERED_SESSION_MS : SESSION_MS;
     const record = await Session.create({
       user: user._id, secretHash: digest(secret), generation: user.sessionGeneration ?? 0,
-      createdAt: now, lastSeen: now, rotatedAt: now, expiresAt: new Date(+now + SESSION_MS),
+      createdAt: now, lastSeen: now, rotatedAt: now, expiresAt: new Date(+now + lifetime), remembered: remember,
       device: (req.get('User-Agent') || 'Unknown browser').slice(0, 300),
     });
-    res.cookie(cookieName, secret, { ...cookieOptions, maxAge: SESSION_MS });
+    res.cookie(cookieName, secret, { ...cookieOptions, maxAge: lifetime });
     return String(record._id);
   }
 

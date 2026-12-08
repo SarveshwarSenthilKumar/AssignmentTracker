@@ -13,6 +13,7 @@ export default function Auth({ initialMode = 'signin', referralCode = '' }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [notice, setNotice] = useState('')
@@ -58,11 +59,12 @@ export default function Auth({ initialMode = 'signin', referralCode = '' }) {
       const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register'
       const identifier = email.trim()
       const body = isLogin
-        ? { identifier, password, ...(/^[^\s@]+@[^\s@]+$/.test(identifier) && { email: identifier.toLowerCase() }) }
+        ? { identifier, password, rememberMe, ...(/^[^\s@]+@[^\s@]+$/.test(identifier) && { email: identifier.toLowerCase() }) }
         : { username:username.trim(), email:email.trim().toLowerCase(), password,termsReviewed,termsAccepted,termsVersion:TERMS_VERSION, ...(referralCode && { referralCode }) }
 
       const response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'same-origin',
         signal:controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -170,6 +172,10 @@ export default function Auth({ initialMode = 'signin', referralCode = '' }) {
 
           {!isLogin && <SignupTermsReview reviewed={termsReviewed} accepted={termsAccepted}
             onReviewed={() => setTermsReviewed(true)} onAccepted={setTermsAccepted} disabled={loading} />}
+          {isLogin && <label className="auth-access-remember">
+            <input type="checkbox" checked={rememberMe} disabled={loading} onChange={event => setRememberMe(event.target.checked)} />
+            Keep me signed in on this device
+          </label>}
 
           <button type="submit" className="auth-access-submit" disabled={loading || (!isLogin && (!termsReviewed || !termsAccepted))}>
             {loading ? <><Loader2 className="animate-spin" size={18} aria-hidden="true" />{isLogin ? 'Signing in…' : 'Creating account…'}</>

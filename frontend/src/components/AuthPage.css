@@ -50,6 +50,7 @@
 .auth-access-form { display:grid; gap:14px; }
 .auth-access-field { min-width:0; display:grid; gap:6px; }
 .auth-access-field > label { font-size:.85rem; font-weight:670; }
+.auth-access-remember { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--auth-ink); }
 .auth-access-field input { width:100%; min-width:0; min-height:46px; padding:9px 11px; border:1px solid #415675; border-radius:8px; background:#0d1628; color:var(--auth-ink); font-size:16px; }
 .auth-access-field input::placeholder { color:#9aabc8; }
 .auth-access-field input[aria-invalid="true"] { border-color:#bf7883; }

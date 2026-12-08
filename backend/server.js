@@ -613,7 +613,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
     if (user.deactivatedAt) return res.status(403).json({ code: 'ACCOUNT_DEACTIVATED', message: 'This account has been deactivated. Contact the platform operator.' });
 
-    const sessionId = await accountSessions.create(req, res, user);
+    const sessionId = await accountSessions.create(req, res, user, { remember: req.body?.rememberMe === true });
     res.json({ sessionId, user: serializeSessionUser(user) });
   } catch (error) {
     res.status(500).json({ message: 'Error logging in' });

@@ -135,7 +135,7 @@ const PDFUploadModal = deferred(() => import('./components/PDFUploadModal'))
 const libraryPages = new Set(['home', 'workspace', 'documents', 'tasks', 'calendar', 'cover-letters', 'prep', 'resumes', 'study', 'whiteboards', 'visualization', 'bookmarks', 'document-discussion'])
 
 function App({onFaviconPage, currentHash}) {
-  const { isAuthenticated, token, logout, user, updatePreferences, loading: authLoading } = useAuth()
+  const { isAuthenticated, token, logout, user, updatePreferences, loading: authLoading, sessionUnavailable, retrySession } = useAuth()
   const [adminToken, setAdminToken] = useState(null)
   const isAdmin = !!token && adminToken === token
   const hiddenFeatures = useMemo(() => user?.aiEnabled === false
@@ -1985,6 +1985,13 @@ function App({onFaviconPage, currentHash}) {
   if(page==='terms')return <TermsPage signedIn={isAuthenticated}/>
 
   if (!isAuthenticated) {
+    if (sessionUnavailable) return <main className="platform-viewport min-h-screen grid place-items-center p-4">
+      <section className="app-shell w-full max-w-lg p-6" aria-labelledby="session-reconnect-title">
+        <h1 id="session-reconnect-title" className="text-xl font-semibold">Reconnecting to your workspace</h1>
+        <p role="status" className="mt-2">The server couldn’t verify your session. We’ll retry automatically.</p>
+        <button type="button" className="mt-4 rounded-lg border px-3 py-2" onClick={retrySession}>Try again now</button>
+      </section>
+    </main>
     const publicHome = !currentHash || /^#\/?(?:home|welcome)?\/?$/.test(currentHash)
     if (publicHome) return <LandingPage />
     const [authPath, authQuery] = (currentHash || '').split('?', 2)

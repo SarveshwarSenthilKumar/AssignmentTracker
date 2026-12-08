@@ -103,6 +103,7 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [sessionUnavailable, setSessionUnavailable] = useState(false)
   const appearanceRevision=useRef(0)
   const aiRevision = useRef(0)
   usePlatformAppearance(user, token, loading)
@@ -156,6 +157,7 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
 
   const currentSession = useRef(null)
   const signingOut = useRef(null)
+  const retrySession = useRef(null)
 
   function adoptSession(id, account) {
     const previous = currentSession.current
@@ -163,6 +165,7 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
     if (previous && previous !== id) clearOfflineWorkspace(previous).catch(() => {})
     setToken(id)
     setUser(account)
+    setSessionUnavailable(false)
   }
 
   function clearSession(id) {
@@ -172,17 +175,25 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
   }
 
   useEffect(() => {
-    let controller
-    async function restore() {
+    let controller, retryTimer
+    let attempts = 0
+    async function restore(replace = false) {
+      if (controller && !replace) return
       controller?.abort()
-      controller = new AbortController()
-      const { signal } = controller
+      window.clearTimeout(retryTimer)
+      const request = new AbortController()
+      controller = request
+      const { signal } = request
+      let timedOut = false
+      const timeout = window.setTimeout(() => { timedOut = true; request.abort() }, 12000)
       const previous = currentSession.current
       const cachedId = readCachedSessionId()
       try {
-        const response = await fetch(sessionPath, { signal, cache: 'no-store' })
+        const response = await fetch(sessionPath, { signal, cache: 'no-store', credentials: 'same-origin' })
         if (signal.aborted || currentSession.current !== previous) return
         if (response.status === 401) {
+          attempts = 0
+          setSessionUnavailable(false)
           removeCachedSession(cachedId)
           if (cachedId && cachedId !== previous) clearOfflineWorkspace(cachedId).catch(() => {})
           clearSession(previous)
@@ -191,21 +202,35 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
         if (!response.ok) throw new Error('Session status unavailable')
         const { sessionId, user } = await response.json()
         if (signal.aborted || currentSession.current !== previous) return
-        if (!sessionIdPattern.test(sessionId) || typeof user?.id !== 'string') return
+        if (!sessionIdPattern.test(sessionId) || typeof user?.id !== 'string') throw new Error('Invalid session response')
+        attempts = 0
+        setSessionUnavailable(false)
         if (sessionId !== previous) adoptSession(sessionId, user)
         if (readCachedSessionId() !== sessionId) cacheSession(sessionId, user)
       } catch {
-        if (!signal.aborted && !previous && navigator.onLine === false && sessionIdPattern.test(cachedId || '')) {
+        if (controller !== request || (signal.aborted && !timedOut) || currentSession.current !== previous) return
+        const cachedSession = sessionIdPattern.test(cachedId || '')
+        if (!previous && navigator.onLine === false && cachedSession) {
           const cached = cachedAppearance()
           if (typeof cached?.id === 'string') adoptSession(cachedId, cached)
+          else setSessionUnavailable(true)
+        } else if (!previous && cachedSession) {
+          setSessionUnavailable(true)
         }
+        const delay = Math.min(30000, 2000 * 2 ** Math.min(attempts++, 4))
+        retryTimer = window.setTimeout(() => restore(), delay)
       } finally {
-        if (!signal.aborted) setLoading(false)
+        window.clearTimeout(timeout)
+        if (controller === request) {
+          controller = null
+          setLoading(false)
+        }
       }
     }
     const changed = event => {
-      if (event.key === 'sessionId' || event.key === null) restore()
+      if (event.key === 'sessionId' || event.key === null) restore(true)
     }
+    const recheck = () => restore()
     try {
       const legacyToken = localStorage.getItem('token')
       if (legacyToken) {
@@ -215,16 +240,20 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
       }
     } catch { /* Legacy cleanup is optional when browser storage is blocked. */ }
     restore()
+    retrySession.current = recheck
     window.addEventListener('storage', changed)
-    window.addEventListener('online', restore)
-    window.addEventListener('focus', restore)
-    const timer = setInterval(restore, 60000)
+    window.addEventListener('online', recheck)
+    window.addEventListener('focus', recheck)
+    const timer = setInterval(recheck, 60000)
     return () => {
       controller?.abort()
+      controller = null
+      retrySession.current = null
+      window.clearTimeout(retryTimer)
       clearInterval(timer)
       window.removeEventListener('storage', changed)
-      window.removeEventListener('online', restore)
-      window.removeEventListener('focus', restore)
+      window.removeEventListener('online', recheck)
+      window.removeEventListener('focus', recheck)
     }
   }, [])
 
@@ -237,7 +266,7 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
     if (!token || signingOut.current === token) return
     signingOut.current = token
     try {
-      const response = await fetch(sessionPath + '/logout', { method: 'POST', headers: sessionHeaders(token) })
+      const response = await fetch(sessionPath + '/logout', { method: 'POST', credentials: 'same-origin', headers: sessionHeaders(token) })
       if (!response.ok) throw new Error('Could not sign out')
       clearSession(token)
     } catch {
@@ -255,7 +284,9 @@ export const AuthProvider = ({ children, enforcePolicy = true }) => {
     endSession: () => clearSession(token),
     updatePreferences,
     isAuthenticated: !!token,
-    loading
+    loading,
+    sessionUnavailable,
+    retrySession: () => retrySession.current?.()
   }
 
   return <AuthContext.Provider value={value}>{token&&enforcePolicy?<PolicyGate key={token} token={token} onSignOut={logout}>{children}</PolicyGate>:children}</AuthContext.Provider>
