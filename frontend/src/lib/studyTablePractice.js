@@ -19,17 +19,62 @@ export function formatPracticeTable({ headers, rows }) {
     .map(row => '| ' + row.map(cell => cell.replaceAll('|', '\\|')).join(' | ') + ' |').join('\n')
 }
 
-export function formulaSheetMarkdown(title, table) {
-  const heading = '# ' + title.replace(/\s+/g, ' ').trim() + '\n\n'
-  if (!table) return heading
+export function formulaTableMarkdown(table) {
+  if (!table) return ''
   function formatCell(value) {
     return practiceMathParts(value).map(part => part.text ??
       ('$' + part.latex.replaceAll('|', '\\vert ') + '$')).join('')
   }
-  return heading + formatPracticeTable({
+  return formatPracticeTable({
     headers: table.headers.map(formatCell),
     rows: table.rows.map(row => row.map(formatCell)),
-  }) + '\n'
+  })
+}
+
+const formulaStart = '<!-- assignmenttracker:table-formulas:start -->'
+const formulaEnd = '<!-- assignmenttracker:table-formulas:end -->'
+const formulaBlock = formulas => [formulaStart, '', formulas, '', formulaEnd].join('\n')
+
+export function formulaSheetMarkdown(title, table) {
+  const heading = '# ' + title.replace(/\s+/g, ' ').trim() + '\n\n'
+  return table ? heading + formulaBlock(formulaTableMarkdown(table)) + '\n' : heading
+}
+
+export function applyFormulaTable(draft, formulas) {
+  const block = formulaBlock(draft.formulas)
+  const first = draft.text.indexOf(block)
+  if (first >= 0 && first === draft.text.lastIndexOf(block)) {
+    return { ...draft, formulas, text: draft.text.slice(0, first) + formulaBlock(formulas) + draft.text.slice(first + block.length) }
+  }
+  // Preserve a hand-edited formula section and any notes added inside it.
+  const text = draft.text.split('\n').filter(line => line !== formulaStart && line !== formulaEnd).join('\n')
+  return { ...draft, formulas, text: text + '\n\n## Updated formulas from study table\n\n' + formulaBlock(formulas) + '\n', appended: true }
+}
+
+export function compareFormulaTables(before, after) {
+  const [oldHeader, oldDivider, ...oldRows] = before.split('\n')
+  const [newHeader, newDivider, ...newRows] = after.split('\n')
+  if (oldHeader !== newHeader) return { summary: 'Columns changed.', before, after }
+
+  // Count exact rows so duplicate formulas remain represented in the preview.
+  const difference = (rows, otherRows) => {
+    const counts = new Map()
+    for (const row of otherRows) counts.set(row, (counts.get(row) || 0) + 1)
+    return rows.filter(row => {
+      const count = counts.get(row) || 0
+      if (!count) return true
+      counts.set(row, count - 1)
+      return false
+    })
+  }
+  const removed = difference(oldRows, newRows)
+  const added = difference(newRows, oldRows)
+  if (!removed.length && !added.length) return { summary: 'Row order changed.', before, after }
+  return {
+    summary: removed.length + ' previous and ' + added.length + ' updated rows shown.',
+    before: removed.length ? [oldHeader, oldDivider, ...removed].join('\n') : '',
+    after: added.length ? [newHeader, newDivider, ...added].join('\n') : '',
+  }
 }
 
 function cells(line) {

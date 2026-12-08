@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } fr
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { formatPracticeTable, formulaSheetMarkdown, parsePracticeTable, practiceMathParts, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
+import { formatPracticeTable, formulaSheetMarkdown, formulaTableMarkdown, parsePracticeTable, practiceMathParts, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
 import { studyRequest } from '../lib/study'
 import StudyPracticeTime from './StudyPracticeTime'
 import './StudyTablePractice.css'
@@ -312,7 +312,7 @@ export default function StudyTablePractice({ token, onClose }) {
         .map(header => header.replace(/\s+\\{1,2}\([\s\S]*$/, ''))
         .join(' / ').slice(0, 120).trim() || 'Study table'
       setTable(imported)
-      setSheetDraft(null)
+      if (!savedTable) setSheetDraft(null)
       setTitle(name)
       setColumns(defaults)
       setLayout(nextLayout)
@@ -501,13 +501,29 @@ export default function StudyTablePractice({ token, onClose }) {
   function openFormulaSheet() {
     if (!sheetDraft) {
       const name = (title.trim() ? `${title.trim()} — Formula sheet` : 'Formula sheet').slice(0, 120)
-      setSheetDraft({ title: name, text: formulaSheetMarkdown(name, table) })
+      const sourceTable = savedTable || table
+      setSheetDraft(savedTable?.formulaSheet || {
+        title: name, text: formulaSheetMarkdown(name, sourceTable),
+        formulas: formulaTableMarkdown(sourceTable), revision: 0,
+      })
     }
     setSheetOpen(true)
   }
 
+  async function saveFormulaSheet(draft) {
+    const id = savedTable._id
+    const formulaSheet = await studyRequest(token, `/tables/${id}/formula-sheet`, {
+      method: 'PUT', body: JSON.stringify(draft),
+    })
+    setSavedTable(previous => ({ ...previous, formulaSheet }))
+    setSavedTables(previous => previous.map(item => item._id === id ? { ...item, formulaSheet } : item))
+    setSheetDraft(formulaSheet)
+  }
+
   if (sheetOpen && sheetDraft) return <Suspense fallback={<p role="status">Opening formula sheet…</p>}>
-    <FormulaSheetEditor draft={sheetDraft} onChange={setSheetDraft} onClose={() => setSheetOpen(false)} />
+    <FormulaSheetEditor draft={sheetDraft} onChange={setSheetDraft} onClose={() => setSheetOpen(false)}
+      savedSheet={savedTable?.formulaSheet} sourceFormulas={formulaTableMarkdown(savedTable)}
+      onSave={savedTable ? saveFormulaSheet : undefined} />
   </Suspense>
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
@@ -522,7 +538,7 @@ export default function StudyTablePractice({ token, onClose }) {
         <h3 id="study-saved-title">Saved tables</h3>
         {libraryLoading ? <p role="status">Loading saved tables…</p> : savedTables.length ? <ul>
           {savedTables.map(item => <li key={item._id}>
-            <div><strong>{item.title}</strong><p>{item.rows.length} {item.rows.length === 1 ? 'row' : 'rows'} · {item.headers.length} columns</p></div>
+            <div><strong>{item.title}</strong><p>{item.rows.length} {item.rows.length === 1 ? 'row' : 'rows'} · {item.headers.length} columns{item.formulaSheet ? ' · Formula sheet saved' : ''}</p></div>
             <div className="study-table-actions">
               <button type="button" disabled={saving} onClick={() => openSaved(item)} aria-label={`Open ${item.title}`}>Open</button>
               <button type="button" disabled={saving} onClick={() => deleteSaved(item)} aria-label={`Delete ${item.title}`}>
@@ -551,7 +567,7 @@ export default function StudyTablePractice({ token, onClose }) {
         </button>
         <button type="button" disabled={saving} onClick={backToLibrary}>Back to saved tables</button>
         <button type="button" disabled={saving} onClick={openFormulaSheet}>
-          {sheetDraft ? 'Open formula sheet' : 'Create formula sheet'}
+          {sheetDraft || savedTable?.formulaSheet ? 'Open formula sheet' : 'Create formula sheet'}
         </button>
       </form>
       <fieldset className="study-table-setup" disabled={saving}>

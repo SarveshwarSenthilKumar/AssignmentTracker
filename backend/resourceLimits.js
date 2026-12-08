@@ -45,6 +45,7 @@ function jsonLimit(path) {
   if (detectiveWall.test(path)) return 20 * MB;
   // These routes accept 20 answers of 24,000 characters, or 10,000 task IDs.
   if (/^\/study(?:\/[a-f\d]{24})?\/?$/i.test(path)) return 3 * MB;
+  if (/^\/study\/tables\/[a-f\d]{24}\/formula-sheet\/?$/i.test(path)) return 768 * 1024;
   if (/^\/todos\/bulk-delete\/?$/i.test(path)) return 300 * 1024;
   if (/^\/(?:calculator\/recognize|pdfs\/[^/]+\/recognize-number-line)\/?$/i.test(path)) return 6 * MB + 4096;
   if (textEdit.test(path) || /^\/shared-document\/[\w-]{43}\/(?:document\/)?text\/?$/i.test(path)) return 13 * MB;

@@ -1,6 +1,12 @@
 const tableLimit = 20
 
 module.exports = function registerStudyTables(app, authenticateToken, mongoose) {
+  const formulaSheetSchema = new mongoose.Schema({
+    title: String,
+    text: String,
+    formulas: String,
+    revision: Number,
+  }, { _id: false })
   const tableSchema = new mongoose.Schema({
     title: String,
     headers: [String],
@@ -12,6 +18,7 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     shuffleAnswers: Boolean,
     promptsOnRight: Boolean,
     revision: Number,
+    formulaSheet: { type: formulaSheetSchema, default: undefined },
   })
   const librarySchema = new mongoose.Schema({
     _id: mongoose.Schema.Types.ObjectId,
@@ -75,12 +82,31 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     if (!validId(req.params.id) || !data || !Number.isSafeInteger(revision) || revision < 1) {
       return res.status(400).json({ message: 'Choose a saved table and include at least one valid row.' })
     }
-    const table = { ...data, _id: new mongoose.Types.ObjectId(req.params.id), revision: revision + 1 }
+    const id = new mongoose.Types.ObjectId(req.params.id)
+    const fields = Object.fromEntries(Object.entries({ ...data, revision: revision + 1 })
+      .map(([key, value]) => ['tables.$.' + key, value]))
+    const saved = await Library.findOneAndUpdate({
+      _id: req.user.userId, tables: { $elemMatch: { _id: id, revision } },
+    }, { $set: fields }, { new: true, projection: { tables: { $elemMatch: { _id: id } } } }).lean()
+    if (!saved?.tables?.[0]) return res.status(409).json({ message: 'This table has changed or been deleted. Reopen it before saving.' })
+    res.json(saved.tables[0])
+  }))
+
+  app.put(path + '/:id/formula-sheet', authenticateToken, route(async (req, res) => {
+    const { title, text, formulas, revision } = req.body || {}
+    if (!validId(req.params.id) || typeof title !== 'string' || !title.trim() || title.length > 120 ||
+        typeof text !== 'string' || text.length > 60000 || typeof formulas !== 'string' || formulas.length > 60000 ||
+        !Number.isSafeInteger(revision) || revision < 0) {
+      return res.status(400).json({ message: 'Enter a sheet name and use up to 60,000 characters for the sheet.' })
+    }
+    const formulaSheet = { title: title.trim(), text, formulas, revision: revision + 1 }
+    const match = revision ? revision : { $exists: false }
     const saved = await Library.updateOne({
-      _id: req.user.userId, tables: { $elemMatch: { _id: table._id, revision } },
-    }, { $set: { 'tables.$': table } })
-    if (!saved.matchedCount) return res.status(409).json({ message: 'This table has changed or been deleted. Reopen it before saving.' })
-    res.json(table)
+      _id: req.user.userId,
+      tables: { $elemMatch: { _id: req.params.id, 'formulaSheet.revision': match } },
+    }, { $set: { 'tables.$.formulaSheet': formulaSheet } })
+    if (!saved.matchedCount) return res.status(409).json({ message: 'This sheet has changed or its table was deleted. Copy your draft before reopening the table.' })
+    res.json(formulaSheet)
   }))
 
   app.delete(path + '/:id', authenticateToken, route(async (req, res) => {
