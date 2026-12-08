@@ -88,7 +88,7 @@ export default function DetectiveCasePicker({busy,error,onChoose,onClose,portalH
         </article>
         {category==='famous'&&<p className="detective-picker-spoilers">Unofficial fan-made boards with fictional evidence. They may contain major plot spoilers. Assignment Tracker is independent of the referenced works and their rights holders.</p>}
         {selected.id === 'knives-out' && <div className="detective-picker-photo-board">
-          <div><strong>Thrombey Estate Photo Board</strong><p>A dense widescreen board with eight evidence groups, 16 illustrated exhibits, and a connected timeline.</p></div>
+          <div><strong>Thrombey Estate Photo Board</strong><p>A crowded widescreen wall with crooked exhibits, layered handwritten leads, and a timeline pieced together in string.</p></div>
           <button type="button" disabled={busy} onClick={() => onChoose(selected.id, { photoBoard: true })}>
             <Camera size={16} aria-hidden="true" />{busy ? 'Generating…' : 'Generate photo board'}
           </button>
