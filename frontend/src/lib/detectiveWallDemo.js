@@ -1,6 +1,7 @@
 // Hidden, entirely fictional case-board prop. No external images or AI requests.
 import {DETECTIVE_CASES} from './detectiveCaseTemplates'
 import {caseBoardOptions} from './detectiveCaseOptions'
+import {generateKnivesOutPhotoBoard} from './knivesOutPhotoBoard'
 import {DEFAULT_WALL_WIDTH,DEFAULT_WALL_HEIGHT} from './detectiveWallLimits'
 export const isCaseBoardShortcut=event=>!event.repeat&&!event.isComposing&&(event.ctrlKey||event.metaKey)&&event.altKey&&event.shiftKey&&event.code==='KeyD'
 
@@ -151,6 +152,7 @@ function spreadCaseAcrossWall(nodes,strings){
 export function generateCaseBoard(caseId='meridian',options){
   const {groups,density,photos,timeline:includeTimeline,scraps}=caseBoardOptions(options)
   const theme=DETECTIVE_CASES.find(item=>item.id===caseId)||DETECTIVE_CASES.find(item=>item.id==='meridian')
+  if (theme.id === 'knives-out' && options?.photoBoard) return generateKnivesOutPhotoBoard(theme, evidenceImage)
   const nodes=[],strings=[],id=()=>crypto.randomUUID(),edges=new Set()
   const random=(min,max)=>min+Math.random()*(max-min)
   const pick=items=>items[Math.floor(Math.random()*items.length)]

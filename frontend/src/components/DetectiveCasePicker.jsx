@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ChevronLeft,ChevronRight,X} from 'lucide-react'
+import {Camera,ChevronLeft,ChevronRight,X} from 'lucide-react'
 import {DETECTIVE_CASES} from '../lib/detectiveCaseTemplates'
 import {CASE_BOARD_PRESETS} from '../lib/detectiveCaseOptions'
 import './DetectiveCasePicker.css'
@@ -87,6 +87,12 @@ export default function DetectiveCasePicker({busy,error,onChoose,onClose,portalH
           </div>
         </article>
         {category==='famous'&&<p className="detective-picker-spoilers">Unofficial fan-made boards with fictional evidence. They may contain major plot spoilers. Assignment Tracker is independent of the referenced works and their rights holders.</p>}
+        {selected.id === 'knives-out' && <div className="detective-picker-photo-board">
+          <div><strong>Thrombey Estate Photo Board</strong><p>A dense widescreen board with eight evidence groups, 16 illustrated exhibits, and a connected timeline.</p></div>
+          <button type="button" disabled={busy} onClick={() => onChoose(selected.id, { photoBoard: true })}>
+            <Camera size={16} aria-hidden="true" />{busy ? 'Generating…' : 'Generate photo board'}
+          </button>
+        </div>}
         <fieldset className="detective-case-settings" disabled={busy}>
           <legend>Board settings</legend>
           <div className="detective-case-setting-grid">

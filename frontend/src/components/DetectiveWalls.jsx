@@ -3,7 +3,7 @@ import BoardPresentation from './BoardPresentation'
 import BoardPinTask from './BoardPinTask'
 import { boardPinRoute } from '../lib/boardPinRoute'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowLeft,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
+import {ArrowLeft,Camera,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
 import {readApiJson} from '../lib/apiResponse'
 import {downloadBlob} from '../lib/documentFormats'
 import './DetectiveWalls.css'
@@ -177,6 +177,8 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
   const [panning,setPanning]=useState(false)
   const [fullscreen,setFullscreen]=useState(false)
   const [zenMode,setZenMode]=useState(false)
+  const [photoView,setPhotoView]=useState(false)
+  const photoTool=useRef(null)
   const [lockedView,setLockedView]=useState(false)
   const viewLocked=useRef(false),lockedFullscreen=useRef(false)
   const lockedExit=useRef(null),previousView=useRef(null)
@@ -194,6 +196,21 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
     const root=editorRoot.current;fullscreenRoot.current=root
     if(root?.requestFullscreen&&!document.fullscreenElement)root.requestFullscreen().then(()=>{ownsFullscreen.current=true}).catch(()=>{})
   }
+  const endPhotoView=()=>{
+    if(photoTool.current)setTool(photoTool.current)
+    photoTool.current=null
+    setPhotoView(false);setZenMode(false)
+  }
+  const exitPhotoView=()=>{
+    endPhotoView()
+    exitFullscreen()
+  }
+  const enterPhotoView=()=>{
+    cancelGesture();cancelConnection()
+    photoTool.current=tool
+    setSelected(null);setShowStops(false);setResizingBoard(false);setTool('pan');setPhotoView(true)
+    enterFullscreen();enterZenMode()
+  }
   useEffect(()=>{
     const changed=()=>{
       if(document.fullscreenElement===editorRoot.current&&editorRoot.current)ownsFullscreen.current=true
@@ -201,7 +218,8 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
         ownsFullscreen.current=false
         lockedFullscreen.current=false
         viewLocked.current=false
-        setFullscreen(false);setZenMode(false);setLockedView(false)
+        endPhotoView()
+        setFullscreen(false);setLockedView(false)
       }
     }
     document.addEventListener('fullscreenchange',changed)
@@ -331,6 +349,7 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
       if(event.key==='Escape'){
         if(localBoard&&(resizingBoard||zenMode||fullscreen||gesture.current||connectionSource.current||selected))event.preventDefault()
         if(resizingBoard){cancelGesture();setResizingBoard(false);return}
+        if(photoView){event.preventDefault();exitPhotoView();return}
         if(zenMode){setZenMode(false);return}
         if(fullscreen){exitFullscreen();return}
         cancelGesture();cancelConnection();setSelected(null);setTool('select');setStringHint('');return
@@ -723,6 +742,13 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
     const frame=requestAnimationFrame(()=>{fit(false);initialOverview.current=false})
     return()=>cancelAnimationFrame(frame)
   },[loading])
+  useLayoutEffect(()=>{
+    if(!photoView||!viewport.current||!current.current)return
+    fit(true)
+    const observer=new ResizeObserver(()=>fit(true))
+    observer.observe(viewport.current)
+    return()=>observer.disconnect()
+  },[photoView])
   const enterLockedView=()=>{
     const view=viewport.current,root=editorRoot.current
     if(!view||!root||viewLocked.current)return
@@ -873,18 +899,21 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
       visit={visitStop} onChange={saveStops} onPresent={setPresenting} onClose={() => setShowStops(false)}/>}
     {lockedView&&<button ref={lockedExit} type="button" className="detective-zen-exit" title="Unlock board view (Escape)"
       aria-label="Unlock board view" onClick={exitLockedView}><Lock size={18}/><span>Unlock board</span></button>}
-    {zenMode&&<button type="button" className="detective-zen-exit" aria-label="Exit Zen mode" title="Exit Zen mode (Escape)" onClick={()=>setZenMode(false)}><X size={18}/><span>Exit Zen</span></button>}
+    {zenMode&&<button type="button" className="detective-zen-exit" aria-label={photoView?'Exit photo view':'Exit Zen mode'}
+      title={photoView?'Exit photo view (Escape)':'Exit Zen mode (Escape)'} onClick={photoView?exitPhotoView:()=>setZenMode(false)}>
+      <X size={18}/><span>{photoView?'Exit photo view':'Exit Zen'}</span></button>}
     {fullscreen&&<div className="detective-focus-controls" role="group" aria-label="Fullscreen board controls">
       <button type="button" onClick={()=>zoomTo(requestedZoom()/1.25)} aria-label="Zoom out" title="Zoom out"><ZoomOut size={17}/></button>
       <button type="button" onClick={()=>zoomTo(requestedZoom()*1.25)} aria-label="Zoom in" title="Zoom in"><ZoomIn size={17}/></button>
       <button type="button" onClick={()=>fit(false)} aria-label="Fit all items" title="Fit all items"><Maximize size={17}/></button>
+      <button type="button" onClick={enterPhotoView} aria-label="Photo view" title="Photo view"><Camera size={17}/></button>
       <button type="button" onClick={save} aria-label="Save wall" title="Save wall"><Save size={17}/></button>
       <button type="button" onClick={enterZenMode} aria-label="Enter Zen mode" title="Zen mode — board and current tool only"><EyeOff size={17}/></button>
       <button type="button" onClick={enterLockedView} aria-label="Lock fullscreen board view" title="Lock fullscreen board view"><Lock size={17}/></button>
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Stops</button>
       <button type="button" onClick={exitFullscreen} aria-label="Exit fullscreen" title="Exit fullscreen (Escape)"><Minimize size={17}/></button>
     </div>}
-    <header className="detective-header"><button type="button" onClick={leave} aria-label={onExit?"Close demo":"Back to walls"} title={onExit?"Close demo":"Back to walls"}><ArrowLeft size={18}/></button><input aria-label="Wall name" maxLength={120} value={doc.name} onFocus={()=>{historyRef.current={undo:[...historyRef.current.undo.slice(-19),current.current],redo:[]};setHistory(historyRef.current)}} onChange={event=>apply({...current.current,name:event.target.value},false)}/><span role="status">{status==='saving'?'Saving…':status==='saved'?(localBoard?'Saved in demo':'Saved'):status==='error'?'Save failed':'Unsaved changes'}</span><button type="button" onClick={save}><Save size={16}/><span>Save</span></button><button type="button" onClick={exportWall} title="Export wall backup"><Download size={16}/><span>Backup</span></button><button type="button" onClick={fullscreen?exitFullscreen:enterFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title={fullscreen?'Exit fullscreen (Escape)':'Enter fullscreen'}>{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>Fullscreen</span></button><button type="button" onClick={enterZenMode} title="Hide controls and keep the current tool. Escape exits." aria-label="Enter Zen mode"><EyeOff size={16}/><span>Zen mode</span></button><button type="button" onClick={enterLockedView} title="Show only the board and lock its view"><Lock size={16}/><span>Lock fullscreen</span></button></header>
+    <header className="detective-header"><button type="button" onClick={leave} aria-label={onExit?"Close demo":"Back to walls"} title={onExit?"Close demo":"Back to walls"}><ArrowLeft size={18}/></button><input aria-label="Wall name" maxLength={120} value={doc.name} onFocus={()=>{historyRef.current={undo:[...historyRef.current.undo.slice(-19),current.current],redo:[]};setHistory(historyRef.current)}} onChange={event=>apply({...current.current,name:event.target.value},false)}/><span role="status">{status==='saving'?'Saving…':status==='saved'?(localBoard?'Saved in demo':'Saved'):status==='error'?'Save failed':'Unsaved changes'}</span><button type="button" onClick={save}><Save size={16}/><span>Save</span></button><button type="button" onClick={exportWall} title="Export wall backup"><Download size={16}/><span>Backup</span></button><button type="button" onClick={fullscreen?exitFullscreen:enterFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title={fullscreen?'Exit fullscreen (Escape)':'Enter fullscreen'}>{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>Fullscreen</span></button><button type="button" onClick={enterPhotoView} title="Fit the whole board in a clean fullscreen view"><Camera size={16} aria-hidden="true"/><span>Photo view</span></button><button type="button" onClick={enterZenMode} title="Hide controls and keep the current tool. Escape exits." aria-label="Enter Zen mode"><EyeOff size={16}/><span>Zen mode</span></button><button type="button" onClick={enterLockedView} title="Show only the board and lock its view"><Lock size={16}/><span>Lock fullscreen</span></button></header>
     <div className="detective-toolbar" role="toolbar" aria-label="Wall tools">
       {!localBoard&&<button type="button" onClick={openPageFaviconPicker} title="Change this board’s tab icon color" aria-label="Tab icon color"><Palette size={16}/>Tab color</button>}
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Presentation stops</button>

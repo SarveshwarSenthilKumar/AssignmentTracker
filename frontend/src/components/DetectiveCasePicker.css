@@ -22,6 +22,18 @@
 .detective-case-credits{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;font-size:11px;color:var(--text-secondary)}
 .detective-case-credits strong,.detective-case-credits a{color:var(--text-primary)}
 .detective-case-credits a{text-decoration:underline;text-underline-offset:2px}
+.detective-picker-photo-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-block: 14px;
+  padding: 12px;
+  border: 1px solid var(--case-accent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--case-accent) 15%, var(--surface-panel));
+}
+.detective-picker-photo-board > div { flex: 1 1 230px; }
 .detective-case-picker .detective-picker-spoilers{margin-top:8px;font-size:11px}
 .detective-case-settings{margin:13px 0 0;padding:10px;border:1px solid var(--border-strong);border-radius:8px}
 .detective-case-settings legend{padding:0 5px;font-size:13px;font-weight:600}
