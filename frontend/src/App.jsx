@@ -73,6 +73,7 @@ import CalendarReminderNotifications from './components/CalendarReminderNotifica
 import TaskDependencies from './components/TaskDependencies'
 import { dependencySummary } from './lib/taskDependencies'
 import AccountReset from './components/AccountReset'
+import AccountDataExport from './components/AccountDataExport'
 import TaskAttachments, { TaskDescription } from './components/TaskAttachments'
 import { documentTaskIds } from './lib/taskAttachments'
 import useInlineConfirm from './hooks/useInlineConfirm'
@@ -2648,6 +2649,7 @@ function App({onFaviconPage, currentHash}) {
               <h2 id="account-data-title">Data management</h2>
               <SectionLockSettings isAdmin={isAdmin}/>
               <TaskCleanupSettings/>
+              <AccountDataExport token={token}/>
               <AccountReset token={token} disabled={syncing || testing || !!selectedPDF} onReset={() => {
                 try { localStorage.removeItem('platform-bookmarks:' + user?.id) } catch {}
                 window.dispatchEvent(new CustomEvent('workspace-reset',{detail:user?.id}));setAssistantOpen(false);setAssistantStarter(null);setAssistantGeneration(previous=>previous+1);setAssistantCalendarId(null)

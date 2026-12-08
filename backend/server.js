@@ -476,7 +476,7 @@ const authenticateToken = async (req, res, next) => {
       return res.status(503).json({ code: 'POLICY_VERIFICATION_UNAVAILABLE', message: 'Could not verify policy acceptance. Try again shortly.' });
     }
     const exclusiveWrite = ['/api/user/reset', '/api/folders/:id/with-contents', '/api/pdf-folders/:id/with-contents'].includes(req.route?.path);
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !exclusiveWrite) {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !exclusiveWrite && req.route?.path !== '/api/user/export') {
       if (!await workspaceFence.hold(req, res, user.userId)) {
         return res.status(409).json({ message: 'The workspace is busy or being reset. Try again shortly.' });
       }
@@ -1031,6 +1031,8 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
     res.json({ createdAt:user.createdAt,themeMode:['light','system'].includes(user.themeMode)?user.themeMode:'dark',appearance:user.appearance??null,timeZone: user.timeZone || '',confirmTaskDeletion:user.confirmTaskDeletion!==false,confirmOtherActions:user.confirmOtherActions!==false, showInProgressColumn:user.showInProgressColumn!==false,taskColumnNames:user.taskColumnNames??null,showTaskStreaks:user.showTaskStreaks!==false,showTaskContributionGraph:user.showTaskContributionGraph!==false,studyPhoneEnabled:user.studyPhoneEnabled!==false,showSetupBanner:user.showSetupBanner!==false,hiddenFeatures:user.hiddenFeatures||[],navigationPins:user.navigationPins??null,navigationMenus:user.navigationMenus??null,navigationNewTabs:user.navigationNewTabs??null,taskSortBy:user.taskSortBy||'dueDate',taskSortOrder:user.taskSortOrder||'asc',birthday:user.birthday||'',completedTaskRetentionDays:user.completedTaskRetentionDays||0,deletedTaskRetentionDays:user.deletedTaskRetentionDays??7 });
   } catch { res.status(500).json({ message: 'Could not save your account preferences.' }); }
 });
+require('./accountExport')(app, authenticateToken, mongoose);
+
 app.post('/api/user/reset', authenticateToken, async (req, res) => {
   const userId = String(req.user.userId);
   let releaseReset;

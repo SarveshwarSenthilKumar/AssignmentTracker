@@ -1,5 +1,6 @@
 let downloading=false
 const downloadTypes = new Map([
+  ['application/zip', { extension: '.zip', description: 'ZIP archive' }],
   ['image/png', { extension: '.png', description: 'PNG image' }],
   ['application/pdf', { extension: '.pdf', description: 'PDF document' }],
   ['application/vnd.openxmlformats-officedocument.presentationml.presentation', {
