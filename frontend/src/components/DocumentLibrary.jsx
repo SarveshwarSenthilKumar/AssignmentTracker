@@ -1,4 +1,5 @@
 import LoadingSkeleton from './LoadingSkeleton'
+import AccountDataExport from './AccountDataExport'
 import FileConverter from './FileConverter'
 import { conversionTargets } from '../lib/fileConverter'
 import { PaginationControls, useListPagination } from './ListPagination'
@@ -140,6 +141,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
   const [notebookPages,setNotebookPages]=useState(5),[notebookSize,setNotebookSize]=useState('letter')
   const [aiCreator,setAiCreator]=useState(null)
   const [shareFile, setShareFile] = useState(null)
+  const [exportDocuments, setExportDocuments] = useState(false)
   const [offlinePins, setOfflinePins] = useState([])
   useEffect(() => {
     if (guest) return
@@ -501,6 +503,8 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
           <span>{visible.length} {visible.length === 1 ? 'file' : 'files'}</span>
         </div>
         <div className="library-header-actions">
+          {!guest && <button type="button" disabled={busy} aria-expanded={exportDocuments}
+            onClick={() => setExportDocuments(true)}><Download size={16} aria-hidden="true" />Download all documents</button>}
           {!guest && selectedFolderRecord && <button type="button" className="library-danger" disabled={busy || creating}
             onClick={() => setModal({ type: 'delete-folder', folder: selectedFolderRecord })}>
             <Trash2 size={16} aria-hidden="true" />Delete folder and contents
@@ -521,6 +525,7 @@ export default function DocumentLibrary({ tasks = [], onOpenTask, loading = fals
           </>}
         </div>
       </div>
+      {exportDocuments && <AccountDataExport token={token} documentsOnly onClose={() => setExportDocuments(false)} />}
     {oneNoteCreator&&<OneNoteImport token={token} folderId={oneNoteCreator.folderId} onClose={()=>setOneNoteCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setOneNoteCreator(null);setSearch('');setNotice({text:'OneNote notebook imported as notes.'});onOpen(file._id)}}/>}
     {markdownCreator&&<MarkdownPDFCreator token={token} folderId={markdownCreator.folderId} onClose={()=>setMarkdownCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setMarkdownCreator(null);setSearch('');setNotice({text:'Markdown converted and saved as a PDF.'});onOpen(file._id)}}/>}
     {aiCreator&&<AIDocumentCreator token={token} folderId={aiCreator.folderId} sourceFolder={aiCreator.sourceFolder} studyGuide={aiCreator.studyGuide} onClose={()=>setAiCreator(null)} onCreated={file=>{onDocumentsChange(previous=>[file,...previous]);setAiCreator(null);setSearch('');setNotice({text:file.generationNotice||'AI document created. Open its editable text blocks to revise the content.'});onOpen(file._id)}}/>}

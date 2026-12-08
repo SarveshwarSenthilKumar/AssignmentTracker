@@ -476,7 +476,8 @@ const authenticateToken = async (req, res, next) => {
       return res.status(503).json({ code: 'POLICY_VERIFICATION_UNAVAILABLE', message: 'Could not verify policy acceptance. Try again shortly.' });
     }
     const exclusiveWrite = ['/api/user/reset', '/api/folders/:id/with-contents', '/api/pdf-folders/:id/with-contents'].includes(req.route?.path);
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !exclusiveWrite && req.route?.path !== '/api/user/export') {
+    const dataExport = ['/api/user/export', '/api/user/export/documents'].includes(req.route?.path);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !exclusiveWrite && !dataExport) {
       if (!await workspaceFence.hold(req, res, user.userId)) {
         return res.status(409).json({ message: 'The workspace is busy or being reset. Try again shortly.' });
       }

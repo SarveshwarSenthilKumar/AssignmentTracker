@@ -58,13 +58,17 @@ async function* jsonArray(query, signal) {
   yield '\n]\n';
 }
 
-async function writeAccountArchive(archive, models, profile, user, signal) {
-  const append = async (name, content) => {
+function archiveWriter(archive, signal) {
+  return async (name, content) => {
     signal.throwIfAborted();
     const finished = once(archive, 'entry', { signal });
     archive.append(content, { name });
     await finished;
   };
+}
+
+async function writeAccountArchive(archive, models, profile, user, signal) {
+  const append = archiveWriter(archive, signal);
   const json = (name, value) => append(name, JSON.stringify(value, null, 2) + '\n');
   const collection = (name, model, filter, fields) => {
     if (!model) return json(`records/${name}.json`, []);
@@ -105,9 +109,61 @@ async function writeAccountArchive(archive, models, profile, user, signal) {
   }
 }
 
+function pathSegment(name, fallback) {
+  let value = String(name || '').replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '-').trim().replace(/[. ]+$/, '');
+  if (!value) value = fallback;
+  if (/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(value)) value = '_' + value;
+  return value;
+}
+
+async function writeNativeDocuments(archive, models, user, signal) {
+  const append = archiveWriter(archive, signal);
+  const folders = await models.PDFFolder.find({ user }).select('name parentId').sort('_id').lean();
+  const byId = new Map(folders.map(folder => [String(folder._id), folder]));
+  const paths = new Map();
+  const used = new Set();
+
+  function reserve(parent, name, extension = '') {
+    const base = parent ? parent + '/' + name : name;
+    let candidate = base + extension;
+    for (let copy = 2; used.has(candidate.toLowerCase()); copy++) candidate = base + ' (' + copy + ')' + extension;
+    used.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  function folderPath(id, visiting = new Set()) {
+    if (paths.has(id)) return paths.get(id);
+    const folder = byId.get(id);
+    if (!folder || visiting.has(id)) return '';
+    visiting.add(id);
+    const parent = folderPath(String(folder.parentId), visiting);
+    visiting.delete(id);
+    const path = reserve(parent, pathSegment(folder.name, 'Folder').slice(0, 70).replace(/[. ]+$/, '') || 'Folder');
+    paths.set(id, path);
+    return path;
+  }
+
+  for (const id of byId.keys()) folderPath(id);
+  for (const folder of paths.values()) {
+    used.add(('Documents/' + folder).toLowerCase());
+    used.add(('Trash/' + folder).toLowerCase());
+  }
+  const files = models.PDF.find({ user }).select('name originalName mimeType pdfFolder deletedAt pdfData').sort('_id');
+  for await (const file of records(files, signal)) {
+    const folder = folderPath(String(file.pdfFolder));
+    const root = file.deletedAt ? 'Trash' : 'Documents';
+    const parent = folder ? root + '/' + folder : root;
+    const name = pathSegment(file.originalName || file.name, 'Document');
+    const originalExtension = name.match(/\.[a-z0-9]{1,12}$/i)?.[0] || '';
+    const extension = originalExtension || (file.mimeType === 'application/pdf' ? '.pdf' : '');
+    const stem = originalExtension ? name.slice(0, -originalExtension.length) : name;
+    await append(reserve(parent, stem.slice(0, 140).replace(/[. ]+$/, '') || 'Document', extension), bytes(file.pdfData));
+  }
+}
+
 module.exports = function registerAccountExport(app, auth, mongoose) {
   const active = new Set();
-  app.post('/api/user/export', auth, async (req, res) => {
+  const exportArchive = documentsOnly => async (req, res) => {
     const user = req.user.userId;
     const { password, lockPassword } = req.body || {};
     if (typeof password !== 'string' || !password || password.length > 1024 ||
@@ -126,22 +182,25 @@ module.exports = function registerAccountExport(app, auth, mongoose) {
       if (!account || !await bcrypt.compare(password, account.password)) {
         return res.status(401).json({ message: 'The account password is incorrect.' });
       }
-      if (account.lockedSections?.length && account.sectionLockPasswordHash &&
+      const locked = account.lockedSections?.some(section => !documentsOnly ||
+        section === 'documents' || section.startsWith('documents:') || section.startsWith('file:'));
+      if (locked && account.sectionLockPasswordHash &&
           (!lockPassword || !await bcrypt.compare(lockPassword, account.sectionLockPasswordHash))) {
         return res.status(403).json({ code: 'EXPORT_LOCK_PASSWORD_REQUIRED', message: 'Enter the custom lock password to include your locked data.' });
       }
-      const profile = await User.findById(user).select(profileFields).lean();
-      if (!profile) return res.status(404).json({ message: 'Account not found.' });
+      const profile = documentsOnly ? null : await User.findById(user).select(profileFields).lean();
+      if (!profile && !documentsOnly) return res.status(404).json({ message: 'Account not found.' });
       controller.signal.throwIfAborted();
       archive = archiver('zip', { zlib: { level: 1 } });
       const date = new Date().toISOString().slice(0, 10);
       res.set({
         'Cache-Control': 'private, no-store',
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="AssignmentTracker-data-${date}.zip"`,
+        'Content-Disposition': `attachment; filename="AssignmentTracker-${documentsOnly ? 'documents' : 'data'}-${date}.zip"`,
       });
       finished = pipeline(archive, res).catch(error => { stop(); return error; });
-      await writeAccountArchive(archive, mongoose.models, profile, user, controller.signal);
+      if (documentsOnly) await writeNativeDocuments(archive, mongoose.models, user, controller.signal);
+      else await writeAccountArchive(archive, mongoose.models, profile, user, controller.signal);
       await archive.finalize();
       const streamError = await finished;
       if (streamError) throw streamError;
@@ -150,10 +209,14 @@ module.exports = function registerAccountExport(app, auth, mongoose) {
         archive.destroy(error);
         await finished;
       }
-      if (!res.headersSent && !res.destroyed) res.status(503).json({ message: 'Could not prepare your account export. Try again shortly.' });
+      if (!res.headersSent && !res.destroyed) res.status(503).json({
+        message: documentsOnly ? 'Could not prepare your document download. Try again shortly.' : 'Could not prepare your account export. Try again shortly.',
+      });
     } finally {
       res.off('close', stop);
       active.delete(user);
     }
-  });
+  };
+  app.post('/api/user/export', auth, exportArchive(false));
+  app.post('/api/user/export/documents', auth, exportArchive(true));
 };
