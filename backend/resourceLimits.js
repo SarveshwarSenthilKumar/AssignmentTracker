@@ -13,6 +13,7 @@ const shared = /^\/shared-document\/[\w-]{43}(?:\/|$)/i;
 const multipartPaths = /^\/(?:pdfs|documents\/import-onenote|calendar\/(?:import|class-schedule\/import)|jobs\/extract-file|(?:pdf-)?folders\/[^/]+\/attachments)\/?$/i;
 const pdfEdit = /^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43})(?:\/(?:live|document))?\/(?:pages|annotations|content)(?:\/\d+)?\/?$|^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43})\/live\/?$/i;
 const textEdit = /^\/(?:pdfs\/[^/]+|shared-document\/[\w-]{43}|shared-folders\/[^/]+\/files\/[^/]+)\/text\/?$/i;
+const detectiveWall = /^\/detective-walls(?:\/[^/]+)?\/?$/i;
 const storageWrite = /^\/(?:pdfs(?:\/(?:blank-notebook|[^/]+\/(?:copy|clean-copy|extract-pages|content|annotations|text|pages|live(?:\/pages)?)))?|documents\/(?:merge|create-generated)|(?:resumes|cover-letters)\/save-draft|calendar-event-shares\/[^/]+|(?:pdf-)?folders\/[^/]+\/attachments|detective-walls(?:\/[^/]+)?)\/?$/i;
 const aiWork = /^\/(?:assistant\/(?:chat|test)|documents\/generate|presentations\/design|(?:cover-letters|resumes)\/(?:generate|quiz)|calculator\/recognize|(?:pdfs\/[^/]+\/(?:cleanup|recognize-number-line))|study\/(?:answer|practice(?:\/.*)?|[^/]+\/grade)|cold-emails\/generate|jobs\/extract-file|calendar\/class-schedule\/import)\/?$/i;
 const syncWork = /^\/(?:canvas\/(?:test|sync)|jobs\/extract|phone\/(?:reference|compatibility)|calendar\/(?:txst-events\/refresh|sports\/(?:f1|nba|nfl)(?:\/(?:import|teams))?))\/?$/i;
@@ -40,8 +41,11 @@ function jsonLimit(path) {
     if (/\/content\/?$/i.test(path)) return 17 * MB;
     return 13 * MB;
   }
-  // Sample boards are created with their full illustrated state in the POST.
-  if (/^\/detective-walls(?:\/[^/]+)?\/?$/i.test(path)) return 11 * MB;
+  // JSON needs room for escaping text in a wall that fits in MongoDB.
+  if (detectiveWall.test(path)) return 20 * MB;
+  // These routes accept 20 answers of 24,000 characters, or 10,000 task IDs.
+  if (/^\/study(?:\/[a-f\d]{24})?\/?$/i.test(path)) return 3 * MB;
+  if (/^\/todos\/bulk-delete\/?$/i.test(path)) return 300 * 1024;
   if (/^\/(?:calculator\/recognize|pdfs\/[^/]+\/recognize-number-line)\/?$/i.test(path)) return 6 * MB + 4096;
   if (textEdit.test(path) || /^\/shared-document\/[\w-]{43}\/(?:document\/)?text\/?$/i.test(path)) return 13 * MB;
   if (/^\/(?:account\/(?:workspace-layout|bookmarks)|(?:resumes|cover-letters)\/save-draft)\/?$/i.test(path)) return 3 * MB;
@@ -188,8 +192,11 @@ function createResourceLimits(mongoose, accountSessions) {
         return res.status(415).json({ message: 'This endpoint does not accept file uploads.' });
       }
       const byteLimit = multipart ? 11 * MB : parseCap;
+      const limitMessage = detectiveWall.test(path)
+        ? 'This wall is too large to send in one save. Use smaller photos or split it into multiple walls.'
+        : 'This request exceeds its upload limit.';
       if (writes && Number(req.get('Content-Length')) > byteLimit) {
-        return res.status(413).json({ message: 'This request exceeds its upload limit.' });
+        return res.status(413).json({ message: limitMessage });
       }
       if (fatBody && !shared.test(path)) {
         const identity = await accountSessions.identify(req);
@@ -232,6 +239,9 @@ function createResourceLimits(mongoose, accountSessions) {
       if (!writes) return next();
       if (!parsers.has(parseCap)) parsers.set(parseCap, express.json({ limit: parseCap, inflate: false }));
       parsers.get(parseCap)(req, res, error => {
+        if (error?.type === 'entity.too.large' && detectiveWall.test(path)) {
+          return res.status(413).json({ message: limitMessage });
+        }
         if (error) return next(error);
         if (!login) return next();
         const identifier = req.body?.identifier ?? req.body?.email ?? req.body?.username;

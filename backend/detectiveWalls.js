@@ -1,5 +1,7 @@
 const { cleanPresentationStops } = require('./boardPresentation');
 
+const maxBsonDocumentBytes = 16 * 1024 * 1024;
+
 module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
   const Wall=mongoose.models.DetectiveWall||mongoose.model('DetectiveWall',new mongoose.Schema({
     user:{type:mongoose.Schema.Types.ObjectId,ref:'User',required:true,index:true},
@@ -13,7 +15,6 @@ module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
   const number=(value,min,max)=>typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max;
   function clean(state){
     if(!state||!Array.isArray(state.nodes)||!Array.isArray(state.strings)||state.nodes.length>200||state.strings.length>500)throw new Error('Use up to 200 items and 500 strings per wall.');
-    if(Buffer.byteLength(JSON.stringify(state))>10*1024*1024)throw new Error('This wall exceeds 10 MB. Use smaller photos or another wall.');
     const ids=new Set(),key=value=>typeof value==='string'&&/^[a-z\d_-]{1,80}$/i.test(value);
     const nodes=state.nodes.map(node=>{
       if(!node||!key(node.id)||ids.has(node.id)||!['note','photo','pin'].includes(node.type)||!number(node.x,0,renderLimit)||!number(node.y,0,renderLimit)||!number(node.width,1,renderLimit)||!number(node.height,1,renderLimit)||!number(node.rotation,-30,30)||!color(node.color)||typeof node.text!=='string'||node.text.length>3000)throw new Error('An item has invalid content or dimensions.');
@@ -65,6 +66,17 @@ module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
       ...(state.frameWidth?{frameWidth:state.frameWidth}:{})
     };
   }
+  function fitsStorage(user, name, state) {
+    const now = new Date();
+    return mongoose.mongo.BSON.calculateObjectSize({
+      _id: new mongoose.Types.ObjectId(), user: new mongoose.Types.ObjectId(user),
+      name: name.trim(), state, revision: Number.MAX_SAFE_INTEGER,
+      createdAt: now, updatedAt: now, __v: 0,
+    }) <= maxBsonDocumentBytes;
+  }
+  const wallTooLarge = res => res.status(413).json({
+    message: 'This wall is too large for one saved wall. Use smaller photos or split it into multiple walls.',
+  });
   app.get('/api/detective-walls',auth,async(req,res)=>{
     res.set('Cache-Control','private, no-store');
     try{res.json(await Wall.find({user:req.user.userId}).select('name revision createdAt updatedAt').sort({updatedAt:-1}).lean())}catch{res.status(503).json({message:'Could not load your walls.'})}
@@ -74,6 +86,7 @@ module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
     if(typeof name!=='string'||!name.trim()||name.trim().length>120)return res.status(400).json({message:'Enter a wall name up to 120 characters.'});
     let state
     if(req.body.state!==undefined){try{state=clean(req.body.state)}catch(error){return res.status(400).json({message:error.message})}}
+    if(state&&!fitsStorage(req.user.userId,name,state))return wallTooLarge(res);
     try{res.status(201).json(await Wall.create({user:req.user.userId,name:name.trim(),...(state?{state}:{})}))}catch{res.status(503).json({message:'Could not create the wall.'})}
   });
   app.get('/api/detective-walls/:id',auth,async(req,res)=>{
@@ -86,6 +99,7 @@ module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
     const {name,revision,state}=req.body||{};
     if(typeof name!=='string'||!name.trim()||name.trim().length>120||!Number.isSafeInteger(revision)||revision<0)return res.status(400).json({message:'Invalid wall name or revision.'});
     let cleaned;try{cleaned=clean(state)}catch(error){return res.status(400).json({message:error.message})}
+    if(!fitsStorage(req.user.userId,name,cleaned))return wallTooLarge(res);
     try{
       const wall=await Wall.findOneAndUpdate({_id:req.params.id,user:req.user.userId,revision},{$set:{name:name.trim(),state:cleaned},$inc:{revision:1}},{new:true}).select('revision updatedAt').lean();
       if(!wall)return res.status(409).json({message:'This wall changed in another tab or was removed. Your unsaved work is still open; export a backup before reloading.'});
