@@ -7,6 +7,7 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     formulas: String,
     revision: Number,
   }, { _id: false })
+  const missSchema = new mongoose.Schema({ key: String, count: Number }, { _id: false })
   const tableSchema = new mongoose.Schema({
     title: String,
     headers: [String],
@@ -19,6 +20,9 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     promptsOnRight: Boolean,
     revision: Number,
     formulaSheet: { type: formulaSheetSchema, default: undefined },
+    practiceMisses: { type: [missSchema], default: undefined },
+    practiceMissSessions: { type: [String], default: undefined },
+    practiceMissRevision: Number,
   })
   const librarySchema = new mongoose.Schema({
     _id: mongoose.Schema.Types.ObjectId,
@@ -107,6 +111,44 @@ module.exports = function registerStudyTables(app, authenticateToken, mongoose) 
     }, { $set: { 'tables.$.formulaSheet': formulaSheet } })
     if (!saved.matchedCount) return res.status(409).json({ message: 'This sheet has changed or its table was deleted. Copy your draft before reopening the table.' })
     res.json(formulaSheet)
+  }))
+
+  app.post(path + '/:id/practice-misses', authenticateToken, route(async (req, res) => {
+    const { sessionId, keys } = req.body || {}
+    if (!validId(req.params.id) || typeof sessionId !== 'string' || !/^[\da-f]{32}$/i.test(sessionId) ||
+        !Array.isArray(keys) || !keys.length || keys.length > 336 ||
+        keys.some(key => typeof key !== 'string' || !/^[\da-f]{64}$/.test(key))) {
+      return res.status(400).json({ message: 'Choose a valid practice session and missed formulas.' })
+    }
+    const id = new mongoose.Types.ObjectId(req.params.id)
+    const owner = { _id: req.user.userId }
+    const uniqueKeys = [...new Set(keys)]
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const library = await Library.findOne({ ...owner, 'tables._id': id })
+        .select({ tables: { $elemMatch: { _id: id } } }).lean()
+      const table = library?.tables?.[0]
+      if (!table) return res.status(404).json({ message: 'This study table is no longer saved.' })
+      const history = table.practiceMisses || []
+      const sessions = table.practiceMissSessions || []
+      const revision = table.practiceMissRevision
+      if (sessions.includes(sessionId)) return res.json({ history, revision })
+      const previous = new Map(history.map(item => [item.key, item.count]))
+      const seen = new Set(uniqueKeys)
+      const next = [
+        ...uniqueKeys.map(key => ({ key, count: (previous.get(key) || 0) + 1 })),
+        ...history.filter(item => !seen.has(item.key)),
+      ].slice(0, 512)
+      const nextRevision = (revision || 0) + 1
+      const updated = await Library.updateOne({
+        ...owner, tables: { $elemMatch: { _id: id, practiceMissRevision: revision ?? { $exists: false } } },
+      }, { $set: {
+        'tables.$.practiceMisses': next,
+        'tables.$.practiceMissRevision': nextRevision,
+        'tables.$.practiceMissSessions': [sessionId, ...sessions].slice(0, 32),
+      } })
+      if (updated.matchedCount) return res.json({ history: next, revision: nextRevision })
+    }
+    res.status(409).json({ message: 'Another session updated your miss history. Try saving again.' })
   }))
 
   app.delete(path + '/:id', authenticateToken, route(async (req, res) => {

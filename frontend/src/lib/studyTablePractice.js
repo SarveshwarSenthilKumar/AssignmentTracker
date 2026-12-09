@@ -77,6 +77,15 @@ export function compareFormulaTables(before, after) {
   }
 }
 
+export function practiceMissKey(card, promptLabel, answerLabels, column) {
+  const answer = column === undefined
+    ? card.answers.flatMap((value, index) => value ? [JSON.stringify([answerLabels[index], value])] : []).sort()
+    : [answerLabels[column], card.answers[column]]
+  const input = JSON.stringify([column === undefined ? 'flashcard' : 'matching', promptLabel, card.prompt, answer])
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))
+    .then(buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join(''))
+}
+
 function cells(line) {
   return line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
     .split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'))

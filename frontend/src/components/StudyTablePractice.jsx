@@ -1,8 +1,8 @@
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { formatPracticeTable, formulaSheetMarkdown, formulaTableMarkdown, parsePracticeTable, practiceMathParts, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
+import { formatPracticeTable, formulaSheetMarkdown, formulaTableMarkdown, parsePracticeTable, practiceMathParts, practiceMissKey, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
 import { studyRequest } from '../lib/study'
 import StudyPracticeTime from './StudyPracticeTime'
 import './StudyTablePractice.css'
@@ -47,7 +47,7 @@ function LayoutControls({ layout, onChange, matching = true }) {
   </>
 }
 
-function makeSession(cards, mode, answerLabels, layout, { count = cards.length, previous = [] } = {}) {
+function makeSession(cards, mode, answerLabels, layout, { count = cards.length, previous = [], reviewIds } = {}) {
   const shuffled = layout.shufflePrompts ? shuffle(cards) : cards
   if (layout.shufflePrompts && shuffled.length > 1 && previous.length === count &&
       shuffled.slice(0, count).every((card, index) => card.id === previous[index].id)) {
@@ -59,7 +59,8 @@ function makeSession(cards, mode, answerLabels, layout, { count = cards.length, 
       .map(item => ({ id: item.id, value: item.answers[column] }))
     return { label, column, choices: layout.shuffleAnswers ? shuffle(choices) : choices.sort((a, b) => a.id - b.id) }
   }).filter(group => group.choices.length) : []
-  return { mode, cards: selected, groups, answerLabels }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
+  return { id, mode, cards: selected, groups, answerLabels, reviewIds }
 }
 
 const emptyScore = { correct: 0, attempts: 0, streak: 0, best: 0 }
@@ -149,7 +150,7 @@ function MatchingBoard({ prompts, groups, promptLabel, promptsOnRight, onAttempt
     }
     const prompt = available.find(item => item.answers[column] === choice.value)
     if (!prompt) {
-      onAttempt(false)
+      onAttempt(false, { card: available[0], column, chosen: choice.value })
       setFeedback({ kind: 'incorrect', column, id: choice.id, text: 'Try again. Your prompt is still selected.' })
       return
     }
@@ -220,10 +221,9 @@ function MatchingBoard({ prompts, groups, promptLabel, promptsOnRight, onAttempt
   </>
 }
 
-function Flashcards({ cards, promptLabel, answerLabels }) {
+function Flashcards({ cards, promptLabel, answerLabels, ratings, onRate, finished, onFinish }) {
   const [activeId, setActiveId] = useState(cards[0].id)
   const [revealed, setRevealed] = useState(false)
-  const [ratings, setRatings] = useState({})
   const index = cards.findIndex(card => card.id === activeId)
   const card = cards[index]
   const rated = Object.keys(ratings).length
@@ -250,13 +250,80 @@ function Flashcards({ cards, promptLabel, answerLabels }) {
       <button type="button" disabled={index === cards.length - 1} onClick={() => goTo(index + 1)}>Next</button>
     </div>
     {revealed && <div className="study-table-actions" role="group" aria-label="Rate your recall">
-      <button type="button" aria-pressed={ratings[card.id] === true} data-result={ratings[card.id] === true ? 'correct' : undefined}
-        onClick={() => setRatings(previous => ({ ...previous, [card.id]: true }))}><Check size={17} aria-hidden="true" /> I knew it</button>
-      <button type="button" aria-pressed={ratings[card.id] === false} data-result={ratings[card.id] === false ? 'incorrect' : undefined}
-        onClick={() => setRatings(previous => ({ ...previous, [card.id]: false }))}><X size={17} aria-hidden="true" /> Needs practice</button>
+      <button type="button" disabled={finished} aria-pressed={ratings[card.id] === true} data-result={ratings[card.id] === true ? 'correct' : undefined}
+        onClick={() => onRate(card.id, true)}><Check size={17} aria-hidden="true" /> I knew it</button>
+      <button type="button" disabled={finished} aria-pressed={ratings[card.id] === false} data-result={ratings[card.id] === false ? 'incorrect' : undefined}
+        onClick={() => onRate(card.id, false)}><X size={17} aria-hidden="true" /> Needs practice</button>
     </div>}
-    {rated === cards.length && <div className="study-practice-finish"><Trophy size={22} aria-hidden="true" /><strong>Deck complete!</strong></div>}
+    {rated === cards.length && <div className="study-practice-finish"><Trophy size={22} aria-hidden="true" />
+      {finished ? <strong>Deck complete!</strong> : <button type="button" className="study-practice-primary" onClick={onFinish}>Finish and review misses</button>}
+    </div>}
   </>
+}
+
+function TroubleSpots({ history, cards, promptLabel, answerLabels, onPractice }) {
+  const [spots, setSpots] = useState([])
+
+  useEffect(() => {
+    let current = true
+    const counts = new Map(history.map(item => [item.key, item.count]))
+    setSpots([])
+    async function load() {
+      const candidates = cards.flatMap(card => [
+        { card }, ...card.answers.flatMap((answer, column) => answer ? [{ card, column }] : []),
+      ])
+      const rows = await Promise.all(candidates.map(async item => ({
+        ...item, count: counts.get(await practiceMissKey(item.card, promptLabel, answerLabels, item.column)) || 0,
+      })))
+      if (current) setSpots(rows.filter(item => item.count > 0).sort((a, b) => b.count - a.count))
+    }
+    if (history.length && cards.length && globalThis.crypto?.subtle) void load().catch(() => {})
+    return () => { current = false }
+  }, [history, cards, promptLabel, answerLabels])
+
+  if (!spots.length) return null
+  const ids = [...new Set(spots.map(({ card }) => card.id))]
+  return <details className="study-practice-live-settings study-table-answer-options">
+    <summary>Miss history · {ids.length} {ids.length === 1 ? 'prompt' : 'prompts'}</summary>
+    <div className="study-table-actions">
+      <button type="button" onClick={() => onPractice(ids, 'matching')}>Practice missed prompts</button>
+      <button type="button" onClick={() => onPractice(ids, 'flashcards')}>Review as flashcards</button>
+    </div>
+    <ul className="study-practice-misses">
+      {spots.map(({ card, column, count }) => <li key={`${card.id}-${column}`}>
+        <Cell value={card.prompt} />
+        <span>{column === undefined ? 'Flashcard recall' : <Cell value={answerLabels[column]} />}</span>
+        <strong>Missed in {count} {count === 1 ? 'session' : 'sessions'}</strong>
+      </li>)}
+    </ul>
+  </details>
+}
+
+function MissReview({ misses, answerLabels, onPractice, saveError, onRetry }) {
+  if (!misses.length) return <p role="status">No misses this session.</p>
+  const ids = [...new Set(misses.map(({ card }) => card.id))]
+  return <section className="study-practice-score" aria-label="Review missed prompts">
+    <h3>{ids.length} missed {ids.length === 1 ? 'prompt' : 'prompts'}</h3>
+    <div className="study-table-actions">
+      <button type="button" className="study-practice-primary" onClick={() => onPractice(ids)}>Practice my misses</button>
+    </div>
+    <details>
+      <summary>Review answers</summary>
+      <ul className="study-practice-misses">
+        {misses.map(({ card, column, chosen }) => <li key={`${card.id}-${column}`}>
+          <strong><Cell value={card.prompt} /></strong>
+          {column === undefined ? card.answers.map((answer, index) => answer && <div key={index}>
+            <Cell value={answerLabels[index]} /><Cell value={answer} />
+          </div>) : <>
+            <Cell value={answerLabels[column]} />
+            <div>Last choice <Cell value={chosen} /></div>
+            <div>Correct answer <Cell value={card.answers[column]} /></div>
+          </>}
+        </li>)}
+      </ul>
+    </details>
+    {saveError && <div role="alert">{saveError} <button type="button" onClick={onRetry}>Retry saving history</button></div>}
+  </section>
 }
 
 export default function StudyTablePractice({ token, onClose }) {
@@ -271,6 +338,10 @@ export default function StudyTablePractice({ token, onClose }) {
   const [session, setSession] = useState(null)
   const [shuffleCount, setShuffleCount] = useState(0)
   const [score, setScore] = useState(emptyScore)
+  const [matchingMisses, setMatchingMisses] = useState({})
+  const [ratings, setRatings] = useState({})
+  const [finishedFlashcards, setFinishedFlashcards] = useState(false)
+  const [historyError, setHistoryError] = useState(null)
   const [error, setError] = useState('')
   const [editRows, setEditRows] = useState(false)
   const [savedTables, setSavedTables] = useState([])
@@ -282,10 +353,19 @@ export default function StudyTablePractice({ token, onClose }) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [sheetDraft, setSheetDraft] = useState(null)
   const saveLock = useRef(false)
-  const cards = (table?.rows || []).map((row, id) => ({
+  const historyRequests = useRef(new Set())
+  const practiceHeading = useRef(null)
+  const cards = useMemo(() => (table?.rows || []).map((row, id) => ({
     id, prompt: row[columns.prompt], answers: columns.answers.map(column => row[column]),
-  })).filter(card => card.prompt && card.answers.some(Boolean))
+  })).filter(card => card.prompt && card.answers.some(Boolean)), [table, columns])
+  const answerLabels = useMemo(() => columns.answers.map(column => table?.headers[column]), [table, columns.answers])
   const selectedCount = Number(practiceCount) < cards.length ? practiceCount : ''
+  const promptLabel = table?.headers[columns.prompt]
+  const matchGoal = session?.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)
+  const misses = session?.mode === 'matching'
+    ? Object.values(matchingMisses)
+    : (session?.cards || []).filter(card => ratings[card.id] === false).map(card => ({ card }))
+  const complete = session && (session.mode === 'matching' ? score.correct === matchGoal : finishedFlashcards)
 
   useEffect(() => {
     const request = new AbortController()
@@ -447,21 +527,37 @@ export default function StudyTablePractice({ token, onClose }) {
       return
     }
     setError('')
-    setScore(emptyScore)
     const count = fullPrep || !selectedCount ? cards.length : Number(selectedCount)
-    setSession(makeSession(cards, mode, columns.answers.map(column => table.headers[column]), layout, { count }))
+    beginSession(makeSession(cards, mode, answerLabels, layout, { count }))
+  }
+
+  function beginSession(next) {
+    setSession(next)
+    setScore(emptyScore)
+    setMatchingMisses({})
+    setRatings({})
+    setFinishedFlashcards(false)
+    setHistoryError(null)
+    setShuffleCount(count => count + 1)
+  }
+
+  function practiceMisses(ids, mode = session?.mode || 'matching') {
+    const chosen = new Set(ids)
+    const missedCards = cards.filter(card => chosen.has(card.id))
+    if (!missedCards.length) return
+    beginSession(makeSession(missedCards, mode, answerLabels, layout, { reviewIds: ids }))
+    practiceHeading.current?.focus()
   }
 
   function randomize() {
-    const next = makeSession(cards, session.mode, session.answerLabels, layout, {
-      count: session.cards.length, previous: session.cards,
+    const pool = session.reviewIds ? cards.filter(card => session.reviewIds.includes(card.id)) : cards
+    const next = makeSession(pool, session.mode, session.answerLabels, layout, {
+      count: session.cards.length, previous: session.cards, reviewIds: session.reviewIds,
     })
     const order = new Map(session.groups.map((group, index) => [group.column, index]))
     const position = group => order.get(group.column) ?? order.size + group.column
     next.groups.sort((a, b) => position(a) - position(b))
-    setSession(next)
-    setScore(emptyScore)
-    setShuffleCount(count => count + 1)
+    beginSession(next)
   }
 
   function changeLayout(field, value) {
@@ -486,7 +582,33 @@ export default function StudyTablePractice({ token, onClose }) {
         ? { ...group, choices: moveChoice(group.choices, index, offset) } : group) })
   }
 
-  function recordAttempt(correct) {
+  async function saveMissHistory(report) {
+    const tableId = savedTable?._id
+    const id = session.id
+    if (!tableId || !report.length || historyRequests.current.has(id)) return
+    historyRequests.current.add(id)
+    setHistoryError(null)
+    try {
+      if (!globalThis.crypto?.subtle) throw new Error('Saved miss history requires a secure connection.')
+      const keys = await Promise.all(report.map(({ card, column }) =>
+        practiceMissKey(card, promptLabel, session.answerLabels, column)))
+      const { history, revision } = await studyRequest(token, `/tables/${tableId}/practice-misses`, {
+        method: 'POST', body: JSON.stringify({ sessionId: id, keys: [...new Set(keys)] }),
+      })
+      const update = item => item?._id === tableId && (item.practiceMissRevision || 0) <= revision
+        ? { ...item, practiceMisses: history, practiceMissRevision: revision } : item
+      setSavedTable(update)
+      setSavedTables(previous => previous.map(update))
+    } catch (failure) {
+      setHistoryError({ id, message: failure.message || 'Could not save this session’s miss history.' })
+    } finally {
+      historyRequests.current.delete(id)
+    }
+  }
+
+  function recordAttempt(correct, miss) {
+    if (miss) setMatchingMisses(previous => ({ ...previous, [`${miss.card.id}-${miss.column}`]: miss }))
+    if (correct && score.correct + 1 === matchGoal) void saveMissHistory(misses)
     setScore(previous => {
       const streak = correct ? previous.streak + 1 : 0
       return {
@@ -496,7 +618,10 @@ export default function StudyTablePractice({ token, onClose }) {
     })
   }
 
-  const promptLabel = table?.headers[columns.prompt]
+  function finishFlashcards() {
+    setFinishedFlashcards(true)
+    void saveMissHistory(misses)
+  }
 
   function openFormulaSheet() {
     if (!sheetDraft) {
@@ -528,7 +653,7 @@ export default function StudyTablePractice({ token, onClose }) {
 
   return <section className="study-table-practice" aria-labelledby="study-table-title">
     <header className="study-review-header study-practice-hero">
-      <div><h2 id="study-table-title">Practice from a table</h2><p>Turn a Markdown table into a matching board or flashcards.</p></div>
+      <div><h2 id="study-table-title" ref={practiceHeading} tabIndex={-1}>Practice from a table</h2><p>Turn a Markdown table into a matching board or flashcards.</p></div>
       <button type="button" disabled={saving} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to Study</button>
     </header>
     {notice && <p role="status">{notice}</p>}
@@ -638,6 +763,8 @@ export default function StudyTablePractice({ token, onClose }) {
         </select>
       </label>
       <p>Matching puts your selected rows on one board. Full prep always uses every available row.</p>
+      {!!savedTable?.practiceMisses?.length && <TroubleSpots history={savedTable.practiceMisses}
+        cards={cards} promptLabel={promptLabel} answerLabels={answerLabels} onPractice={practiceMisses} />}
       <div className="study-table-actions">
         <button type="button" className="study-practice-primary" disabled={!cards.length} onClick={() => start('matching')}>Start matching</button>
         <button type="button" disabled={!cards.length} onClick={() => start('matching', true)}><Target size={16} aria-hidden="true" /> Start full prep</button>
@@ -670,12 +797,17 @@ export default function StudyTablePractice({ token, onClose }) {
       <StudyPracticeTime key={shuffleCount} showTimer={showTimer} showClock={showClock}
         minutes={timerMinutes} onMinutesChange={setTimerMinutes} />
       {session.mode === 'matching' ? <>
-        <PracticeScore completed={score.correct} total={session.cards.reduce((sum, card) => sum + card.answers.filter(Boolean).length, 0)}
+        <PracticeScore completed={score.correct} total={matchGoal}
           label="Matched" {...score} />
         <MatchingBoard key={shuffleCount} prompts={session.cards} groups={session.groups} promptsOnRight={layout.promptsOnRight}
           promptLabel={promptLabel} onAttempt={recordAttempt} onMove={moveBoardChoice} />
       </> :
-        <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels} />}
+        <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels}
+          ratings={ratings} onRate={(id, known) => setRatings(previous => ({ ...previous, [id]: known }))}
+          finished={finishedFlashcards} onFinish={finishFlashcards} />}
+      {complete && <MissReview misses={misses} answerLabels={session.answerLabels} onPractice={practiceMisses}
+        saveError={historyError?.id === session.id ? historyError.message : ''}
+        onRetry={() => saveMissHistory(misses)} />}
     </>}
   </section>
 }
