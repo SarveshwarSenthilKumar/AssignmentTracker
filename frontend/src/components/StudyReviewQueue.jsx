@@ -1,3 +1,4 @@
+import MissedStudyTask from './MissedStudyTask'
 import { AIStudyGrade } from './StudyAIPractice'
 import { StudySourceLinks } from './StudySources'
 import { useEffect, useRef, useState } from 'react'
@@ -18,7 +19,9 @@ export const reviewTime = value => new Date(value).toLocaleString(undefined, {
 })
 const attempt = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 
-export default function StudyReviewQueue({ token, items, now, onRated, onClose, documents, notes }) {
+export default function StudyReviewQueue({ token, items, now, onRated, onClose, documents, notes, focusId, loading, onTaskCreated }) {
+  const [miss, setMiss] = useState(null)
+  const [finished, setFinished] = useState(false)
   const [revealedId, setRevealedId] = useState(null)
   const [deferred, setDeferred] = useState([])
   const [busy, setBusy] = useState(false)
@@ -38,7 +41,7 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
     return (a.review?.dueAt ? Date.parse(a.review.dueAt) : Infinity) -
       (b.review?.dueAt ? Date.parse(b.review.dueAt) : Infinity) || Date.parse(a.createdAt) - Date.parse(b.createdAt)
   })
-  const current = due[0]
+  const current = focusId ? (!finished && questions.find(item => item._id === focusId)) : due[0]
   const next = selected.map(item => item.review?.dueAt).filter(value => value && Date.parse(value) > now).sort()[0]
   const revealed = current && current._id === revealedId
   const answers = current ? answersFor(current) : []
@@ -61,6 +64,7 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
         method: 'POST', body: JSON.stringify({ version, rating, questionUpdatedAt: current.updatedAt, attemptId: lastAttempt.current.attemptId }),
       })
       onRated(saved)
+      if (rating === 'again') setMiss(current)
       setRevealedId(null)
       setDeferred(previous => previous.filter(value => value !== id))
       setCount(value => value + 1)
@@ -71,12 +75,19 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
 
   return <section className="study-review" aria-label="Review queue">
     <header className="study-review-header">
-      <div><h2>Review queue</h2><p>{due.length} due now · {count} reviewed this session</p></div>
-      <div><label>Subject <select value={subject} disabled={busy} onChange={event => {
+      <div><h2>{focusId ? 'Follow-up practice' : 'Review queue'}</h2>
+      {!focusId && <p>{due.length} due now · {count} reviewed this session</p>}</div>
+      <div>{!focusId && <label>Subject <select value={subject} disabled={busy} onChange={event => {
         setSubject(event.target.value); setRevealedId(null); setError('')
-      }}><option value="">All subjects</option>{subjects.map(value => <option key={value}>{value}</option>)}</select></label>
+      }}><option value="">All subjects</option>{subjects.map(value => <option key={value}>{value}</option>)}</select></label>}
       <button type="button" disabled={busy} onClick={onClose}>Back to question bank</button></div>
     </header>
+    {miss && onTaskCreated && <section>
+      <button type="button" onClick={() => setMiss(null)}>Dismiss missed question</button>
+      <MissedStudyTask key={miss._id} token={token} prompt={miss.title} correction={answersFor(miss).join('\n\n')}
+        sources={miss.sources} documents={documents} followUp={() => '#/study/question-practice/' + miss._id}
+        onCreated={onTaskCreated} onClose={() => setMiss(null)}/>
+    </section>}
     {notice && <p role="status" className="study-review-notice">{notice}</p>}
     {error && <div className="study-review-notice"><p role="alert">{error}</p><button type="button" onClick={() => {
       setError(''); window.dispatchEvent(new Event('study-changed'))
@@ -92,11 +103,11 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
         <p>Try to answer from memory before revealing the saved answer.</p>
         <button type="button" onClick={() => setRevealedId(current._id)}>Reveal answer</button> 
 
-        <button type="button" disabled={due.length < 2} onClick={() => {
+        {!focusId && <button type="button" disabled={due.length < 2} onClick={() => {
           setDeferred(previous => [...previous.filter(id => id !== current._id), current._id])
           setRevealedId(null)
           setError('')
-        }}>Skip for now<ArrowRight size={14}/></button>
+        }}>Skip for now<ArrowRight size={14}/></button>}
       </div> : <>
         <div className="study-review-answer">
           {answers.length ? answers.map((answer, index) => <section className="study-answer" key={index}>
@@ -106,16 +117,18 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
           {current.notes && <p className="study-notes">{current.notes}</p>}
           <StudySourceLinks sources={current.sources} documents={documents} notes={notes}/>
         </div>
+        {focusId ? <button type="button" onClick={() => setFinished(true)}>Finish practice</button> :
         <fieldset className="study-review-ratings" disabled={busy}>
           <legend>How confidently did you answer?</legend>
           {options.map(([id, label, detail]) => <button type="button" key={id} onClick={() => rate(id)}>
             <strong>{label}</strong><small>{detail}</small>
           </button>)}
-        </fieldset>
+        </fieldset>}
       </>}
     </article> : <div className="study-review-empty">
+      {focusId ? <h3 ref={heading} tabIndex={-1}>{finished ? 'Practice complete' : loading ? 'Loading question…' : 'This question is no longer available.'}</h3> : <>
       <h3 ref={heading} tabIndex={-1}>{selected.length ? 'You’re caught up' : 'No questions in this queue'}</h3>
-      <p>{next ? 'Next question due ' + reviewTime(next) + '.' : 'Save a question to add it to the review queue.'}</p>
+      <p>{next ? 'Next question due ' + reviewTime(next) + '.' : 'Save a question to add it to the review queue.'}</p></>}
     </div>}
   </section>
 }

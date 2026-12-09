@@ -28,13 +28,28 @@ class TablePracticeBoundary extends Component {
   }
 }
 
+function studyFollowUp() {
+  return window.location.hash.match(/^#\/study\/(table-practice|question-practice)\/([a-f\d]{24})(?:\/([a-f\d]{64})\/(matching|flashcards)\/(\d+(?:-\d+)+))?$/i)
+}
+
 const blank={kind:'question',title:'',topic:'',answers:[''],notes:'',sources:[]}
-export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary}){
+export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary,onTaskCreated}){
   const pdfSources = useMemo(() => studyPdfs(documents), [documents])
   const noteSources = useMemo(() => workspaceNotes(workspaceLibrary), [workspaceLibrary])
   const [reviewOpen, setReviewOpen] = useState(false)
   const [practiceOpen, setPracticeOpen] = useState(false)
   const [tablePracticeOpen, setTablePracticeOpen] = useState(false)
+  const [followUp, setFollowUp] = useState(studyFollowUp)
+  useEffect(() => {
+    const update = () => setFollowUp(studyFollowUp())
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  function closeFollowUp() {
+    if (followUp) window.location.hash = '/study'
+    setTablePracticeOpen(false)
+    setReviewOpen(false)
+  }
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -132,19 +147,21 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
     setFocusItemId(null)
   }, [focusItemId])
   const due = items.filter(item => isReviewDue(item, now)).length
-  if (tablePracticeOpen) return <div className="study-page">
-    <TablePracticeBoundary onClose={() => setTablePracticeOpen(false)}>
+  if (tablePracticeOpen || followUp?.[1] === 'table-practice') return <div className="study-page">
+    <TablePracticeBoundary onClose={closeFollowUp}>
       <Suspense fallback={<LoadingSkeleton label="Opening table practice…" />}>
-        <StudyTablePractice token={token} onClose={() => setTablePracticeOpen(false)} />
+        <StudyTablePractice key={followUp?.[0] || "table-library"} token={token} onClose={closeFollowUp}
+          documents={pdfSources} onTaskCreated={onTaskCreated} followUp={followUp} />
       </Suspense>
     </TablePracticeBoundary>
   </div>
   if (practiceOpen) return <div className="study-page">
     <StudyAIPractice token={token} items={items} documents={pdfSources} notes={noteSources} onClose={() => setPracticeOpen(false)}/>
   </div>
-  if (reviewOpen) return <div className="study-page">
+  if (reviewOpen || followUp?.[1] === 'question-practice') return <div className="study-page">
     {error && <p role="alert">{error}</p>}
-    <StudyReviewQueue documents={pdfSources} notes={noteSources} token={token} now={now} items={items} onClose={() => setReviewOpen(false)}
+    <StudyReviewQueue documents={pdfSources} notes={noteSources} token={token} now={now} items={items} onClose={closeFollowUp}
+      key={followUp?.[0] || 'review-queue'} focusId={followUp?.[2]} loading={loading} onTaskCreated={onTaskCreated}
       onRated={saved => setItems(previous => previous.map(item => item._id === saved._id ? saved : item))}/>
   </div>
   return <section className="study-page"><div className="study-banner"><div><Star size={22}/><h2>{questionsOnly?'Question bank':'Question bank & study collection'}</h2><p>{collection.filter(needsReview).length} to review · {collection.filter(item=>item.studied).length} studied</p></div><div className="study-review-entry"><button type="button" disabled={loading||busy||generating||!!draft} onClick={() => {

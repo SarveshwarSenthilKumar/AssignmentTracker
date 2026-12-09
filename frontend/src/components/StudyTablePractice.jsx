@@ -4,6 +4,7 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { formatPracticeTable, formulaSheetMarkdown, formulaTableMarkdown, parsePracticeTable, practiceMathParts, practiceMissKey, shuffle, tableFromClipboard } from '../lib/studyTablePractice'
 import { studyRequest } from '../lib/study'
+import MissedStudyTask from './MissedStudyTask'
 import StudyPracticeTime from './StudyPracticeTime'
 import './StudyTablePractice.css'
 
@@ -299,7 +300,8 @@ function TroubleSpots({ history, cards, promptLabel, answerLabels, onPractice })
   </details>
 }
 
-function MissReview({ misses, answerLabels, onPractice, saveError, onRetry }) {
+function MissReview({ misses, answerLabels, onPractice, saveError, onRetry, createTask, renderTask }) {
+  const [taskKey, setTaskKey] = useState(null)
   if (!misses.length) return <p role="status">No misses this session.</p>
   const ids = [...new Set(misses.map(({ card }) => card.id))]
   return <section className="study-practice-score" aria-label="Review missed prompts">
@@ -319,6 +321,8 @@ function MissReview({ misses, answerLabels, onPractice, saveError, onRetry }) {
             <div>Last choice <Cell value={chosen} /></div>
             <div>Correct answer <Cell value={card.answers[column]} /></div>
           </>}
+          {createTask && <button type="button" onClick={() => setTaskKey(card.id + '-' + column)}>Create study task</button>}
+          {taskKey === card.id + '-' + column && renderTask({ card, column }, () => setTaskKey(null))}
         </li>)}
       </ul>
     </details>
@@ -326,7 +330,7 @@ function MissReview({ misses, answerLabels, onPractice, saveError, onRetry }) {
   </section>
 }
 
-export default function StudyTablePractice({ token, onClose }) {
+export default function StudyTablePractice({ token, onClose, documents, onTaskCreated, followUp }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
@@ -380,6 +384,41 @@ export default function StudyTablePractice({ token, onClose }) {
     })
     return () => request.abort()
   }, [token])
+
+  const openedFollowUp = useRef(false)
+  useEffect(() => {
+    if (!followUp || libraryLoading || openedFollowUp.current) return
+    let active = true
+    async function resume() {
+      const [, , id, key, mode, selection] = followUp
+      const item = savedTables.find(entry => entry._id === id)
+      if (!item || !selection) throw new Error('This saved practice table is no longer available.')
+      const [prompt, ...answers] = selection.split('-').map(Number)
+      if ([prompt, ...answers].some(index => index >= item.headers.length)) throw new Error('The practice columns have changed.')
+      const labels = answers.map(index => item.headers[index])
+      const pool = item.rows.map((row, id) => ({ id, prompt: row[prompt], answers: answers.map(index => row[index]) }))
+        .filter(card => card.prompt && card.answers.some(Boolean))
+      const keys = await Promise.all(pool.map(card => practiceMissKey(card, item.headers[prompt], labels)))
+      if (!active) return
+      openedFollowUp.current = true
+      openSaved(item)
+      const index = keys.indexOf(key)
+      if (index < 0) {
+        setError('This prompt has changed or was removed. Choose a prompt from the saved table to continue.')
+        return
+      }
+      setColumns({ prompt, answers })
+      const card = pool[index]
+      beginSession(makeSession([card], mode, labels, defaultLayout, { reviewIds: [card.id] }))
+    }
+    resume().catch(cause => { if (active) setError(cause.message) })
+    return () => { active = false }
+  }, [followUp, libraryLoading, savedTables])
+
+  async function taskFollowUp(card) {
+    const key = await practiceMissKey(card, promptLabel, session.answerLabels)
+    return ['#/study/table-practice', savedTable._id, key, session.mode, [columns.prompt, ...columns.answers].join('-')].join('/')
+  }
 
   async function load(event) {
     event.preventDefault()
@@ -805,9 +844,13 @@ export default function StudyTablePractice({ token, onClose }) {
         <Flashcards key={shuffleCount} cards={session.cards} promptLabel={promptLabel} answerLabels={session.answerLabels}
           ratings={ratings} onRate={(id, known) => setRatings(previous => ({ ...previous, [id]: known }))}
           finished={finishedFlashcards} onFinish={finishFlashcards} />}
-      {complete && <MissReview misses={misses} answerLabels={session.answerLabels} onPractice={practiceMisses}
+      {complete && <MissReview key={session.id} misses={misses} answerLabels={session.answerLabels} onPractice={practiceMisses}
         saveError={historyError?.id === session.id ? historyError.message : ''}
-        onRetry={() => saveMissHistory(misses)} />}
+        onRetry={() => saveMissHistory(misses)}
+        createTask={!!savedTable && !!onTaskCreated}
+        renderTask={({ card, column }, close) => <MissedStudyTask token={token} prompt={card.prompt}
+          correction={column === undefined ? card.answers.filter(Boolean).join('\n\n') : card.answers[column]}
+          documents={documents} followUp={() => taskFollowUp(card)} onCreated={onTaskCreated} onClose={close} />} />}
     </>}
   </section>
 }

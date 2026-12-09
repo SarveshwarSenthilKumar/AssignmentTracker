@@ -1244,7 +1244,20 @@ app.post('/api/todos', authenticateToken, async (req, res) => {
     let progress = {};
     try { if(req.body.progressTarget!==undefined)progress=validateProgressConfig(req.body); }
     catch(error){return res.status(400).json({message:error.message});}
-    const todo = new Todo({ ...(offlineId && { _id: offlineId }), text, folder, user: req.user.userId, ...deadline,scheduledDate,...progress });
+    const { description = '', links = [] } = req.body;
+    if (typeof description !== 'string' || description.length > 6000 || !Array.isArray(links) || links.length > 10) {
+      return res.status(400).json({ message: 'Invalid task description or links.' });
+    }
+    const addresses = [];
+    for (const link of links) {
+      let url;
+      try { if (typeof link === 'string' && link.length <= 2048) url = new URL(link); } catch { /* Invalid URL. */ }
+      if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+        return res.status(400).json({ message: 'Enter valid HTTP or HTTPS task links.' });
+      }
+      addresses.push(url.href);
+    }
+    const todo = new Todo({ description, links: [...new Set(addresses)], ...(offlineId && { _id: offlineId }), text, folder, user: req.user.userId, ...deadline,scheduledDate,...progress });
     await todo.save();
     res.status(201).json(todo);
   } catch (error) {
