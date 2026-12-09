@@ -1,0 +1,30 @@
+.pdf-snippet-tray {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(720px, calc(100% - 2rem));
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid #53647c;
+  border-radius: 1rem;
+  background: #111b2a;
+  color: #e8f0ff;
+}
+.pdf-snippet-tray::backdrop { background: #050a14bf; }
+.pdf-snippet-tray header, .pdf-snippet-tray footer, .pdf-snippet-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.pdf-snippet-tray h2 { font-size: 1.3rem; font-weight: 700; }
+.pdf-snippet-tray p, .pdf-snippet-tray ol { margin-block: .8rem; }
+.pdf-snippet-tray ol { display: grid; gap: .65rem; list-style: decimal inside; }
+.pdf-snippet-tray li { border: 1px solid #53647c; border-radius: .65rem; padding: .65rem; }
+.pdf-snippet-tray img { max-height: 175px; max-width: 100%; margin-bottom: .5rem; object-fit: contain; }
+.pdf-snippet-tray a { color: #a6d9ff; text-decoration: underline; overflow-wrap: anywhere; }
+.pdf-snippet-actions { justify-content: flex-end; }
+.pdf-snippet-tray button { background: #263b56; border-radius: .4rem; padding: .35rem .65rem; }
+.pdf-snippet-tray button:disabled { opacity: .45; }
