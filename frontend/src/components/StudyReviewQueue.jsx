@@ -1,3 +1,4 @@
+import { SaveMistake } from './MistakeNotebook'
 import MissedStudyTask from './MissedStudyTask'
 import { AIStudyGrade } from './StudyAIPractice'
 import { StudySourceLinks } from './StudySources'
@@ -82,11 +83,12 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
       }}><option value="">All subjects</option>{subjects.map(value => <option key={value}>{value}</option>)}</select></label>}
       <button type="button" disabled={busy} onClick={onClose}>Back to question bank</button></div>
     </header>
-    {miss && onTaskCreated && <section>
+    {miss && <section>
       <button type="button" onClick={() => setMiss(null)}>Dismiss missed question</button>
-      <MissedStudyTask key={miss._id} token={token} prompt={miss.title} correction={answersFor(miss).join('\n\n')}
+      <SaveMistake key={'notebook:' + miss._id} prompt={miss.title} correction={answersFor(miss).join('\n\n')}/>
+      {onTaskCreated && <MissedStudyTask key={miss._id} token={token} prompt={miss.title} correction={answersFor(miss).join('\n\n')}
         sources={miss.sources} documents={documents} followUp={() => '#/study/question-practice/' + miss._id}
-        onCreated={onTaskCreated} onClose={() => setMiss(null)}/>
+        onCreated={onTaskCreated} onClose={() => setMiss(null)}/>}
     </section>}
     {notice && <p role="status" className="study-review-notice">{notice}</p>}
     {error && <div className="study-review-notice"><p role="alert">{error}</p><button type="button" onClick={() => {

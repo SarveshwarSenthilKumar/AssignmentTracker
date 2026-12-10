@@ -1,3 +1,4 @@
+import { SaveMistake } from './MistakeNotebook'
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
 import katex from 'katex'
@@ -321,6 +322,8 @@ function MissReview({ misses, answerLabels, onPractice, saveError, onRetry, crea
             <div>Last choice <Cell value={chosen} /></div>
             <div>Correct answer <Cell value={card.answers[column]} /></div>
           </>}
+          <SaveMistake prompt={column === undefined ? card.prompt : card.prompt + ' · ' + answerLabels[column]}
+            correction={column === undefined ? card.answers.filter(Boolean).join('\n\n') : card.answers[column]}/>
           {createTask && <button type="button" onClick={() => setTaskKey(card.id + '-' + column)}>Create study task</button>}
           {taskKey === card.id + '-' + column && renderTask({ card, column }, () => setTaskKey(null))}
         </li>)}

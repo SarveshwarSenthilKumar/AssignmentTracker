@@ -1,3 +1,5 @@
+import { useAuth } from '../contexts/AuthContext'
+import MistakeNotebook from './MistakeNotebook'
 import LoadingSkeleton from './LoadingSkeleton'
 import CopyTextButton from './CopyTextButton'
 import StudyTopicChecklist from './StudyTopicChecklist'
@@ -34,6 +36,8 @@ function studyFollowUp() {
 
 const blank={kind:'question',title:'',topic:'',answers:[''],notes:'',sources:[]}
 export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary,onTaskCreated}){
+  const { user } = useAuth()
+  const [notebookOpen, setNotebookOpen] = useState(false)
   const pdfSources = useMemo(() => studyPdfs(documents), [documents])
   const noteSources = useMemo(() => workspaceNotes(workspaceLibrary), [workspaceLibrary])
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -164,9 +168,10 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
       key={followUp?.[0] || 'review-queue'} focusId={followUp?.[2]} loading={loading} onTaskCreated={onTaskCreated}
       onRated={saved => setItems(previous => previous.map(item => item._id === saved._id ? saved : item))}/>
   </div>
+  if (notebookOpen && user?.id) return <MistakeNotebook key={user.id} account={user.id} onClose={() => setNotebookOpen(false)}/>
   return <section className="study-page"><div className="study-banner"><div><Star size={22}/><h2>{questionsOnly?'Question bank':'Question bank & study collection'}</h2><p>{collection.filter(needsReview).length} to review · {collection.filter(item=>item.studied).length} studied</p></div><div className="study-review-entry"><button type="button" disabled={loading||busy||generating||!!draft} onClick={() => {
     setNow(Date.now()); setReviewOpen(true)
-  }}>Review queue · {due} due</button><button type="button" disabled={busy||generating||!!draft} onClick={() => setTablePracticeOpen(true)}>Practice from a table</button><button data-ai-feature type="button" disabled={loading||busy||generating||!!draft} onClick={() => setPracticeOpen(true)}>AI practice</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
+  }}>Review queue · {due} due</button><button type="button" disabled={busy||generating||!!draft} onClick={() => setTablePracticeOpen(true)}>Practice from a table</button>{user?.id && <button type="button" onClick={() => setNotebookOpen(true)}>Mistake notebook</button>}<button data-ai-feature type="button" disabled={loading||busy||generating||!!draft} onClick={() => setPracticeOpen(true)}>AI practice</button><button disabled={busy||generating} onClick={()=>setDraft({...blank})}><Plus size={16}/>Add question</button></div></div>
     {!questionsOnly && <StudyTopicChecklist token={token} loading={loading} onToggle={toggleStudied} busy={busy || generating} topics={items.filter(item => item.kind === 'topic')}
       onSaved={topic => setItems(previous => previous.some(item => item._id === topic._id)
         ? previous.map(item => item._id === topic._id ? topic : item)
