@@ -4,7 +4,7 @@ import BoardPresentation from './BoardPresentation'
 import BoardPinTask from './BoardPinTask'
 import { boardPinRoute } from '../lib/boardPinRoute'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowLeft,Columns2,Camera,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
+import {ArrowLeft,Columns,Camera,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
 import {readApiJson} from '../lib/apiResponse'
 import {downloadBlob} from '../lib/documentFormats'
 import './DetectiveWalls.css'
@@ -931,7 +931,7 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
     <header className="detective-header"><button type="button" onClick={leave} aria-label={onExit?"Close demo":"Back to walls"} title={onExit?"Close demo":"Back to walls"}><ArrowLeft size={18}/></button><input aria-label="Wall name" maxLength={120} value={doc.name} onFocus={()=>{historyRef.current={undo:[...historyRef.current.undo.slice(-19),current.current],redo:[]};setHistory(historyRef.current)}} onChange={event=>apply({...current.current,name:event.target.value},false)}/><span role="status">{status==='saving'?'Saving…':status==='saved'?(localBoard?'Saved in demo':'Saved'):status==='error'?'Save failed':'Unsaved changes'}</span><button type="button" onClick={save}><Save size={16}/><span>Save</span></button><button type="button" onClick={exportWall} title="Export wall backup"><Download size={16}/><span>Backup</span></button><button type="button" onClick={fullscreen?exitFullscreen:enterFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'} title={fullscreen?'Exit fullscreen (Escape)':'Enter fullscreen'}>{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}<span>Fullscreen</span></button><button type="button" onClick={enterPhotoView} title="Fit the whole board in a clean fullscreen view"><Camera size={16} aria-hidden="true"/><span>Photo view</span></button><button type="button" onClick={enterZenMode} title="Hide controls and keep the current tool. Escape exits." aria-label="Enter Zen mode"><EyeOff size={16}/><span>Zen mode</span></button><button type="button" onClick={enterLockedView} title="Show only the board and lock its view"><Lock size={16}/><span>Lock fullscreen</span></button></header>
     <div className="detective-toolbar" role="toolbar" aria-label="Wall tools">
       <button type="button" aria-expanded={comparing} aria-label="Compare evidence" title="Compare evidence"
-        onClick={comparing ? () => setComparison(null) : openComparison}><Columns2 size={16}/>Compare evidence</button>
+        onClick={comparing ? () => setComparison(null) : openComparison}><Columns size={16}/>Compare evidence</button>
       {!localBoard&&<button type="button" onClick={openPageFaviconPicker} title="Change this board’s tab icon color" aria-label="Tab icon color"><Palette size={16}/>Tab color</button>}
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Presentation stops</button>
       <button type="button" onClick={openSampleBoards} title="Browse sample boards" aria-label="Browse sample boards"><BookOpen size={16}/>Sample boards</button>
@@ -1101,12 +1101,12 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
         onLocate={locateEvidence} onClose={() => setComparison(null)}/>}
     </div>
     {(activeNode||activeString||selectedGroup)&&<div className="detective-properties"><strong>{selectedGroup?`${selectedGroup.nodes.length} items · ${selectedGroup.strings.length} strings selected`:activeString?'String':activeNode.type==='photo'?'Photo':activeNode.type==='pin'?'Thumbtack':'Sticky note'}</strong>
-      {selectedEvidence.length === 2 && <button type="button" onClick={openComparison}><Columns2 size={15}/>Compare selected cards</button>}
+      {selectedEvidence.length === 2 && <button type="button" onClick={openComparison}><Columns size={15}/>Compare selected cards</button>}
       {activeNode && activeNode.type !== 'pin' && comparing && !comparison.includes(activeNode.id) &&
         <button type="button" onClick={() => setComparison(previous => {
           const left = evidence.some(card => card.id === previous[0]) ? previous[0] : ''
           return left ? [left, activeNode.id] : [activeNode.id, previous[1]]
-        })}><Columns2 size={15}/>Compare this card</button>}
+        })}><Columns size={15}/>Compare this card</button>}
       {activeNode?.type==='note'&&<div className="detective-note-ink-controls" role="group" aria-label="Sticky note handwriting">
         <button type="button" aria-pressed={writingNote} onClick={()=>{
           setInkNoteId(writingNote?null:activeNode.id)
