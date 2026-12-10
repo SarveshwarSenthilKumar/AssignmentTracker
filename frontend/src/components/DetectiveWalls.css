@@ -150,3 +150,9 @@ body:has(.detective-editor.is-locked-view) .assistant-launcher{display:none!impo
   .detective-work-area { flex-direction: column; }
   .detective-comparison { flex: 0 1 auto; max-height: 45%; border-inline-start: 0; border-top: 1px solid var(--border-strong); }
 }
+.detective-contradictions { display: grid; gap: .5rem; border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.detective-contradictions label { display: grid; gap: .25rem; }
+.detective-contradiction-input { min-width: 0; }
+.detective-contradictions textarea { display: block; width: 100%; min-height: 3.5rem; }
+.detective-contradiction-input textarea[readonly] { margin-bottom: .5rem; }
+.detective-contradictions button { justify-self: start; max-width: 100%; overflow-wrap: anywhere; }

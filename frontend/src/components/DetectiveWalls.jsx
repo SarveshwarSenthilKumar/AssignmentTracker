@@ -1,3 +1,4 @@
+import { contradictionText, pairedContradictions } from '../lib/detectiveContradictions'
 import DetectiveComparison from './DetectiveComparison'
 import PaginatedList from './ListPagination'
 import BoardPresentation from './BoardPresentation'
@@ -901,6 +902,26 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
   function locateEvidence(card) {
     zoomTo(requestedZoom(), null, { x: card.x + card.width / 2, y: card.y + card.height / 2 })
   }
+  function pinContradiction(statements, explanation) {
+    const snapshot = current.current
+    const state = snapshot.state
+    const sources = comparison.map(id => state.nodes.find(node => node.id === id && node.type !== 'pin'))
+    if (!sources.every(Boolean) || sources[0].id === sources[1].id) return 'Choose two different evidence cards.'
+    if (state.nodes.length >= 200 || state.strings.length > 498) return 'This wall has no space for another linked note.'
+    const text = contradictionText(statements, explanation)
+    if (!text) return 'Enter both statements and explain what disagrees.'
+    const view = viewport.current
+    const width = 310, height = 210
+    const note = {
+      id: uid(), type: 'note', width, height, rotation: 0, color: '#ffe2de', text,
+      x: clamp((view.scrollLeft - BOARD_MARGIN + view.clientWidth / 2) / zoomRef.current - width / 2, 0, MAX_WALL_SIZE - width),
+      y: clamp((view.scrollTop - BOARD_MARGIN + view.clientHeight / 2) / zoomRef.current - height / 2, 0, MAX_WALL_SIZE - height),
+    }
+    const strings = sources.map(card => ({ id: uid(), from: note.id, to: card.id, color: '#b33846', text: 'Contradiction' }))
+    apply({ ...snapshot, state: { ...state, nodes: [...state.nodes, note], strings: [...state.strings, ...strings] } })
+    setSelected({ type: 'node', id: note.id })
+    return null
+  }
   const selectedIds=selectionIds(selected)
   const selectedFonts=[...doc.state.nodes.filter(node=>selectedIds.nodes.includes(node.id)).map(nodeFontSize),...doc.state.strings.filter(edge=>selectedIds.strings.includes(edge.id)).map(edge=>edge.fontSize??15)]
   const commonFontSize=selectedFonts.length&&selectedFonts.every(size=>Math.abs(size-selectedFonts[0])<.01)?Math.round(selectedFonts[0]*10)/10:null
@@ -1098,7 +1119,7 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
       </div></div>
     </div>
       {comparing && <DetectiveComparison evidence={evidence} pair={comparison} onPair={setComparison}
-        onLocate={locateEvidence} onClose={() => setComparison(null)}/>}
+        onLocate={locateEvidence} onPin={pinContradiction} contradictions={pairedContradictions(doc.state, comparison)} onClose={() => setComparison(null)}/>}
     </div>
     {(activeNode||activeString||selectedGroup)&&<div className="detective-properties"><strong>{selectedGroup?`${selectedGroup.nodes.length} items · ${selectedGroup.strings.length} strings selected`:activeString?'String':activeNode.type==='photo'?'Photo':activeNode.type==='pin'?'Thumbtack':'Sticky note'}</strong>
       {selectedEvidence.length === 2 && <button type="button" onClick={openComparison}><Columns size={15}/>Compare selected cards</button>}

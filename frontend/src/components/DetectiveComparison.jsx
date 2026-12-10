@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { ArrowLeftRight, LocateFixed, X } from 'lucide-react'
 import StickyNoteInk from './StickyNoteInk'
 
 const cardType = card => card.type === 'photo' ? 'Photo' : 'Sticky note'
 
-export default function DetectiveComparison({ evidence, pair, onPair, onLocate, onClose }) {
+export default function DetectiveComparison({ evidence, pair, onPair, onLocate, onClose, contradictions, onPin }) {
   const cards = new Map(evidence.map(card => [card.id, card]))
   return <aside className="detective-comparison" aria-label="Evidence comparison">
     <header>
@@ -40,5 +41,45 @@ export default function DetectiveComparison({ evidence, pair, onPair, onLocate, 
         </section>
       })}
     </div>
+    {cards.has(pair[0]) && cards.has(pair[1]) && <ContradictionForm key={JSON.stringify(pair)}
+      cards={pair.map(id => cards.get(id))} onPin={onPin}/>}
+    {!!contradictions.length && <section className="detective-contradictions">
+      <h3>Saved contradictions</h3>
+      {contradictions.map(note => <button key={note.id} type="button" onClick={() => onLocate(note)}>
+        {note.text.split('\n\n').at(-1).slice(0, 70)}
+      </button>)}
+    </section>}
   </aside>
+}
+
+function ContradictionForm({ cards, onPin }) {
+  const [statements, setStatements] = useState(['', ''])
+  const [note, setNote] = useState('')
+  const [notice, setNotice] = useState('')
+  const change = (index, value) => setStatements(previous => previous.map((text, i) => i === index ? value : text))
+  return <form className="detective-contradictions" onSubmit={event => {
+    event.preventDefault()
+    if (!statements.every(value => value.trim()) || !note.trim()) return
+    const error = onPin(statements, note)
+    setNotice(error || 'Contradiction pinned and linked to both cards.')
+    if (!error) { setStatements(['', '']); setNote('') }
+  }}>
+    <h3>Pin a contradiction</h3>
+    <p>Highlight text in either excerpt to copy it into the statement field, or type what you see in the evidence.</p>
+    <div className="detective-comparison-columns">
+      {cards.map((card, index) => <div key={card.id} className="detective-contradiction-input">
+        {card.text && <textarea readOnly aria-label={index ? 'Right evidence excerpt' : 'Left evidence excerpt'}
+          value={card.text} onSelect={event => {
+            const field = event.currentTarget
+            const quote = field.value.slice(field.selectionStart, field.selectionEnd).trim()
+            if (quote) change(index, quote.slice(0, 500))
+          }}/>}
+        <label>{index ? 'Right statement' : 'Left statement'}<textarea required value={statements[index]} maxLength={500}
+          onChange={event => change(index, event.target.value)}/></label>
+      </div>)}
+    </div>
+    <label>What disagrees?<textarea required value={note} maxLength={1200} onChange={event => setNote(event.target.value)}/></label>
+    <button type="submit" disabled={!note.trim() || !statements.every(value => value.trim())}>Pin linked note</button>
+    {notice && <p role="status">{notice}</p>}
+  </form>
 }
