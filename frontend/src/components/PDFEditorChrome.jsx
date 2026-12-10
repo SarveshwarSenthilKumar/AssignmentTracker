@@ -1,3 +1,4 @@
+import { compactToolOptions, defaultHiddenTools, readCompactMode, readCompactTools, setToolVisible, writeCompactMode, writeCompactTools } from '../lib/pdfToolbarPreferences'
 import {StudyPhoneButton} from './StudyPhone'
 import DocumentCopyNote from './DocumentCopyNote'
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react'
@@ -79,24 +80,6 @@ function DocumentName({ name, onRename, disabled }) {
 
 const annotationTools=[['read','Select text',TextSelect],['pen','Pen',Pen],['highlighter','Highlight',Highlighter],['text','Text',Type],['select','Move',Move],['eraser','Erase',Eraser]]
 
-const compactToolsKey = 'pdf-toolbar-compact-tools'
-const previousDefaults = ['insert', 'pages', 'view', 'tools', 'side']
-const hiddenByDefault = [
-  ...previousDefaults, 'kits', 'sticky', 'stops', 'find', 'quick', 'tutorial',
-  'lock', 'finger', 'scroll', 'clock', 'stopwatch', 'countdown',
-  'document', 'phone', 'assistant', 'history', 'share', 'save',
-]
-function readCompactTools() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(compactToolsKey))
-    if (Array.isArray(saved)) {
-      const keys = saved.filter(key => typeof key === 'string')
-      if (keys.length !== previousDefaults.length || !previousDefaults.every(key => keys.includes(key))) return keys
-    }
-  } catch { /* Use defaults if storage is unavailable. */ }
-  return hiddenByDefault
-}
-
 export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,insert,onRuler,onStickyNote,onSearch,onTutorial,searchActions,bookView,onBookView,onQuickActions,whiteboardAppearance,onPresentation,readingCheckpoints,annotationKits,aiEnabled=true,showGlobalSearch=true, demo=false}){
   const searchable = []
   const savedViewLabel = readingCheckpoints ? 'Reading checkpoints' : 'Presentation stops'
@@ -137,13 +120,13 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
     media.addEventListener('change',changed)
     return()=>media.removeEventListener('change',changed)
   },[])
-  const [compact,setCompact]=useState(()=>{try{return localStorage.getItem('pdf-toolbar-compact')==='true'}catch{return false}})
-  useEffect(()=>{if(demo)return;try{localStorage.setItem('pdf-toolbar-compact',String(compact))}catch{}},[compact])
+  const [compact,setCompact]=useState(readCompactMode)
+  useEffect(()=>{if(demo)return;try{writeCompactMode(compact)}catch{}},[compact,demo])
   const [hiddenCompactTools, setHiddenCompactTools] = useState(readCompactTools)
   useEffect(() => {
     if (demo) return
-    try { localStorage.setItem(compactToolsKey, JSON.stringify(hiddenCompactTools)) } catch { /* Keep changes for this session. */ }
-  }, [hiddenCompactTools])
+    try { writeCompactTools(hiddenCompactTools) } catch { /* Keep changes for this session. */ }
+  }, [hiddenCompactTools,demo])
   const toolVisible = key => !compact || !hiddenCompactTools.includes(key)
   const close=()=>setOpen(null)
   useEffect(()=>{
@@ -293,25 +276,14 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
       {!text&&<><label className="pc-checkbox"><input type="checkbox" checked={tools.lineUndoTimer} onChange={tools.onLineUndoTimer}/>Auto-hide line undo notice after 15 seconds</label><p className="pc-menu-note">Turn off to keep the Keep/Undo notice available. This does not change regular editor undo.</p></>}
     </>}
   </>,{custom:<span className="pc-size-label">{size} <small>pt</small></span>,left:true})
-  const compactOptions = [
-    ...annotationTools.map(([key, label]) => [key, label]),
-    ['color', 'Annotation color'], ['size', 'Brush and text settings'],
-    annotationKits && ['kits', 'Annotation kits'], insert && ['insert', 'Insert'],
-    ['sticky', 'Sticky note'], onPresentation && ['stops', savedViewLabel],
-    !doc.exportImage && ['pages', 'Pages'], ['view', 'View'], ['tools', 'More tools'],
-    ['find', 'Find'], onQuickActions && ['quick', 'Quick actions'],
-    onTutorial && ['tutorial', 'Tutorial'], ['lock', 'Page lock'],
-    ['finger', 'Finger drawing / scrolling'], ['scroll', 'Scroll & glide'],
-    ['clock', 'Clock'], ['stopwatch', 'Stopwatch'], ['countdown', 'Countdown timer'],
-    view.focus && ['document', 'Document menu'],
-    view.focus && ['history-controls', 'Undo and redo'],
-    view.focus && !doc.exportImage && ['side', 'Side page'],
-    view.focus && !demo && ['phone', 'Study Phone'],
-    view.focus && utilities.onAssistant && ['assistant', 'AI assistant'],
-    view.focus && doc.onHistory && ['history', 'Edit history'],
-    view.focus && doc.onShare && ['share', 'Share'],
-    view.focus && ['save', 'Save'],
-  ].filter(Boolean)
+  const compactAvailability = {
+    kits: !!annotationKits, insert: !!insert, stops: !!onPresentation, pages: !doc.exportImage,
+    quick: !!onQuickActions, tutorial: !!onTutorial,
+    document: !!view.focus, 'history-controls': !!view.focus, side: !!view.focus && !doc.exportImage,
+    phone: !!view.focus && !demo, assistant: !!view.focus && !!utilities.onAssistant,
+    history: !!view.focus && !!doc.onHistory, share: !!view.focus && !!doc.onShare, save: !!view.focus,
+  }
+  const compactOptions = compactToolOptions.filter(([key]) => compactAvailability[key] !== false)
   const visibleAnnotationTools = annotationTools.filter(([key]) => toolVisible(key))
   return <div ref={root} className={`pdf-chrome is-${toolbarEdge}${view.focus?' is-focus':''}${compact?' is-compact':''}`} data-keep-text-active onKeyDown={event=>{if(open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();close();trigger.current?.focus()}}}>
     {!view.focus&&<header className="pc-header">
@@ -334,12 +306,12 @@ export default function PDFEditorChrome({doc,tools,pages,view,utilities,input,in
           {compactOptions.map(([key, label]) => <label className="pc-checkbox" key={key}>
             <input type="checkbox" checked={toolVisible(key)} onChange={event => {
               const checked = event.target.checked
-              setHiddenCompactTools(previous => checked ? previous.filter(item => item !== key) : [...previous, key])
+              setHiddenCompactTools(previous => setToolVisible(previous, key, checked))
             }}/>
-            {label}
+            {key === 'stops' ? savedViewLabel : label}
           </label>)}
         </div>
-        <button type="button" className="pc-menu-action" onClick={() => setHiddenCompactTools(hiddenByDefault)}>Restore defaults</button>
+        <button type="button" className="pc-menu-action" onClick={() => setHiddenCompactTools(defaultHiddenTools)}>Restore defaults</button>
       </>, {left: true, iconOnly: true})}
       {!compact && <label className="pc-toolbar-placement">Toolbar
         <select aria-label="Toolbar position" value={view.toolbarPosition} onChange={event=>{close();view.onToolbarPosition(event.target.value)}}>

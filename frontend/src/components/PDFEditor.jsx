@@ -1,3 +1,4 @@
+import { readToolbarPosition, writeToolbarPosition } from '../lib/pdfToolbarPreferences'
 import PDFSnippetTray from './PDFSnippetTray'
 import LoadingSkeleton from './LoadingSkeleton'
 import PaginatedList from './ListPagination'
@@ -713,8 +714,8 @@ export default function PDFEditor({ pdfId, onClose, token, initialDocument = nul
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
   }, [])
-  const [toolbarPosition,setToolbarPosition]=useState(()=>{try{const saved=localStorage.getItem('pdf-editor-toolbar-position');return ['auto','top','bottom','left','right'].includes(saved)?saved:'auto'}catch{return 'auto'}})
-  useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-toolbar-position',toolbarPosition)}catch{}},[toolbarPosition])
+  const [toolbarPosition,setToolbarPosition]=useState(readToolbarPosition)
+  useEffect(()=>{if(demoRequest)return;try{writeToolbarPosition(toolbarPosition)}catch{}},[toolbarPosition,demoRequest])
   const [showTimer,setShowTimer]=useState(()=>{try{return localStorage.getItem('pdf-editor-show-timer')==='true'}catch{return false}})
   useEffect(()=>{if(demoRequest)return;try{localStorage.setItem('pdf-editor-show-timer',String(showTimer))}catch{}},[showTimer])
   const [showStopwatch,setShowStopwatch]=useState(()=>{try{return localStorage.getItem('pdf-editor-show-stopwatch')==='true'}catch{return false}})

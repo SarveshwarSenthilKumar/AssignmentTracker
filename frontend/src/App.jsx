@@ -18,6 +18,7 @@ import { taskColumnNames } from './lib/taskColumnNames'
 import { nextTaskStage, taskStageId, taskFolder, taskStageLabel, taskStages } from './lib/taskStages'
 import TaskStageSettings from './components/TaskStageSettings'
 import InterfaceAppearanceSettings from './components/InterfaceAppearanceSettings'
+import PDFToolbarSettings from './components/PDFToolbarSettings'
 import SectionNewTabSettings, { SectionNewTabButton } from './components/SectionNewTabSettings'
 import NavigationSettings from './components/NavigationSettings'
 import FeatureVisibilitySettings from './components/FeatureVisibilitySettings'
@@ -2559,6 +2560,7 @@ function App({onFaviconPage, currentHash}) {
         {page === 'account' && personalization && <div className="platform-personalization">
           <a className="personalization-back" href="#/account">← Account settings</a>
           <InterfaceAppearanceSettings/>
+          {available('documents') && <PDFToolbarSettings/>}
           <AccountAIAccess token={token} compact/>
         </div>}
         {page === 'account' && !personalization && (
