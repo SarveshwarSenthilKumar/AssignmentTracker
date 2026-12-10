@@ -51,3 +51,8 @@
 .nav-menu-switch input{flex-shrink:0;inline-size:18px;block-size:18px;accent-color:var(--accent-solid)}
 .nav-menu-switch:has(input:checked){border-color:var(--accent-solid)}
 .nav-menu-switch:focus-within{outline:2px solid var(--accent-solid);outline-offset:2px}
+
+.nav-auto-hide-setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-panel);cursor:pointer}
+.nav-auto-hide-setting>span{display:grid;gap:3px}
+.nav-auto-hide-setting small{color:var(--text-secondary);font-size:.82rem}
+.nav-auto-hide-setting input{flex-shrink:0;inline-size:18px;block-size:18px;accent-color:var(--accent-solid)}

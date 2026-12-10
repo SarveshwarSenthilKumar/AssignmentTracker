@@ -13,3 +13,8 @@
 
 .app-navigation .an-desktop{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
 .an-desktop-groups .an-panel{max-height:calc(100dvh - 120px);overflow-y:auto}
+
+.app-navigation.platform-header.an-auto-hide{transition:transform 180ms ease}
+.app-navigation.platform-header.an-scroll-hidden:not(:has(:focus-visible)){transform:translateY(calc(-100% - 24px));pointer-events:none}
+.app-navigation.platform-header.an-auto-hide:has(:focus-visible){transition:none}
+@media(prefers-reduced-motion:reduce){.app-navigation.platform-header.an-auto-hide{transition:none}}
