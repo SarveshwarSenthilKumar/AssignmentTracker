@@ -5,7 +5,7 @@ import NavigationSettings from './NavigationSettings'
 import NavigationMenuSettings from './NavigationMenuSettings'
 import SectionNewTabSettings from './SectionNewTabSettings'
 
-export default function NavigationPersonalization({ activeWorkspaceProfile }) {
+export default function NavigationPersonalization({ activeWorkspaceProfile, profilePins, hiddenFeatures }) {
   const [autoHide, setAutoHide] = useNavigationAutoHidePreference()
   const [error, setError] = useState('')
   const [view, setView] = useState('pins')
@@ -24,8 +24,8 @@ export default function NavigationPersonalization({ activeWorkspaceProfile }) {
         <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
       )}
     </div>
-    <div hidden={view !== 'pins'}><NavigationSettings activeWorkspaceProfile={activeWorkspaceProfile}/></div>
-    <div hidden={view !== 'menus'}><NavigationMenuSettings/></div>
+    <div hidden={view !== 'pins'}><NavigationSettings activeWorkspaceProfile={activeWorkspaceProfile} hiddenFeatures={hiddenFeatures}/></div>
+    <div hidden={view !== 'menus'}><NavigationMenuSettings hiddenFeatures={hiddenFeatures} profilePins={profilePins}/></div>
     <div hidden={view !== 'tabs'}><SectionNewTabSettings/></div>
   </section>
 }

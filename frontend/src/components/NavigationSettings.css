@@ -16,11 +16,10 @@
 .navigation-personalization button:focus-visible,.nav-pin-editor input:focus-visible{outline:2px solid var(--accent-solid);outline-offset:2px}
 .nav-profile-note{border-inline-start:3px solid var(--accent-solid);padding-inline-start:10px}
 .nav-profile-note a{text-decoration:underline}
-.nav-preview{display:grid;gap:10px;margin-block:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-base)}
-.nav-preview>span,.nav-preview>div>span{display:inline-flex;align-items:center;gap:6px}
-.nav-preview>span{font-size:.82rem;color:var(--text-secondary)}
-.nav-preview>div{display:flex;flex-wrap:wrap;gap:7px}
-.nav-preview>div>span{padding:6px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface-panel);font-size:.82rem}
+.nav-preview{display:grid;gap:8px;min-width:0;margin-block:14px}
+.nav-preview figcaption{font-size:.82rem;color:var(--text-secondary)}
+.nav-preview-bar{min-width:0;overflow:auto}
+.nav-preview-bar .app-navigation.platform-header{position:relative;top:auto;margin:0;z-index:auto}
 .nav-pin-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .nav-pin-columns>div{min-width:0;padding:12px;border:1px solid var(--border);border-radius:12px}
 .nav-pin-columns h4{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:650}

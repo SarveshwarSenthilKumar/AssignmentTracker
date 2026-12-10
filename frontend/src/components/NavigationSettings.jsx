@@ -1,5 +1,6 @@
+import NavigationPreview from './NavigationPreview'
 import { useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, GripVertical, Pin, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Plus, Search, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
 import { featureVisible } from '../lib/featureVisibility'
@@ -8,7 +9,7 @@ import './NavigationSettings.css'
 
 const labels = Object.fromEntries(navigationPages)
 
-export default function NavigationSettings({ activeWorkspaceProfile } = {}) {
+export default function NavigationSettings({ activeWorkspaceProfile, hiddenFeatures } = {}) {
   const { user, token, updatePreferences } = useAuth()
   const saved = Array.isArray(user?.navigationPins) ? user.navigationPins : defaultNavigationPins
   const [draft, setDraft] = useState(null)
@@ -20,10 +21,9 @@ export default function NavigationSettings({ activeWorkspaceProfile } = {}) {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const pins = draft ?? saved
-  const available = id => featureVisible(user?.hiddenFeatures, id)
+  const available = id => featureVisible(hiddenFeatures ?? user?.hiddenFeatures, id)
   const choices = navigationPages.filter(([id, label]) => available(id) && !pins.includes(id) &&
     label.toLowerCase().includes(query.trim().toLowerCase()))
-  const visiblePins = pins.filter(id => available(id) && labels[id])
   const dirty = pins.length !== saved.length || pins.some((id, index) => id !== saved[index])
 
   function edit(next) {
@@ -64,13 +64,7 @@ export default function NavigationSettings({ activeWorkspaceProfile } = {}) {
     <h3>Navigation bar</h3>
     <p>Pin pages for one-click access. On smaller screens, pinned pages appear first in the navigation menu.</p>
     {activeWorkspaceProfile && <p className="nav-profile-note">Your active profile, <strong>{activeWorkspaceProfile}</strong>, supplies its own pins. This editor changes your account pins. <a href="#/workspace">Edit profile pins in Workspace</a></p>}
-    <div className="nav-preview" aria-label="Account navigation preview">
-      <span><Pin size={15} aria-hidden="true"/> Top bar preview</span>
-      <div>{visiblePins.length ? visiblePins.map(id => {
-        const Icon = navigationPageIcons[id]
-        return <span key={id}><Icon size={16} aria-hidden="true"/>{labels[id]}</span>
-      }) : <span>No visible pinned pages</span>}</div>
-    </div>
+    <NavigationPreview user={user} hiddenFeatures={hiddenFeatures ?? user?.hiddenFeatures} pins={pins}/>
     <div className="nav-pin-columns">
       <div>
         <h4>Pinned pages <small>{pins.length}</small></h4>

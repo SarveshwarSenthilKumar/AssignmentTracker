@@ -2563,7 +2563,7 @@ function App({onFaviconPage, currentHash}) {
         {page === 'account' && personalization && <div className="platform-personalization">
           <a className="personalization-back" href="#/account">← Account settings</a>
           <InterfaceAppearanceSettings/>
-          <NavigationPersonalization activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/>
+          <NavigationPersonalization hiddenFeatures={hiddenFeatures} profilePins={workspaceStore.active?.pins} activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/>
           {available('documents') && <PDFToolbarSettings/>}
           <AccountAIAccess token={token} compact/>
         </div>}
@@ -2641,7 +2641,7 @@ function App({onFaviconPage, currentHash}) {
                 key={unavailablePage ? 'restore-visibility' : 'customization'}
                 initialCategory={unavailablePage ? 'visibility' : 'appearance'}
                 appearance={<section className="confirmation-settings"><h3>Personalization</h3><p>Change your wallpaper, font, colors, and AI settings for the whole platform.</p><a href="#/account/personalization">Open Personalization</a></section>}
-                navigation={<><NavigationSettings activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/><NavigationMenuSettings/><SectionNewTabSettings/></>}
+                navigation={<><NavigationSettings hiddenFeatures={hiddenFeatures} activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/><NavigationMenuSettings hiddenFeatures={hiddenFeatures} profilePins={workspaceStore.active?.pins}/><SectionNewTabSettings/></>}
                 visibility={<>
                   {unavailablePage && <p role="status">That section is turned off. You can restore it below.</p>}
                   <FeatureVisibilitySettings isAdmin={isAdmin} onSaved={unavailablePage ? ()=>navigate('account') : undefined}/>

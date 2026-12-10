@@ -18,10 +18,10 @@ const careerPages = new Set(career.map(([id]) => id))
 export const defaultNavigationMenu = page => careerPages.has(page) ? 'career' : 'tools'
 const routes = [...pinnable, ['account','Account',Settings]]
 
-export default function AppNavigation({page,user,onSignOut,lockActions=[],hiddenFeatures,profilePins,guest=false}){
+export default function AppNavigation({page,user,onSignOut,lockActions=[],hiddenFeatures,profilePins,guest=false,preview=false}){
   const [open,setOpen]=useState(null),root=useRef(null),trigger=useRef(null),id=useId()
   const [autoHide] = useNavigationAutoHidePreference()
-  const navHidden = useNavigationAutoHide(root, autoHide, !!open, page)
+  const navHidden = useNavigationAutoHide(root, autoHide && !preview, !!open, page)
   const active=routes.find(item=>item[0]===page)||routes[0],ActiveIcon=active[2]
   const displayName=user?.name||user?.username||'Your account'
   const initial=displayName.trim().slice(0,1).toUpperCase()
@@ -92,7 +92,7 @@ export default function AppNavigation({page,user,onSignOut,lockActions=[],hidden
     const selected=items.some(item=>item[0]===page)
     return <div className="an-group"><button type="button" className={`an-group-trigger${selected?' is-current':''}${open===name?' is-open':''}`} aria-label={selected?`${label}, current page: ${active[1]}`:label} aria-expanded={open===name} aria-controls={open===name?`${id}-${name}`:undefined} onClick={event=>toggle(name,event)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();trigger.current=event.currentTarget;setOpen(name);focusPanel()}}}><Icon size={15}/><span>{label}</span>{selected&&<i aria-hidden/>}<ChevronDown size={12}/></button>{open===name&&<div data-nav-panel id={`${id}-${name}`} className="an-panel" aria-label={`${label} navigation`}><p className="an-panel-label">{label}</p>{name==='tools'&&<>{fullscreenButton(true)}{!guest&&tabColorButton(true)}</>}{items.map(item=>link(item,true))}</div>}</div>
   }
-  return <header ref={root} className={'platform-header app-navigation' + (autoHide ? ' an-auto-hide' : '') + (navHidden ? ' an-scroll-hidden' : '')} onBlur={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpen(null)}} onKeyDown={event=>{
+  return <header ref={root} className={'platform-header app-navigation' + (autoHide && !preview ? ' an-auto-hide' : '') + (navHidden ? ' an-scroll-hidden' : '')} onBlur={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpen(null)}} onKeyDown={event=>{
     if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();setOpen(null);trigger.current?.focus();return}
     const panel=event.target.closest('[data-nav-panel]')
     if(!panel||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return

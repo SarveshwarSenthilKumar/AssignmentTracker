@@ -1,4 +1,5 @@
-import { Briefcase, EyeOff, GripVertical, Pin, Wrench } from 'lucide-react'
+import NavigationPreview from './NavigationPreview'
+import { Briefcase, EyeOff, GripVertical, Wrench } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { readApiJson } from '../lib/apiResponse'
@@ -12,7 +13,7 @@ const menuColumns = [
 ]
 const defaults = { tools: true, career: true, pages: {} }
 
-export default function NavigationMenuSettings() {
+export default function NavigationMenuSettings({ hiddenFeatures, profilePins } = {}) {
   const { user, token, updatePreferences } = useAuth()
   const saved = user?.navigationMenus ?? defaults
   const [dropTarget, setDropTarget] = useState(null)
@@ -25,17 +26,15 @@ export default function NavigationMenuSettings() {
   const [notice, setNotice] = useState('')
   const lock = useRef(false)
   const value = draft ?? saved
-  const pins = user?.navigationPins ?? defaultNavigationPins
+  const pins = profilePins ?? user?.navigationPins ?? defaultNavigationPins
   const dirty = value.tools !== saved.tools || value.career !== saved.career ||
     navigationPages.some(([id]) => (value.pages[id] ?? defaultNavigationMenu(id)) !== (saved.pages[id] ?? defaultNavigationMenu(id)))
 
   const menuFor = id => value.pages[id] ?? defaultNavigationMenu(id)
-  const available = id => featureVisible(user?.hiddenFeatures, id)
+  const available = id => featureVisible(hiddenFeatures ?? user?.hiddenFeatures, id)
   const visibleCountFor = menu => navigationPages.filter(([id]) => available(id) &&
     !pins.includes(id) && menuFor(id) === menu).length
   const matched = navigationPages.filter(([, label]) => label.toLowerCase().includes(query.trim().toLowerCase()))
-  const names = Object.fromEntries(navigationPages)
-  const visiblePins = pins.filter(id => available(id) && names[id])
 
   function edit(next) {
     setDraft(next)
@@ -94,10 +93,7 @@ export default function NavigationMenuSettings() {
       <button type="button" disabled={busy} onClick={() => edit({ ...value, tools: false, career: false })}>Use top bar only</button>
       <button type="button" disabled={busy} onClick={() => edit(defaults)}>Preview defaults</button>
     </div>
-    <div className="menu-preview-pins">
-      <Pin size={15} aria-hidden="true"/><strong>Top bar</strong>
-      {visiblePins.length ? visiblePins.map(id => <span key={id}>{names[id]}</span>) : <span>No pinned pages</span>}
-    </div>
+    <NavigationPreview user={user} hiddenFeatures={hiddenFeatures ?? user?.hiddenFeatures} pins={pins} menus={value}/>
     <label className="menu-page-search">Find a page<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="menu-customizer-board" aria-label="Menu layout preview">
       {menuColumns.map(([id, label, Icon]) => {
