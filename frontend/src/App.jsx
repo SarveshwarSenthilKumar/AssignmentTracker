@@ -12,6 +12,7 @@ import DocumentShareLink from './components/DocumentShareLink'
 import { FriendInvitePage } from './components/FriendInvite'
 import AccountCustomization from './components/AccountCustomization'
 import NavigationMenuSettings from './components/NavigationMenuSettings'
+import NavigationPersonalization from './components/NavigationPersonalization'
 import TutorialWelcomeBanner from './components/TutorialWelcomeBanner'
 import TaskColumnSettings from './components/TaskColumnSettings'
 import { taskColumnNames } from './lib/taskColumnNames'
@@ -2560,6 +2561,7 @@ function App({onFaviconPage, currentHash}) {
         {page === 'account' && personalization && <div className="platform-personalization">
           <a className="personalization-back" href="#/account">← Account settings</a>
           <InterfaceAppearanceSettings/>
+          <NavigationPersonalization activeWorkspaceProfile={workspaceStore.active?.pins ? workspaceStore.active.name : null}/>
           {available('documents') && <PDFToolbarSettings/>}
           <AccountAIAccess token={token} compact/>
         </div>}
