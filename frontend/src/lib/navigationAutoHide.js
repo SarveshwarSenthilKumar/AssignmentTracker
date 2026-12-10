@@ -8,6 +8,16 @@ function readPreference() {
   catch { return true }
 }
 
+function writePreference(value) {
+  localStorage.setItem(key, value ? 'on' : 'off')
+  window.dispatchEvent(new Event(changeEvent))
+}
+
+export function toggleNavigationAutoHide() {
+  try { writePreference(!readPreference()) }
+  catch { return false }
+}
+
 export function useNavigationAutoHidePreference() {
   const [enabled, setEnabled] = useState(readPreference)
   useEffect(() => {
@@ -22,10 +32,7 @@ export function useNavigationAutoHidePreference() {
     }
   }, [])
 
-  return [enabled, value => {
-    localStorage.setItem(key, value ? 'on' : 'off')
-    window.dispatchEvent(new Event(changeEvent))
-  }]
+  return [enabled, writePreference]
 }
 
 export function useNavigationAutoHide(root, enabled, menuOpen, page) {

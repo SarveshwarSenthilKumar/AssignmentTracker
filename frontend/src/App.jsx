@@ -81,6 +81,7 @@ import { documentTaskIds } from './lib/taskAttachments'
 import useInlineConfirm from './hooks/useInlineConfirm'
 import InlineConfirmation from './components/InlineConfirmation'
 import useShortcuts from './hooks/useShortcuts'
+import { toggleNavigationAutoHide } from './lib/navigationAutoHide'
 import ShortcutsPage from './components/ShortcutsPage'
 import './Navigation.css'
 import './components/AccountPage.css'
@@ -548,6 +549,7 @@ function App({onFaviconPage, currentHash}) {
   }, [showFolderModal, showProfileModal, showCommandMenu, selectedTask, contextMenu])
 
   useShortcuts('Platform', {
+    'nav-auto-hide': toggleNavigationAutoHide,
     'nav-tasks': () => navigate('tasks'), 'nav-documents': () => navigate('documents'),
     'nav-calendar': () => navigate('calendar'), 'nav-canvas': () => navigate('canvas'), 'nav-account': () => navigate('account'),
     'nav-visualization': () => navigate('visualization'), 'nav-shortcuts': () => navigate('shortcuts'), help: () => navigate('shortcuts'),

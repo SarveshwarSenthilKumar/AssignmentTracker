@@ -1,3 +1,4 @@
+import { navigationAutoHideShortcut } from '../lib/shortcuts'
 import { useNavigationAutoHidePreference } from '../lib/navigationAutoHide'
 import { useState } from 'react'
 import NavigationSettings from './NavigationSettings'
@@ -11,8 +12,8 @@ export default function NavigationPersonalization({ activeWorkspaceProfile }) {
   return <section className="navigation-personalization" aria-labelledby="navigation-personalization-title">
     <h2 id="navigation-personalization-title">Main navigation</h2>
     <label className="nav-auto-hide-setting">
-      <span><strong>Auto-hide on scroll</strong><small>Hide on scroll down and show on scroll up. Saved in this browser.</small></span>
-      <input type="checkbox" role="switch" aria-label="Auto-hide navigation on scroll" checked={autoHide} onChange={event => {
+      <span><strong>Auto-hide on scroll</strong><small>Hide on scroll down and show on scroll up. Saved in this browser. Shortcut <kbd>{navigationAutoHideShortcut.keys}</kbd>.</small></span>
+      <input type="checkbox" role="switch" aria-label="Auto-hide navigation on scroll" aria-keyshortcuts="Alt+Shift+N" checked={autoHide} onChange={event => {
         try { setAutoHide(event.target.checked); setError('') }
         catch { setError('This browser could not save your scrolling preference.') }
       }}/>
