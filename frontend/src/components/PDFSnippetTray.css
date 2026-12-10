@@ -28,3 +28,8 @@
 .pdf-snippet-actions { justify-content: flex-end; }
 .pdf-snippet-tray button { background: #263b56; border-radius: .4rem; padding: .35rem .65rem; }
 .pdf-snippet-tray button:disabled { opacity: .45; }
+.snippet-quiz-image { position: relative; width: fit-content; max-width: 100%; margin-block: .75rem; }
+.pdf-snippet-tray .snippet-quiz-image img { display: block; max-height: 58dvh; margin: 0; }
+.snippet-quiz-image.is-editing { touch-action: none; cursor: crosshair; user-select: none; }
+.snippet-quiz-cover { position: absolute; display: grid; place-items: center; overflow: hidden; background: #20395a; color: white; pointer-events: none; }
+.snippet-quiz-image.is-editing .snippet-quiz-cover { background: #20395a96; outline: 1px solid #a6d9ff; }

@@ -1,3 +1,4 @@
+import SnippetQuiz from './SnippetQuiz'
 import { useEffect, useRef, useState } from 'react'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { downloadBlob } from '../lib/documentFormats'
@@ -62,6 +63,7 @@ async function exportSheet(items) {
 
 export default function PDFSnippetTray({ account, capture, onClose }) {
   const dialog = useRef(null)
+  const [quizId, setQuizId] = useState(null)
   const [items, setItems] = useState([])
   const [pending, setPending] = useState(true)
   const [savedCapture, setSavedCapture] = useState(false)
@@ -94,6 +96,7 @@ export default function PDFSnippetTray({ account, capture, onClose }) {
     return next
   })
 
+  const quiz = items.find(item => item.id === quizId)
   return <dialog ref={dialog} className="pdf-snippet-tray" onClose={onClose}
     onKeyDown={event => event.stopPropagation()} aria-label="PDF snippet tray">
     <header><h2>PDF snippet tray</h2><button type="button" onClick={onClose}>Close</button></header>
@@ -109,11 +112,15 @@ export default function PDFSnippetTray({ account, capture, onClose }) {
       setSavedCapture(true)
     })}>{savedCapture ? 'Snippet added' : 'Add captured region'}</button>}
     {error && <p role="alert">{error}</p>}
+    {quiz ? <SnippetQuiz item={quiz} pending={pending} onClose={() => setQuizId(null)}
+      onChange={update => change(current => current.map(item => item.id === quiz.id
+        ? { ...item, covers: update(item.covers || []) } : item))}/> : <>
     {!items.length && !pending && <p>Copy a region in a PDF, then choose Add snippet to tray.</p>}
     <ol>{items.map((item, index) => <li key={item.id}>
       <img src={item.dataUrl} alt={'Snippet from ' + item.name + ', page ' + item.page}/>
       <a href={studySourceHref({ ...item, kind: 'pdf' })} target="_blank" rel="noopener noreferrer">{item.name} · Page {item.page}</a>
       <div className="pdf-snippet-actions">
+        <button type="button" disabled={pending} onClick={() => setQuizId(item.id)}>Quiz from snippet</button>
         <button type="button" disabled={pending || index === 0} onClick={() => move(item.id, -1)} aria-label={'Move snippet ' + (index + 1) + ' up'}>Up</button>
         <button type="button" disabled={pending || index === items.length - 1} onClick={() => move(item.id, 1)} aria-label={'Move snippet ' + (index + 1) + ' down'}>Down</button>
         <button type="button" disabled={pending} onClick={() => change(current => current.filter(entry => entry.id !== item.id))} aria-label={'Remove snippet ' + (index + 1)}>Remove</button>
@@ -121,6 +128,6 @@ export default function PDFSnippetTray({ account, capture, onClose }) {
     </li>)}</ol>
     <footer><span role="status">{pending ? 'Working…' : items.length + ' snippets'}</span>
       <button type="button" disabled={pending || !items.length} onClick={() => perform(() => exportSheet(items))}>Export study sheet PDF</button>
-    </footer>
+    </footer></>}
   </dialog>
 }
