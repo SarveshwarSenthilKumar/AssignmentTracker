@@ -20,9 +20,9 @@ export const reviewTime = value => new Date(value).toLocaleString(undefined, {
 })
 const attempt = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 
-export default function StudyReviewQueue({ token, items, now, onRated, onClose, documents, notes, focusId, loading, onTaskCreated }) {
+export default function StudyReviewQueue({ token, items, now, onRated, onClose, documents, notes, focusId, loading, onTaskCreated, renderTaskFollowUp }) {
   const [miss, setMiss] = useState(null)
-  const [finished, setFinished] = useState(false)
+  const [finished, setFinished] = useState(null)
   const [revealedId, setRevealedId] = useState(null)
   const [deferred, setDeferred] = useState([])
   const [busy, setBusy] = useState(false)
@@ -90,6 +90,7 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
         sources={miss.sources} documents={documents} followUp={() => '#/study/question-practice/' + miss._id}
         onCreated={onTaskCreated} onClose={() => setMiss(null)}/>}
     </section>}
+    {renderTaskFollowUp?.(finished)}
     {notice && <p role="status" className="study-review-notice">{notice}</p>}
     {error && <div className="study-review-notice"><p role="alert">{error}</p><button type="button" onClick={() => {
       setError(''); window.dispatchEvent(new Event('study-changed'))
@@ -119,7 +120,10 @@ export default function StudyReviewQueue({ token, items, now, onRated, onClose, 
           {current.notes && <p className="study-notes">{current.notes}</p>}
           <StudySourceLinks sources={current.sources} documents={documents} notes={notes}/>
         </div>
-        {focusId ? <button type="button" onClick={() => setFinished(true)}>Finish practice</button> :
+        {focusId ? <div className="study-review-actions">
+          <button type="button" onClick={() => setFinished({ id: attempt(), correct: 0, total: 1, misses: 1 })}>Missed it</button>
+          <button type="button" onClick={() => setFinished({ id: attempt(), correct: 1, total: 1, misses: 0 })}>Got it</button>
+        </div> :
         <fieldset className="study-review-ratings" disabled={busy}>
           <legend>How confidently did you answer?</legend>
           {options.map(([id, label, detail]) => <button type="button" key={id} onClick={() => rate(id)}>

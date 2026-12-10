@@ -2087,7 +2087,7 @@ function App({onFaviconPage, currentHash}) {
         {page==='prep' && <PrepPage workspaceLibrary={workspaceStore.library} hiddenFeatures={hiddenFeatures} token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}
         {page==='resumes' && <ResumesPage hiddenFeatures={hiddenFeatures} token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}
         {page==='workspace' && sourceNote && <StudyNoteSource target={sourceNote} library={workspaceStore.library} ready={workspaceStore.ready}/>}
-        {page==='study' && <StudyPage token={token} onTaskCreated={available('tasks') ? registerPinTask : undefined} documents={available('documents') ? pdfs : []} workspaceLibrary={workspaceStore.library}/>}
+        {page==='study' && <StudyPage token={token} tasks={available('tasks') ? todos : []} onTaskCreated={available('tasks') ? registerPinTask : undefined} documents={available('documents') ? pdfs : []} workspaceLibrary={workspaceStore.library}/>}
         {page==='detective-wall' && <DetectiveWalls token={token} userId={user?.id} onTaskCreated={available('tasks') ? registerPinTask : undefined}/>}
         {page==='slide-restyler' && <PresentationRestyler token={token} aiEnabled={user?.aiEnabled!==false}/>}
         {page==='whiteboards' && <Whiteboards token={token} documents={pdfs} onDocumentsChange={setPdfs} onOpen={openDocument}/>}

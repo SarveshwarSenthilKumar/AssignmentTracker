@@ -1,3 +1,4 @@
+import { tableAttempt } from '../lib/studyTaskFollowUp'
 import { SaveMistake } from './MistakeNotebook'
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Flame, HelpCircle, Layers, Shuffle, Target, Trash2, Trophy, X } from 'lucide-react'
@@ -333,7 +334,7 @@ function MissReview({ misses, answerLabels, onPractice, saveError, onRetry, crea
   </section>
 }
 
-export default function StudyTablePractice({ token, onClose, documents, onTaskCreated, followUp }) {
+export default function StudyTablePractice({ token, onClose, documents, onTaskCreated, followUp, renderTaskFollowUp }) {
   const [source, setSource] = useState('')
   const [table, setTable] = useState(null)
   const [columns, setColumns] = useState({ prompt: 0, answers: [1] })
@@ -389,8 +390,9 @@ export default function StudyTablePractice({ token, onClose, documents, onTaskCr
   }, [token])
 
   const openedFollowUp = useRef(false)
+  const followUpRoute = followUp?.[0]
   useEffect(() => {
-    if (!followUp || libraryLoading || openedFollowUp.current) return
+    if (!followUpRoute || libraryLoading || openedFollowUp.current) return
     let active = true
     async function resume() {
       const [, , id, key, mode, selection] = followUp
@@ -416,7 +418,7 @@ export default function StudyTablePractice({ token, onClose, documents, onTaskCr
     }
     resume().catch(cause => { if (active) setError(cause.message) })
     return () => { active = false }
-  }, [followUp, libraryLoading, savedTables])
+  }, [followUpRoute, libraryLoading, savedTables])
 
   async function taskFollowUp(card) {
     const key = await practiceMissKey(card, promptLabel, session.answerLabels)
@@ -815,6 +817,7 @@ export default function StudyTablePractice({ token, onClose, documents, onTaskCr
       </div>
       </fieldset>
     </div>}
+    {renderTaskFollowUp?.(complete ? { id: session.id, ...tableAttempt(session, score, ratings, misses.length) } : null)}
     {session && <>
       <div className="study-table-actions">
         <button type="button" onClick={() => setSession(null)}>Change rows or mode</button>

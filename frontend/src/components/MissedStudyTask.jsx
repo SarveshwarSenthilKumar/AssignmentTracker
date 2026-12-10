@@ -20,9 +20,9 @@ export default function MissedStudyTask({ token, prompt, correction, sources = [
     setBusy(true)
     try {
       const source = documentId ? studySourceHref({ kind: 'pdf', documentId, page: Number(page) }) : ''
-      const practice = await followUp()
-      const links = [source, practice].filter(Boolean).map(path => new URL(path, window.location.href).href)
       requestId.current ||= Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')
+      const practice = (await followUp()) + '?task=' + requestId.current
+      const links = [source, practice].filter(Boolean).map(path => new URL(path, window.location.href).href)
       const response = await fetch('/api/todos', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

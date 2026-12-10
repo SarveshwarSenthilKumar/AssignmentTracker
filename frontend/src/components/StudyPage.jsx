@@ -1,4 +1,6 @@
 import { useAuth } from '../contexts/AuthContext'
+import { followUpTask } from '../lib/studyTaskFollowUp'
+import StudyTaskFollowUp from './StudyTaskFollowUp'
 import MistakeNotebook from './MistakeNotebook'
 import LoadingSkeleton from './LoadingSkeleton'
 import CopyTextButton from './CopyTextButton'
@@ -30,12 +32,12 @@ class TablePracticeBoundary extends Component {
   }
 }
 
-function studyFollowUp() {
-  return window.location.hash.match(/^#\/study\/(table-practice|question-practice)\/([a-f\d]{24})(?:\/([a-f\d]{64})\/(matching|flashcards)\/(\d+(?:-\d+)+))?$/i)
+function studyFollowUp(hash) {
+  return hash.split('?')[0].match(/^#\/study\/(table-practice|question-practice)\/([a-f\d]{24})(?:\/([a-f\d]{64})\/(matching|flashcards)\/(\d+(?:-\d+)+))?$/i)
 }
 
 const blank={kind:'question',title:'',topic:'',answers:[''],notes:'',sources:[]}
-export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary,onTaskCreated}){
+export default function StudyPage({token,questionsOnly=false,documents=[],workspaceLibrary,onTaskCreated,tasks=[]}){
   const { user } = useAuth()
   const [notebookOpen, setNotebookOpen] = useState(false)
   const pdfSources = useMemo(() => studyPdfs(documents), [documents])
@@ -43,9 +45,14 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   const [reviewOpen, setReviewOpen] = useState(false)
   const [practiceOpen, setPracticeOpen] = useState(false)
   const [tablePracticeOpen, setTablePracticeOpen] = useState(false)
-  const [followUp, setFollowUp] = useState(studyFollowUp)
+  const [studyHash, setStudyHash] = useState(() => window.location.hash)
+  const followUp = studyFollowUp(studyHash)
+  const task = followUp && followUpTask(tasks, studyHash)
+  const renderTaskFollowUp = task && onTaskCreated && user?.id ? attempt =>
+    <StudyTaskFollowUp key={task._id} task={task} account={user.id} token={token} attempt={attempt} onSaved={onTaskCreated}/>
+    : null
   useEffect(() => {
-    const update = () => setFollowUp(studyFollowUp())
+    const update = () => setStudyHash(window.location.hash)
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -154,8 +161,8 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   if (tablePracticeOpen || followUp?.[1] === 'table-practice') return <div className="study-page">
     <TablePracticeBoundary onClose={closeFollowUp}>
       <Suspense fallback={<LoadingSkeleton label="Opening table practice…" />}>
-        <StudyTablePractice key={followUp?.[0] || "table-library"} token={token} onClose={closeFollowUp}
-          documents={pdfSources} onTaskCreated={onTaskCreated} followUp={followUp} />
+        <StudyTablePractice key={followUp ? studyHash : "table-library"} token={token} onClose={closeFollowUp}
+          documents={pdfSources} onTaskCreated={onTaskCreated} followUp={followUp} renderTaskFollowUp={renderTaskFollowUp} />
       </Suspense>
     </TablePracticeBoundary>
   </div>
@@ -165,7 +172,7 @@ export default function StudyPage({token,questionsOnly=false,documents=[],worksp
   if (reviewOpen || followUp?.[1] === 'question-practice') return <div className="study-page">
     {error && <p role="alert">{error}</p>}
     <StudyReviewQueue documents={pdfSources} notes={noteSources} token={token} now={now} items={items} onClose={closeFollowUp}
-      key={followUp?.[0] || 'review-queue'} focusId={followUp?.[2]} loading={loading} onTaskCreated={onTaskCreated}
+      key={followUp ? studyHash : 'review-queue'} renderTaskFollowUp={renderTaskFollowUp} focusId={followUp?.[2]} loading={loading} onTaskCreated={onTaskCreated}
       onRated={saved => setItems(previous => previous.map(item => item._id === saved._id ? saved : item))}/>
   </div>
   if (notebookOpen && user?.id) return <MistakeNotebook key={user.id} account={user.id} onClose={() => setNotebookOpen(false)}/>
