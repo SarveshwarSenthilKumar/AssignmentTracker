@@ -1,3 +1,4 @@
+import DetectiveTimeline from './DetectiveTimeline'
 import { contradictionText, pairedContradictions } from '../lib/detectiveContradictions'
 import DetectiveComparison from './DetectiveComparison'
 import PaginatedList from './ListPagination'
@@ -5,7 +6,7 @@ import BoardPresentation from './BoardPresentation'
 import BoardPinTask from './BoardPinTask'
 import { boardPinRoute } from '../lib/boardPinRoute'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowLeft,Columns,Camera,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
+import {ArrowLeft,Columns,Calendar,Camera,Plus,StickyNote,ImagePlus,Pin,Link2,Hand,Pencil,Move,MousePointer2,Undo2,Redo2,Trash2,ZoomIn,ZoomOut,RotateCw,Maximize,Minimize,EyeOff,Lock,Download,Save,BookOpen,Palette,X} from 'lucide-react'
 import {readApiJson} from '../lib/apiResponse'
 import {downloadBlob} from '../lib/documentFormats'
 import './DetectiveWalls.css'
@@ -173,6 +174,7 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
   const [taskNote, setTaskNote] = useState(null)
   const [pinNotice, setPinNotice] = useState(null)
   const focusedPin = useRef(null)
+  const [timelineOpen, setTimelineOpen] = useState(false)
   const [comparison, setComparison] = useState(null)
   const [doc,setDoc]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[status,setStatus]=useState('saved'),[localBackup,setLocalBackup]=useState(null)
   const [selected,setSelected]=useState(null),[tool,setTool]=useState(localBoard?'select':'pan'),[connecting,setConnecting]=useState(null),[stringColor,setStringColor]=useState('#b52b35'),[pointer,setPointer]=useState(null),[photoBusy,setPhotoBusy]=useState(false),[history,setHistory]=useState({undo:[],redo:[]})
@@ -892,7 +894,13 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
   const evidence = doc.state.nodes.filter(node => node.type === 'note' || node.type === 'photo')
   const selectedEvidence = evidence.filter(node => selectedGroup?.nodes.includes(node.id))
   const comparing = !!comparison && !zenMode && !lockedView && !presenting
+  const showingTimeline = timelineOpen && !zenMode && !lockedView && !presenting
+  function openTimeline() {
+    setComparison(null)
+    setTimelineOpen(true)
+  }
   function openComparison() {
+    setTimelineOpen(false)
     if (selectedEvidence.length === 2) {
       setComparison(selectedEvidence.map(node => node.id))
     } else {
@@ -953,6 +961,8 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
     <div className="detective-toolbar" role="toolbar" aria-label="Wall tools">
       <button type="button" aria-expanded={comparing} aria-label="Compare evidence" title="Compare evidence"
         onClick={comparing ? () => setComparison(null) : openComparison}><Columns size={16}/>Compare evidence</button>
+      <button type="button" aria-expanded={showingTimeline} aria-label="Evidence timeline" title="Evidence timeline"
+        onClick={showingTimeline ? () => setTimelineOpen(false) : openTimeline}><Calendar size={16}/>Evidence timeline</button>
       {!localBoard&&<button type="button" onClick={openPageFaviconPicker} title="Change this board’s tab icon color" aria-label="Tab icon color"><Palette size={16}/>Tab color</button>}
       <button type="button" aria-expanded={showStops} onClick={() => setShowStops(value => !value)}>Presentation stops</button>
       <button type="button" onClick={openSampleBoards} title="Browse sample boards" aria-label="Browse sample boards"><BookOpen size={16}/>Sample boards</button>
@@ -1118,6 +1128,9 @@ export function DetectiveWallEditor({id,token,userId,onGenerateDemo,focusPin,onT
         {marquee&&<div className="detective-selection-rectangle" aria-hidden="true" style={{left:marquee.left,top:marquee.top,width:marquee.right-marquee.left,height:marquee.bottom-marquee.top}}/>}
       </div></div>
     </div>
+      {showingTimeline && <DetectiveTimeline cards={evidence} selectedId={activeNode?.id}
+        onSave={changeNode} onLocate={card => { locateEvidence(card); setSelected({ type: 'node', id: card.id }) }}
+        onClose={() => setTimelineOpen(false)}/>}
       {comparing && <DetectiveComparison evidence={evidence} pair={comparison} onPair={setComparison}
         onLocate={locateEvidence} onPin={pinContradiction} contradictions={pairedContradictions(doc.state, comparison)} onClose={() => setComparison(null)}/>}
     </div>

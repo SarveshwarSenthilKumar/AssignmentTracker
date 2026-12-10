@@ -20,6 +20,20 @@ module.exports=function registerDetectiveWalls(app,auth,{mongoose}){
       if(!node||!key(node.id)||ids.has(node.id)||!['note','photo','pin'].includes(node.type)||!number(node.x,0,renderLimit)||!number(node.y,0,renderLimit)||!number(node.width,1,renderLimit)||!number(node.height,1,renderLimit)||!number(node.rotation,-30,30)||!color(node.color)||typeof node.text!=='string'||node.text.length>3000)throw new Error('An item has invalid content or dimensions.');
       ids.add(node.id);
       const item={id:node.id,type:node.type,x:node.x,y:node.y,width:node.width,height:node.height,rotation:node.rotation,color:node.color,text:node.text};
+      if (node.eventDate !== undefined) {
+        const day = node.eventDate;
+        const date = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && !day.startsWith('0000') && new Date(day + 'T00:00:00Z');
+        if (node.type === 'pin' || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
+          throw new Error('Choose a valid date for an evidence card.');
+        }
+        item.eventDate = day;
+      }
+      if (node.eventTime !== undefined) {
+        if (!item.eventDate || typeof node.eventTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(node.eventTime)) {
+          throw new Error('Choose a valid time on a dated evidence card.');
+        }
+        item.eventTime = node.eventTime;
+      }
       if(node.paperStyle!==undefined){if(!['sticky','paper','receipt','index','torn','photo'].includes(node.paperStyle))throw new Error('Invalid paper style.');item.paperStyle=node.paperStyle;}
       if(node.fontSize!==undefined){if(!number(node.fontSize,.1,renderLimit))throw new Error('Invalid text size.');item.fontSize=node.fontSize;}
       if(node.ink!==undefined){

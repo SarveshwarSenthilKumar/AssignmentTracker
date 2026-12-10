@@ -156,3 +156,11 @@ body:has(.detective-editor.is-locked-view) .assistant-launcher{display:none!impo
 .detective-contradictions textarea { display: block; width: 100%; min-height: 3.5rem; }
 .detective-contradiction-input textarea[readonly] { margin-bottom: .5rem; }
 .detective-contradictions button { justify-self: start; max-width: 100%; overflow-wrap: anywhere; }
+.detective-timeline > label, .detective-timeline-fields label { display: grid; gap: 4px; }
+.detective-timeline select { width: 100%; min-width: 0; }
+.detective-timeline-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-block: 12px; }
+.detective-timeline ol { display: grid; gap: 6px; margin-block: 12px; }
+.detective-timeline li h3 { font-size: 13px; font-weight: 700; margin-block: 12px 5px; }
+.detective-timeline li button { width: 100%; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; }
+.detective-timeline time { flex: 0 0 86px; color: var(--text-secondary); }
+.detective-timeline li button span { min-width: 0; }
