@@ -5,7 +5,8 @@ import './TaskSchedule.css'
 
 export default function TaskSchedule({task,token,onSaved,initialDate}){
   const [date,setDate]=useState(initialDate??task.scheduledDate??''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),lock=useRef(false),id=useId()
-  useEffect(()=>{setDate(initialDate??task.scheduledDate??'');setError('');setNotice('')},[task._id,task.scheduledDate,initialDate])
+  useEffect(()=>{setDate(initialDate??task.scheduledDate??'')},[task._id,task.scheduledDate,initialDate])
+  useEffect(()=>{setError('');setNotice('')},[task._id,initialDate])
   const save=async value=>{
     if(lock.current)return
     if(value&&!validDay(value)){setError('Choose a valid day.');return}
