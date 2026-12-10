@@ -1,6 +1,7 @@
 import SnippetQuiz from './SnippetQuiz'
 import { useEffect, useRef, useState } from 'react'
-import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { buildSnippetSheet } from '../lib/snippetSheet'
+import SnippetSheetLayout from './SnippetSheetLayout'
 import { downloadBlob } from '../lib/documentFormats'
 import { studySourceHref } from '../lib/studySources'
 import './PDFSnippetTray.css'
@@ -39,30 +40,14 @@ async function tray(account, update) {
   }
 }
 
-async function exportSheet(items) {
-  const pdf = await PDFDocument.create()
-  const font = await pdf.embedFont(StandardFonts.Helvetica)
-  let page
-  let top = 0
-  for (const [index, item] of items.entries()) {
-    const image = await pdf.embedPng(item.dataUrl)
-    const scale = Math.min(540 / image.width, 300 / image.height, 1)
-    const height = image.height * scale
-    if (top < height + 66) {
-      page = pdf.addPage([612, 792])
-      page.drawText('Snippet study sheet', { x: 36, y: 750, size: 18, font })
-      top = 720
-    }
-    const label = item.name.replace(/[^\x20-\x7e]/g, '?').slice(0, 74)
-    page.drawText((index + 1) + '. ' + label + ' | Page ' + item.page, { x: 36, y: top, size: 10, font })
-    page.drawImage(image, { x: 36, y: top - 12 - height, width: image.width * scale, height })
-    top -= height + 36
-  }
-  await downloadBlob(new Blob([await pdf.save()], { type: 'application/pdf' }), 'snippet-study-sheet.pdf')
+async function exportSheet(items, worksheet = false) {
+  const bytes = await buildSnippetSheet(items, worksheet)
+  await downloadBlob(new Blob([bytes], { type: 'application/pdf' }), worksheet ? 'snippet-worksheet.pdf' : 'snippet-study-sheet.pdf')
 }
 
 export default function PDFSnippetTray({ account, capture, onClose }) {
   const dialog = useRef(null)
+  const [layoutOpen, setLayoutOpen] = useState(false)
   const [quizId, setQuizId] = useState(null)
   const [items, setItems] = useState([])
   const [pending, setPending] = useState(true)
@@ -112,7 +97,21 @@ export default function PDFSnippetTray({ account, capture, onClose }) {
       setSavedCapture(true)
     })}>{savedCapture ? 'Snippet added' : 'Add captured region'}</button>}
     {error && <p role="alert">{error}</p>}
-    {quiz ? <SnippetQuiz item={quiz} pending={pending} onClose={() => setQuizId(null)}
+    {layoutOpen ? <SnippetSheetLayout items={items} pending={pending} onClose={() => setLayoutOpen(false)}
+      onExport={(draft, worksheet) => perform(() => exportSheet(draft, worksheet))}
+      onChange={draft => perform(async () => {
+        const next = await tray(account, current => {
+          const byId = new Map(current.map(item => [item.id, item]))
+          const merged = draft.flatMap(item => {
+            const latest = byId.get(item.id)
+            byId.delete(item.id)
+            return latest ? [{ ...latest, sheet: item.sheet }] : []
+          })
+          return [...merged, ...byId.values()]
+        })
+        setItems(next)
+        setLayoutOpen(false)
+      })}/> : quiz ? <SnippetQuiz item={quiz} pending={pending} onClose={() => setQuizId(null)}
       onChange={update => change(current => current.map(item => item.id === quiz.id
         ? { ...item, covers: update(item.covers || []) } : item))}/> : <>
     {!items.length && !pending && <p>Copy a region in a PDF, then choose Add snippet to tray.</p>}
@@ -127,6 +126,7 @@ export default function PDFSnippetTray({ account, capture, onClose }) {
       </div>
     </li>)}</ol>
     <footer><span role="status">{pending ? 'Working…' : items.length + ' snippets'}</span>
+      <button type="button" disabled={pending || !items.length} onClick={() => setLayoutOpen(true)}>Edit study sheet layout</button>
       <button type="button" disabled={pending || !items.length} onClick={() => perform(() => exportSheet(items))}>Export study sheet PDF</button>
     </footer></>}
   </dialog>
