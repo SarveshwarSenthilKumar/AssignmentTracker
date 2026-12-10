@@ -31,6 +31,8 @@ export default function NavigationMenuSettings() {
 
   const menuFor = id => value.pages[id] ?? defaultNavigationMenu(id)
   const available = id => featureVisible(user?.hiddenFeatures, id)
+  const visibleCountFor = menu => navigationPages.filter(([id]) => available(id) &&
+    !pins.includes(id) && menuFor(id) === menu).length
   const matched = navigationPages.filter(([, label]) => label.toLowerCase().includes(query.trim().toLowerCase()))
   const names = Object.fromEntries(navigationPages)
   const visiblePins = pins.filter(id => available(id) && names[id])
@@ -69,8 +71,22 @@ export default function NavigationMenuSettings() {
   }
 
   return <section className="confirmation-settings navigation-settings menu-customizer" aria-label="Navigation menus" aria-busy={busy}>
-    <h3>Navigation menus</h3>
-    <p>Drag a page to another list or choose its destination from the menu on its card.</p>
+    <h3>Tools and Career menus</h3>
+    <p>Choose which menus appear on desktop and mobile. Save your changes to update the navigation.</p>
+    <div className="nav-menu-visibility" role="group" aria-label="Show or hide navigation menus">
+      {menuColumns.slice(0, 2).map(([id, label, Icon]) => {
+        const count = visibleCountFor(id)
+        return <label className="nav-menu-switch" key={id}>
+          <Icon size={20} aria-hidden="true"/>
+          <span><strong>{label}</strong><small>{!value[id] ? 'Hidden' :
+            id === 'career' && !count ? 'Appears when it has an unpinned page' :
+              count === 0 ? 'Visible · shortcuts only' : count + (count === 1 ? ' unpinned page' : ' unpinned pages')}</small></span>
+          <input type="checkbox" role="switch" aria-label={'Show ' + label + ' menu'} checked={value[id]}
+            disabled={busy} onChange={event => edit({ ...value, [id]: event.target.checked })}/>
+        </label>
+      })}
+    </div>
+    <p>To move a page between menus, drag its card or choose a destination from its dropdown.</p>
     <div className="menu-customizer-controls navigation-settings-actions">
       <button type="button" disabled={busy} onClick={() => edit({
         tools: true, career: false, pages: Object.fromEntries(navigationPages.filter(([id]) => defaultNavigationMenu(id) === 'career').map(([id]) => [id, 'tools'])),
@@ -86,7 +102,6 @@ export default function NavigationMenuSettings() {
     <div className="menu-customizer-board" aria-label="Menu layout preview">
       {menuColumns.map(([id, label, Icon]) => {
         const pages = matched.filter(([route]) => menuFor(route) === id)
-        const visibleCount = pages.filter(([route]) => available(route) && !pins.includes(route)).length
         return <div className={'menu-column' + (dropTarget === id ? ' is-drop-target' : '')} key={id}
           onDragOver={event => {
             if (!draggedPage.current || busy) return
@@ -103,11 +118,7 @@ export default function NavigationMenuSettings() {
             setDropTarget(null)
           }}>
           <h4><Icon size={16} aria-hidden="true"/>{label}</h4>
-          {id !== 'none' && <label>
-            <span>Show menu</span><input type="checkbox" role="switch" aria-label={'Show ' + label + ' menu'} checked={value[id]}
-              disabled={busy} onChange={event => edit({ ...value, [id]: event.target.checked })}/>
-          </label>}
-          {id !== 'none' && <p>{value[id] ? visibleCount + (query.trim() ? ' matching menu pages' : ' menu pages') : 'Menu is off'}</p>}
+          {id !== 'none' && !value[id] && <p>Menu hidden</p>}
           {pages.map(([route, title]) => <div className="menu-card" key={route}>
             <div className="menu-card-title">
               <span className="menu-card-grip" draggable={!busy} aria-hidden="true" title="Drag to move"

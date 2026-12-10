@@ -8,7 +8,7 @@ export default function NavigationPersonalization({ activeWorkspaceProfile }) {
   return <section className="navigation-personalization" aria-labelledby="navigation-personalization-title">
     <h2 id="navigation-personalization-title">Main navigation</h2>
     <div className="nav-personalization-switch" role="group" aria-label="Customize main navigation">
-      {[['pins', 'Pinned pages'], ['menus', 'Dropdown menus'], ['tabs', 'Browser tabs']].map(([id, label]) =>
+      {[['pins', 'Pinned pages'], ['menus', 'Tools & Career'], ['tabs', 'Browser tabs']].map(([id, label]) =>
         <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>
       )}
     </div>
