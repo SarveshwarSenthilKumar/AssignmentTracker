@@ -25,7 +25,7 @@ export default function AppNavigation({page,user,onSignOut,lockActions=[],hidden
   const active=routes.find(item=>item[0]===page)||routes[0],ActiveIcon=active[2]
   const displayName=user?.name||user?.username||'Your account'
   const initial=displayName.trim().slice(0,1).toUpperCase()
-  const tabColorButton=details=><button type="button" className={'an-link an-menu-button'+(details?' an-detail-link':'')}
+  const tabColorButton=details=><button type="button" disabled={preview} className={'an-link an-menu-button'+(details?' an-detail-link':'')}
     onClick={()=>{setOpen(null);trigger.current?.focus();openPageFaviconPicker()}}>
     <Palette size={16} aria-hidden="true"/><span><strong>Tab icon color</strong>{details&&<small>Customize this page’s browser tab</small>}</span>
   </button>
@@ -39,7 +39,7 @@ export default function AppNavigation({page,user,onSignOut,lockActions=[],hidden
   },[])
   const FullscreenIcon=fullscreen?Minimize:Maximize
   const fullscreenButton=details=><button type="button" className={'an-link an-fullscreen'+(details?' an-detail-link':'')}
-    disabled={!canTogglePlatformFullscreen()} title="Alt + Shift + F" onClick={()=>{
+    disabled={preview || !canTogglePlatformFullscreen()} title="Alt + Shift + F" onClick={()=>{
       togglePlatformFullscreen();setOpen(null);trigger.current?.focus()
     }}>
     <FullscreenIcon size={16} aria-hidden="true"/>
@@ -68,6 +68,9 @@ export default function AppNavigation({page,user,onSignOut,lockActions=[],hidden
   },[tutorialUntil,now])
   useEffect(()=>{setOpen(null)},[page])
   useEffect(()=>{
+    if ((open === 'career' && !showCareer) || (open === 'tools' && !showTools)) setOpen(null)
+  }, [open, showCareer, showTools])
+  useEffect(()=>{
     if(!open)return
     const outside=event=>{if(!root.current?.contains(event.target))setOpen(null)}
     const resize=()=>setOpen(null)
@@ -75,40 +78,44 @@ export default function AppNavigation({page,user,onSignOut,lockActions=[],hidden
     return()=>{document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',resize)}
   },[open])
   const toggle=(name,event)=>{trigger.current=event.currentTarget;setOpen(previous=>previous===name?null:name)}
-  const focusPanel=()=>requestAnimationFrame(()=>root.current?.querySelector('[data-nav-panel] a,[data-nav-panel] button')?.focus())
+  const focusPanel=()=>requestAnimationFrame(()=>{
+    const panel = root.current?.querySelector('[data-nav-panel]')
+    const target = panel?.querySelector('a[href],button:not(:disabled)') || (preview ? panel : null)
+    target?.focus()
+  })
   const hrefFor=key=> (guest && !['signin','signup','landing'].includes(key) ? '#/guest/' : '#/') + key
   const guestActions=details=><>{link(['signin','Sign in',LogOut],details)}{link(['signup','Create account',ArrowUpRight],details)}</>
   const link=(item,details=false)=>{
     const [key,label,Icon,description]=item
     const href = hrefFor(key) + (['report-bug','suggest-feature'].includes(key) ? '/' + encodeURIComponent(page) : '')
-    return <a className={'an-link' + (details ? ' an-detail-link' : '')} href={href}
+    return <a className={'an-link' + (details ? ' an-detail-link' : '')} href={preview ? undefined : href}
       data-new-tutorial={key === 'tutorial' && highlightTutorial ? 'true' : undefined}
-      key={key} aria-current={page===key?'page':undefined} onClick={()=>setOpen(null)}>
+      key={key} onClick={preview ? undefined : ()=>setOpen(null)} aria-current={page===key?'page':undefined}>
       <Icon size={16}/><span><strong>{label}</strong>{details&&description&&<small>{description}</small>}</span>
       {details&&<ArrowUpRight size={13} className="an-link-arrow"/>}
     </a>
   }
   const group=(name,label,Icon,items)=>{
     const selected=items.some(item=>item[0]===page)
-    return <div className="an-group"><button type="button" className={`an-group-trigger${selected?' is-current':''}${open===name?' is-open':''}`} aria-label={selected?`${label}, current page: ${active[1]}`:label} aria-expanded={open===name} aria-controls={open===name?`${id}-${name}`:undefined} onClick={event=>toggle(name,event)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();trigger.current=event.currentTarget;setOpen(name);focusPanel()}}}><Icon size={15}/><span>{label}</span>{selected&&<i aria-hidden/>}<ChevronDown size={12}/></button>{open===name&&<div data-nav-panel id={`${id}-${name}`} className="an-panel" aria-label={`${label} navigation`}><p className="an-panel-label">{label}</p>{name==='tools'&&<>{fullscreenButton(true)}{!guest&&tabColorButton(true)}</>}{items.map(item=>link(item,true))}</div>}</div>
+    return <div className="an-group"><button type="button" className={`an-group-trigger${selected?' is-current':''}${open===name?' is-open':''}`} aria-label={selected?`${label}, current page: ${active[1]}`:label} aria-expanded={open===name} aria-controls={open===name?`${id}-${name}`:undefined} onClick={event=>toggle(name,event)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();trigger.current=event.currentTarget;setOpen(name);focusPanel()}}}><Icon size={15}/><span>{label}</span>{selected&&<i aria-hidden/>}<ChevronDown size={12}/></button>{open===name&&<div data-nav-panel tabIndex={preview ? -1 : undefined} id={`${id}-${name}`} className="an-panel" aria-label={`${label} navigation`}><p className="an-panel-label">{label}</p>{name==='tools'&&<>{fullscreenButton(true)}{!guest&&tabColorButton(true)}</>}{items.map(item=>link(item,true))}</div>}</div>
   }
   return <header ref={root} className={'platform-header app-navigation' + (autoHide && !preview ? ' an-auto-hide' : '') + (navHidden ? ' an-scroll-hidden' : '')} onBlur={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))setOpen(null)}} onKeyDown={event=>{
     if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();setOpen(null);trigger.current?.focus();return}
     const panel=event.target.closest('[data-nav-panel]')
     if(!panel||!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return
-    const links=[...panel.querySelectorAll('a,button:not(:disabled)')],index=links.indexOf(document.activeElement)
+    const links=[...panel.querySelectorAll('a[href],button:not(:disabled)')],index=links.indexOf(document.activeElement)
     if(!links.length)return
     event.preventDefault();links[event.key==='Home'?0:event.key==='End'?links.length-1:event.key==='ArrowDown'?(index+1)%links.length:(index-1+links.length)%links.length]?.focus()
   }}>
-    <a className="an-brand" href={hrefFor(available('home') ? 'home' : 'account')} aria-label="Assignment Tracker" onClick={()=>setOpen(null)}><span className="an-brand-mark"><Layers size={20}/></span><span className="an-brand-copy"><strong>Assignment<span>Tracker</span></strong><small>YOUR PERSONAL WORKSPACE</small></span></a>
+    <a className="an-brand" href={preview ? undefined : hrefFor(available('home') ? 'home' : 'account')} aria-label="Assignment Tracker" onClick={()=>setOpen(null)}><span className="an-brand-mark"><Layers size={20}/></span><span className="an-brand-copy"><strong>Assignment<span>Tracker</span></strong><small>YOUR PERSONAL WORKSPACE</small></span></a>
     <span className="an-divider" aria-hidden/>
-    <nav className="an-desktop" aria-label="Main navigation">{visiblePrimary.map(item=>link(item))}</nav>
+    <nav className="an-desktop" aria-label={preview ? "Main navigation preview" : "Main navigation"}>{visiblePrimary.map(item=>link(item))}</nav>
     <div className="an-desktop-groups">{showCareer && group('career','Career',Briefcase,visibleCareer)}{showTools && group('tools','Tools',Command,visibleTools)}</div>
     <span className="an-mobile-current"><ActiveIcon size={15}/>{active[1]}</span>
-    {available('global-search') && <button type="button" className="an-global-search" onClick={()=>{setOpen(null);window.dispatchEvent(new Event('global-search-open'))}} aria-label="Search the entire platform (Ctrl or Cmd K)"><Search size={16}/><span>Search</span><kbd>⌘ / Ctrl K</kbd></button>}
-    <div className="an-account"><button className={`an-avatar-trigger${open==='account'?' is-open':''}`} type="button" aria-label={`Account menu for ${displayName}`} aria-expanded={open==='account'} aria-controls={open==='account'?`${id}-account`:undefined} onClick={event=>toggle('account',event)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();trigger.current=event.currentTarget;setOpen('account');focusPanel()}}}><span className="an-avatar">{initial}</span><span className="an-account-name">{displayName}</span><ChevronDown size={12}/></button>{open==='account'&&<div data-nav-panel id={`${id}-account`} className="an-panel an-account-panel" aria-label="Account actions"><div className="an-user"><strong>{displayName}</strong><span>{guest?'Saved on this device':'Manage your workspace'}</span></div>{guest?guestActions(true):<>{link(['account','Account settings',Settings],true)}{link(['account/personalization','Personalization',Palette],true)}{available('workspace')&&link(['workspace','Workspace profiles',Layers],true)}{lockActions.length > 0 && <><div className="an-panel-divider"/>{lockActions.map(({label,icon:Icon,onClick})=><button key={label} type="button" className="an-account-action" onClick={()=>{setOpen(null);onClick()}}><Icon size={16} aria-hidden="true"/>{label}</button>)}</>}<div className="an-panel-divider"/><button type="button" className="an-signout" onClick={()=>{setOpen(null);onSignOut()}}><LogOut size={16}/>Sign out</button></>}</div>}</div>
+    {available('global-search') && <button type="button" className="an-global-search" disabled={preview} onClick={()=>{setOpen(null);window.dispatchEvent(new Event('global-search-open'))}} aria-label="Search the entire platform (Ctrl or Cmd K)"><Search size={16}/><span>Search</span><kbd>⌘ / Ctrl K</kbd></button>}
+    <div className="an-account"><button className={`an-avatar-trigger${open==='account'?' is-open':''}`} type="button" aria-label={`Account menu for ${displayName}`} aria-expanded={open==='account'} aria-controls={open==='account'?`${id}-account`:undefined} onClick={event=>toggle('account',event)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();trigger.current=event.currentTarget;setOpen('account');focusPanel()}}}><span className="an-avatar">{initial}</span><span className="an-account-name">{displayName}</span><ChevronDown size={12}/></button>{open==='account'&&<div data-nav-panel tabIndex={preview ? -1 : undefined} id={`${id}-account`} className="an-panel an-account-panel" aria-label="Account actions"><div className="an-user"><strong>{displayName}</strong><span>{guest?'Saved on this device':'Manage your workspace'}</span></div>{guest?guestActions(true):<>{link(['account','Account settings',Settings],true)}{link(['account/personalization','Personalization',Palette],true)}{available('workspace')&&link(['workspace','Workspace profiles',Layers],true)}{lockActions.length > 0 && <><div className="an-panel-divider"/>{lockActions.map(({label,icon:Icon,onClick})=><button key={label} type="button" className="an-account-action" onClick={()=>{setOpen(null);onClick()}}><Icon size={16} aria-hidden="true"/>{label}</button>)}</>}<div className="an-panel-divider"/><button type="button" className="an-signout" disabled={preview} onClick={()=>{setOpen(null);onSignOut()}}><LogOut size={16}/>Sign out</button></>}</div>}</div>
     <button type="button" className="an-mobile-toggle" aria-label={open==='mobile'?'Close navigation':'Open navigation'} aria-expanded={open==='mobile'} aria-controls={open==='mobile'?`${id}-mobile`:undefined} onClick={event=>toggle('mobile',event)}>{open==='mobile'?<X size={19}/>:<Menu size={19}/>}</button>
-    {open==='mobile'&&<div data-nav-panel id={`${id}-mobile`} className="an-mobile-panel" aria-label="All navigation"><nav className="an-section" aria-label="Pinned pages"><p className="an-panel-label">Pinned pages</p>{visiblePrimary.map(item=>link(item))}</nav>{showCareer && <nav className="an-section" aria-label="Career pages"><p className="an-panel-label">Career</p>{visibleCareer.map(item=>link(item))}</nav>}<nav className="an-section" aria-label="Tools and settings"><p className="an-panel-label">{showTools ? "Tools & settings" : "Settings"}</p>{showTools && <>{fullscreenButton(false)}{!guest&&tabColorButton(false)}{visibleTools.map(item=>link(item))}</>}{guest?guestActions(false):<>{link(['account','Account settings',Settings])}{link(['account/personalization','Personalization',Palette])}{available('workspace')&&!pinIds.includes('workspace')&&link(['workspace','Workspace profiles',Layers])}</>}</nav></div>}
+    {open==='mobile'&&<div data-nav-panel tabIndex={preview ? -1 : undefined} id={`${id}-mobile`} className="an-mobile-panel" aria-label="All navigation"><nav className="an-section" aria-label="Pinned pages"><p className="an-panel-label">Pinned pages</p>{visiblePrimary.map(item=>link(item))}</nav>{showCareer && <nav className="an-section" aria-label="Career pages"><p className="an-panel-label">Career</p>{visibleCareer.map(item=>link(item))}</nav>}<nav className="an-section" aria-label="Tools and settings"><p className="an-panel-label">{showTools ? "Tools & settings" : "Settings"}</p>{showTools && <>{fullscreenButton(false)}{!guest&&tabColorButton(false)}{visibleTools.map(item=>link(item))}</>}{guest?guestActions(false):<>{link(['account','Account settings',Settings])}{link(['account/personalization','Personalization',Palette])}{available('workspace')&&!pinIds.includes('workspace')&&link(['workspace','Workspace profiles',Layers])}</>}</nav></div>}
   </header>
 }
 
