@@ -947,13 +947,15 @@ app.put('/api/account/preferences', authenticateToken, async (req, res) => {
       update.navigationPins = navigationPins;
     }
     if (navigationMenus !== undefined) {
-      const { tools, career, pages } = navigationMenus ?? {};
+      const { tools, career, pages, order } = navigationMenus ?? {};
+      const validOrder = order === undefined || (order && typeof order === 'object' && !Array.isArray(order) &&
+        Object.entries(order).every(([menu, items]) => ['tools', 'career'].includes(menu) && valid(items)));
       if (navigationMenus !== null && (
-        typeof tools !== 'boolean' || typeof career !== 'boolean' ||
+        typeof tools !== 'boolean' || typeof career !== 'boolean' || !validOrder ||
         !pages || typeof pages !== 'object' || Array.isArray(pages) ||
         Object.entries(pages).some(([id, menu]) => !allowed.has(id) || !['tools','career','none'].includes(menu))
       )) return res.status(400).json({ message: 'Choose valid navigation menus.' });
-      update.navigationMenus = navigationMenus === null ? null : { tools, career, pages };
+      update.navigationMenus = navigationMenus === null ? null : { tools, career, pages, ...(order !== undefined && { order }) };
     }
     if (navigationNewTabs !== undefined) {
       if (!valid(navigationNewTabs, true)) return res.status(400).json({ message: 'Choose valid pages for new-tab buttons.' });

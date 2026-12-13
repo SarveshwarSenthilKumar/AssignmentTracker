@@ -27,7 +27,9 @@ export default function NavigationMenuSettings({ hiddenFeatures, profilePins } =
   const lock = useRef(false)
   const value = draft ?? saved
   const pins = profilePins ?? user?.navigationPins ?? defaultNavigationPins
-  const dirty = value.tools !== saved.tools || value.career !== saved.career ||
+  const orderChanged = ['tools', 'career'].some(menu =>
+    JSON.stringify(value.order?.[menu] ?? []) !== JSON.stringify(saved.order?.[menu] ?? []))
+  const dirty = orderChanged || value.tools !== saved.tools || value.career !== saved.career ||
     navigationPages.some(([id]) => (value.pages[id] ?? defaultNavigationMenu(id)) !== (saved.pages[id] ?? defaultNavigationMenu(id)))
 
   const menuFor = id => value.pages[id] ?? defaultNavigationMenu(id)
@@ -61,7 +63,11 @@ export default function NavigationMenuSettings({ hiddenFeatures, profilePins } =
       })
       const data = await readApiJson(response)
       if (!response.ok) throw new Error(data.message || 'Could not save navigation menus.')
-      if (data.navigationMenus === undefined) throw new Error('Restart the updated backend and try again.')
+      if (navigationMenus?.order && ['tools', 'career'].some(menu =>
+      JSON.stringify(navigationMenus.order[menu] ?? []) !== JSON.stringify(data.navigationMenus?.order?.[menu] ?? []))) {
+      throw new Error('The server did not save the menu order. Restart the updated backend and try again.')
+    }
+    if (data.navigationMenus === undefined) throw new Error('Restart the updated backend and try again.')
       updatePreferences({ navigationMenus: data.navigationMenus })
       setDraft(null)
       setNotice(navigationMenus ? 'Menu settings saved.' : 'Default menus restored.')
@@ -88,12 +94,13 @@ export default function NavigationMenuSettings({ hiddenFeatures, profilePins } =
     <p>To move a page between menus, drag its card or choose a destination from its dropdown.</p>
     <div className="menu-customizer-controls navigation-settings-actions">
       <button type="button" disabled={busy} onClick={() => edit({
-        tools: true, career: false, pages: Object.fromEntries(navigationPages.filter(([id]) => defaultNavigationMenu(id) === 'career').map(([id]) => [id, 'tools'])),
+        ...value, tools: true, career: false, pages: Object.fromEntries(navigationPages.filter(([id]) => defaultNavigationMenu(id) === 'career').map(([id]) => [id, 'tools'])),
       })}>Put pages in Tools</button>
       <button type="button" disabled={busy} onClick={() => edit({ ...value, tools: false, career: false })}>Use top bar only</button>
       <button type="button" disabled={busy} onClick={() => edit(defaults)}>Preview defaults</button>
     </div>
-    <NavigationPreview user={user} hiddenFeatures={hiddenFeatures ?? user?.hiddenFeatures} pins={pins} menus={value}/>
+    <NavigationPreview user={user} hiddenFeatures={hiddenFeatures ?? user?.hiddenFeatures} pins={pins} menus={value} reorderDisabled={busy}
+      onReorder={(menu, order) => edit({ ...value, order: { ...value.order, [menu]: order } })}/>
     <label className="menu-page-search">Find a page<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="menu-customizer-board" aria-label="Menu layout preview">
       {menuColumns.map(([id, label, Icon]) => {
